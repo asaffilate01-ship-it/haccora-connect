@@ -225,8 +225,8 @@ function AssetScannerPage() {
 
       <p className="flex items-start gap-2 text-xs text-muted-foreground">
         <ShieldCheck className="mt-0.5 shrink-0" size={14} /> A QR identifies an item; it does not
-        bypass sign-in, site permissions or inspector scope. Location is requested only when you
-        opt in and read a valid label; denial records the scan without coordinates.
+        bypass sign-in, site permissions or inspector scope. Location is requested only when you opt
+        in and read a valid label; denial records the scan without coordinates.
       </p>
     </div>
   );
