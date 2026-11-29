@@ -2,11 +2,19 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import * as Linking from "expo-linking";
 import { Redirect } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { uploadEvidence } from "@/lib/evidence-upload";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
+import { useFocusedEvidence } from "@/lib/use-focused-evidence";
+import { assetEvidenceLocation, assetEvidenceTime } from "@/lib/asset-evidence-display";
+import {
+  evidenceCoverage,
+  evidenceRows,
+  filterEvidenceMedia,
+  type MediaFilter,
+} from "@/lib/evidence-library";
 
 type DocumentRow = {
   id: string;
@@ -32,6 +40,7 @@ type DokuveraEvidence = {
   received_at: string;
   gps_lat: number | null;
   gps_lng: number | null;
+  gps_accuracy_m: number | null;
   location_label: string | null;
   text_notes: string | null;
   voice_transcript: string | null;
@@ -39,10 +48,19 @@ type DokuveraEvidence = {
 };
 
 export default function Documents() {
-  const { session, organizationId, locationId, role, loading } = useSession();
-  const [rows, setRows] = useState<DocumentRow[]>([]);
-  const [people, setPeople] = useState<Person[]>([]);
-  const [dokuveraEvidence, setDokuveraEvidence] = useState<DokuveraEvidence[]>([]);
+  const { session, organizationId, locationId, role, loading, workspaceReady, serviceStatus } =
+    useSession();
+  if (loading) return null;
+  if (!session) return <Redirect href="/login" />;
+  if (!workspaceReady || !organizationId) return <Redirect href="/onboarding" />;
+  if (serviceStatus !== "active") return <Redirect href="/account-status" />;
+  return <EvidenceWorkspace key={`${session.user.id}:${organizationId}:${locationId}:${role}`} />;
+}
+
+function EvidenceWorkspace() {
+  const { session, organizationId, locationId, role } = useSession();
+  const canWrite = role !== "inspector";
+  const [mediaFilter, setMediaFilter] = useState<MediaFilter>("all");
   const [title, setTitle] = useState("");
   const [expiresOn, setExpiresOn] = useState("");
   const [subjectUserId, setSubjectUserId] = useState<string | null>(null);
@@ -54,33 +72,41 @@ export default function Documents() {
         .from("documents")
         .select(
           "id,user_id,title,category,created_at,storage_path,file_url,mime_type,file_size,expires_at,subject_user_id",
+          { count: "exact" },
         )
         .is("archived_at", null)
         .order("created_at", { ascending: false })
+        .order("id")
         .limit(50),
       supabase.from("profiles").select("id,full_name").order("full_name"),
       (supabase as any)
         .from("dokuvera_evidence")
         .select(
-          "id,media_type,storage_path,voice_storage_path,captured_at,received_at,gps_lat,gps_lng,location_label,text_notes,voice_transcript,dokuvera_connections(project_label)",
+          "id,media_type,storage_path,voice_storage_path,captured_at,received_at,gps_lat,gps_lng,gps_accuracy_m,location_label,text_notes,voice_transcript,dokuvera_connections(project_label)",
+          { count: "exact" },
         )
         .order("captured_at", { ascending: false })
+        .order("id")
         .limit(30),
     ]);
-    setRows((documents.data ?? []) as DocumentRow[]);
-    setPeople((profiles.data ?? []) as Person[]);
-    setDokuveraEvidence((evidence.data ?? []) as DokuveraEvidence[]);
+    if (profiles.error || !Array.isArray(profiles.data)) throw new Error("Directory unavailable");
+    return {
+      documents: evidenceRows<DocumentRow>(documents),
+      people: profiles.data as Person[],
+      media: evidenceRows<DokuveraEvidence>(evidence),
+    };
   }, []);
-  useEffect(() => {
-    void load();
-  }, [load]);
-  if (loading) return null;
-  if (!session) return <Redirect href="/login" />;
+  const { data, status, refresh } = useFocusedEvidence(load);
+  const rows = data?.documents.rows ?? [];
+  const people = data?.people ?? [];
+  const dokuveraEvidence = data?.media.rows ?? [];
+  const visibleMedia = filterEvidenceMedia(dokuveraEvidence, mediaFilter);
+  if (!session) return null;
   const upload = async (
     asset: { uri: string; name?: string | null; mimeType?: string | null },
     category: string,
   ) => {
-    if (!organizationId) return;
+    if (!organizationId || !canWrite || busy) return;
     if (expiresOn && !/^\d{4}-\d{2}-\d{2}$/.test(expiresOn)) {
       Alert.alert("Check expiry date", "Use YYYY-MM-DD, for example 2027-08-06.");
       return;
@@ -103,13 +129,14 @@ export default function Documents() {
       setTitle("");
       setExpiresOn("");
       setSubjectUserId(null);
-      await load();
+      refresh();
     } catch (error) {
       Alert.alert("Upload failed", error instanceof Error ? error.message : "Unknown error");
     }
     setBusy(false);
   };
   const pick = async () => {
+    if (!canWrite || busy) return;
     const result = await DocumentPicker.getDocumentAsync({
       copyToCacheDirectory: true,
       multiple: false,
@@ -118,6 +145,7 @@ export default function Documents() {
     if (!result.canceled) void upload(result.assets[0], "mobile_upload");
   };
   const camera = async () => {
+    if (!canWrite || busy) return;
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) return Alert.alert("Camera permission required");
     const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.8 });
@@ -175,6 +203,7 @@ export default function Documents() {
     }
   };
   const archiveDocument = (row: DocumentRow) => {
+    if (!canWrite) return;
     Alert.alert(
       "Archive evidence?",
       "The record remains retained and time-stamped for audit, but leaves the active library.",
@@ -189,7 +218,7 @@ export default function Documents() {
               .update({ archived_at: new Date().toISOString() })
               .eq("id", row.id);
             if (error) Alert.alert("Could not archive evidence", error.message);
-            else await load();
+            else refresh();
           },
         },
       ],
@@ -223,71 +252,116 @@ export default function Documents() {
       <Text style={styles.intro}>
         Uploads use tenant/user paths and remain unavailable until malware scanning reports clean.
       </Text>
-      <View style={styles.form}>
-        <Text style={styles.formTitle}>Upload details</Text>
-        <TextInput
-          value={title}
-          onChangeText={setTitle}
-          placeholder="Document title (optional)"
-          style={styles.input}
-        />
-        <TextInput
-          value={expiresOn}
-          onChangeText={setExpiresOn}
-          placeholder="Expiry date YYYY-MM-DD (optional)"
-          autoCapitalize="none"
-          maxLength={10}
-          style={styles.input}
-        />
-        {(role === "owner" || role === "manager") && people.length > 0 && (
-          <View style={styles.people}>
-            <Text style={styles.hint}>Assign to staff member</Text>
-            <Pressable
-              style={[styles.person, subjectUserId === null && styles.personSelected]}
-              onPress={() => setSubjectUserId(null)}
-            >
-              <Text style={subjectUserId === null ? styles.personSelectedText : styles.personText}>
-                Business-wide
-              </Text>
-            </Pressable>
-            {people.map((person) => (
-              <Pressable
-                key={person.id}
-                style={[styles.person, subjectUserId === person.id && styles.personSelected]}
-                onPress={() => setSubjectUserId(person.id)}
-              >
-                <Text
-                  style={
-                    subjectUserId === person.id ? styles.personSelectedText : styles.personText
-                  }
+      {status === "loading" && <Text style={styles.sectionIntro}>Loading evidence…</Text>}
+      {status === "error" && (
+        <View accessibilityRole="alert" style={styles.emptyCard}>
+          <Text style={styles.emptyText}>
+            Evidence is unavailable. No empty library or record totals are assumed.
+          </Text>
+          <Pressable accessibilityRole="button" onPress={refresh} style={styles.secondary}>
+            <Text style={styles.secondaryText}>Retry evidence loading</Text>
+          </Pressable>
+        </View>
+      )}
+      {!canWrite && <Text style={styles.sectionIntro}>Inspector access is read-only.</Text>}
+      {canWrite && (
+        <>
+          <View style={styles.form}>
+            <Text style={styles.formTitle}>Upload details</Text>
+            <TextInput
+              value={title}
+              onChangeText={setTitle}
+              placeholder="Document title (optional)"
+              style={styles.input}
+            />
+            <TextInput
+              value={expiresOn}
+              onChangeText={setExpiresOn}
+              placeholder="Expiry date YYYY-MM-DD (optional)"
+              autoCapitalize="none"
+              maxLength={10}
+              style={styles.input}
+            />
+            {(role === "owner" || role === "manager") && people.length > 0 && (
+              <View style={styles.people}>
+                <Text style={styles.hint}>Assign to staff member</Text>
+                <Pressable
+                  style={[styles.person, subjectUserId === null && styles.personSelected]}
+                  onPress={() => setSubjectUserId(null)}
                 >
-                  {person.full_name || "Unnamed staff member"}
-                </Text>
-              </Pressable>
-            ))}
+                  <Text
+                    style={subjectUserId === null ? styles.personSelectedText : styles.personText}
+                  >
+                    Business-wide
+                  </Text>
+                </Pressable>
+                {people.map((person) => (
+                  <Pressable
+                    key={person.id}
+                    style={[styles.person, subjectUserId === person.id && styles.personSelected]}
+                    onPress={() => setSubjectUserId(person.id)}
+                  >
+                    <Text
+                      style={
+                        subjectUserId === person.id ? styles.personSelectedText : styles.personText
+                      }
+                    >
+                      {person.full_name || "Unnamed staff member"}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
           </View>
-        )}
-      </View>
-      <View style={styles.buttons}>
-        <Pressable disabled={busy} style={styles.primary} onPress={() => void camera()}>
-          <Text style={styles.primaryText}>{busy ? "Uploading…" : "Take photo"}</Text>
-        </Pressable>
-        <Pressable disabled={busy} style={styles.secondary} onPress={() => void pick()}>
-          <Text style={styles.secondaryText}>Choose document</Text>
-        </Pressable>
-      </View>
+          <View style={styles.buttons}>
+            <Pressable disabled={busy} style={styles.primary} onPress={() => void camera()}>
+              <Text style={styles.primaryText}>{busy ? "Uploading…" : "Take photo"}</Text>
+            </Pressable>
+            <Pressable disabled={busy} style={styles.secondary} onPress={() => void pick()}>
+              <Text style={styles.secondaryText}>Choose document</Text>
+            </Pressable>
+          </View>
+        </>
+      )}
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Dokuvera records</Text>
         <Text style={styles.sectionIntro}>
           Verified captures copied into private Haccora storage for your permitted premises.
         </Text>
       </View>
-      {dokuveraEvidence.length === 0 ? (
+      {status === "ready" && data && (
+        <>
+          <View style={styles.people}>
+            {(["all", "image", "video", "audio"] as const).map((kind) => (
+              <Pressable
+                key={kind}
+                accessibilityRole="button"
+                accessibilityState={{ selected: mediaFilter === kind }}
+                style={[styles.person, mediaFilter === kind && styles.personSelected]}
+                onPress={() => setMediaFilter(kind)}
+              >
+                <Text style={mediaFilter === kind ? styles.personSelectedText : styles.personText}>
+                  {{ all: "All captures", image: "Photos", video: "Videos", audio: "Audio" }[kind]}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text accessibilityLiveRegion="polite" style={styles.sectionIntro}>
+            {evidenceCoverage(dokuveraEvidence.length, data.media.total)} · {visibleMedia.length}{" "}
+            matching
+          </Text>
+        </>
+      )}
+      {status !== "ready" ? null : visibleMedia.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Text style={styles.emptyText}>No Dokuvera evidence received yet.</Text>
+          <Text style={styles.emptyText}>
+            {data?.media.total === 0
+              ? "No Dokuvera evidence received yet."
+              : "No matching captures in the loaded records."}
+          </Text>
         </View>
       ) : (
-        dokuveraEvidence.map((evidence) => (
+        visibleMedia.map((evidence) => (
           <View key={evidence.id} style={styles.dokuveraCard}>
             <View style={styles.dokuveraTitleRow}>
               <Text style={styles.dokuveraType}>{evidence.media_type.toUpperCase()}</Text>
@@ -295,18 +369,14 @@ export default function Documents() {
                 {evidence.dokuvera_connections?.project_label ?? "Dokuvera capture"}
               </Text>
             </View>
-            <Text style={styles.meta}>
-              Captured {new Date(evidence.captured_at).toLocaleString("en-GB")}
-            </Text>
+            <Text style={styles.meta}>Captured {assetEvidenceTime(evidence.captured_at)}</Text>
             <Text style={styles.fileMeta}>
-              Haccora received {new Date(evidence.received_at).toLocaleString("en-GB")}
+              Haccora received {assetEvidenceTime(evidence.received_at)}
             </Text>
-            {evidence.gps_lat !== null && evidence.gps_lng !== null && (
-              <Text style={styles.locationMeta}>
-                {evidence.location_label ? `${evidence.location_label} · ` : ""}
-                {evidence.gps_lat.toFixed(6)}, {evidence.gps_lng.toFixed(6)}
-              </Text>
-            )}
+            <Text style={styles.locationMeta}>
+              {evidence.location_label ? `${evidence.location_label} · ` : ""}
+              {assetEvidenceLocation(evidence.gps_lat, evidence.gps_lng, evidence.gps_accuracy_m)}
+            </Text>
             {evidence.text_notes && <Text style={styles.evidenceNote}>{evidence.text_notes}</Text>}
             {evidence.voice_transcript && (
               <Text style={styles.transcript}>Voice: {evidence.voice_transcript}</Text>
@@ -338,7 +408,15 @@ export default function Documents() {
       )}
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Uploaded documents</Text>
+        {status === "ready" && data && (
+          <Text style={styles.sectionIntro}>
+            {evidenceCoverage(rows.length, data.documents.total)}
+          </Text>
+        )}
       </View>
+      {status === "ready" && rows.length === 0 && (
+        <Text style={styles.emptyText}>No visible active documents.</Text>
+      )}
       {rows.map((row) => (
         <View key={row.id} style={styles.card}>
           <Text style={styles.cardTitle}>{row.title}</Text>
@@ -375,15 +453,16 @@ export default function Documents() {
                 </Text>
               </Pressable>
             )}
-            {(row.user_id === session.user.id || role === "owner" || role === "manager") && (
-              <Pressable
-                accessibilityRole="button"
-                style={styles.archiveButton}
-                onPress={() => archiveDocument(row)}
-              >
-                <Text style={styles.archiveButtonText}>Archive</Text>
-              </Pressable>
-            )}
+            {canWrite &&
+              (row.user_id === session.user.id || role === "owner" || role === "manager") && (
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.archiveButton}
+                  onPress={() => archiveDocument(row)}
+                >
+                  <Text style={styles.archiveButtonText}>Archive</Text>
+                </Pressable>
+              )}
           </View>
         </View>
       ))}
