@@ -239,3 +239,16 @@ test("capped dashboard tasks disclose the server total and link to all checks", 
   );
   h.cleanup();
 });
+
+test("dashboard treats missing head counts as unavailable instead of zero", async () => {
+  const h = harness("src/routes/app.index.tsx", "Dashboard", (request) =>
+    request.table === "alerts" && request.head
+      ? { data: null, count: null, error: null }
+      : success(),
+  );
+  await settle();
+  const tree = h.render();
+  assert.match(text(tree), /Some dashboard data could not be loaded/);
+  assert.ok(!nodes(tree).some((node) => node.type?.name === "StaffView"));
+  h.cleanup();
+});
