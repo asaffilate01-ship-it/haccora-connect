@@ -39,7 +39,8 @@ test("staff can contribute but master data and inspector access remain scoped", 
 test("web produces printable labels and a persistent detail timeline", () => {
   assert.match(webList, /renderQrDataUrl/);
   assert.match(webList, /Print QR labels/);
-  assert.match(webDetail, /Complete history/);
+  assert.match(webDetail, /Recent equipment history/);
+  assert.match(webDetail, /Up to 250 recent records/);
   assert.match(webDetail, /asset_events/);
 });
 

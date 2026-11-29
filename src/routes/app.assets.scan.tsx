@@ -37,6 +37,9 @@ function AssetScannerPage() {
   const navigate = useNavigate();
   const video = useRef<HTMLVideoElement>(null);
   const controls = useRef<IScannerControls | null>(null);
+  const registrationLock = useRef(false);
+  const cameraStartLock = useRef(false);
+  const [shareLocation, setShareLocation] = useState(false);
   const [manual, setManual] = useState("");
   const [active, setActive] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -44,34 +47,42 @@ function AssetScannerPage() {
   const [error, setError] = useState<string | null>(null);
 
   const openValue = async (value: string, source: "web_camera" | "manual_token") => {
+    if (registrationLock.current) return;
     const token = assetToken(value);
     if (!token) {
       setError("This is not a valid Haccora equipment QR code or token.");
       return;
     }
-    controls.current?.stop();
+    registrationLock.current = true;
+    const clientScannedAt = new Date().toISOString();
+    stop();
     setRegistering(true);
     setError(null);
-    const position = await currentPosition();
-    const { data, error: scanError } = await (supabase as any).rpc("record_asset_scan", {
-      p_qr_token: token,
-      p_source: source,
-      p_client_scanned_at: new Date().toISOString(),
-      p_latitude: position?.latitude ?? null,
-      p_longitude: position?.longitude ?? null,
-      p_accuracy_metres: position?.accuracy ?? null,
-    });
-    setRegistering(false);
-    if (scanError || !data?.scan_session_id) {
-      setError(scanError?.message ?? "The equipment scan could not be registered.");
-      return;
-    }
     try {
-      window.sessionStorage.setItem(`haccora-asset-scan:${token}`, JSON.stringify(data));
+      const position = shareLocation ? await currentPosition() : undefined;
+      const { data, error: scanError } = await (supabase as any).rpc("record_asset_scan", {
+        p_qr_token: token,
+        p_source: source,
+        p_client_scanned_at: clientScannedAt,
+        p_latitude: position?.latitude ?? null,
+        p_longitude: position?.longitude ?? null,
+        p_accuracy_metres: position?.accuracy ?? null,
+      });
+      if (scanError || !data?.scan_session_id) {
+        throw new Error("Scan not confirmed");
+      }
+      try {
+        window.sessionStorage.setItem(`haccora-asset-scan:${token}`, JSON.stringify(data));
+      } catch {
+        // The asset still opens when private storage is unavailable; the scan remains audited.
+      }
+      await navigate({ to: "/app/assets/$assetId", params: { assetId: token } });
     } catch {
-      // The asset still opens when private storage is unavailable; the scan remains audited.
+      registrationLock.current = false;
+      setError("The equipment scan could not be confirmed. Check your access and try again.");
+    } finally {
+      setRegistering(false);
     }
-    void navigate({ to: "/app/assets/$assetId", params: { assetId: token } });
   };
 
   const stop = () => {
@@ -81,26 +92,32 @@ function AssetScannerPage() {
   };
 
   const start = async () => {
-    if (!video.current) return;
+    if (!video.current || cameraStartLock.current || registrationLock.current) return;
+    cameraStartLock.current = true;
     stop();
     setStarting(true);
     setError(null);
     try {
       const { BrowserQRCodeReader } = await import("@zxing/browser");
       const reader = new BrowserQRCodeReader(undefined, { delayBetweenScanAttempts: 250 });
-      controls.current = await reader.decodeFromConstraints(
+      const scanner = await reader.decodeFromConstraints(
         { audio: false, video: { facingMode: { ideal: "environment" } } },
         video.current,
         (result) => {
           if (result) void openValue(result.getText(), "web_camera");
         },
       );
-      setActive(true);
+      if (registrationLock.current) scanner.stop();
+      else {
+        controls.current = scanner;
+        setActive(true);
+      }
     } catch {
       setError(
         "Camera access was unavailable. Allow camera permission, use HTTPS, or enter the QR token below.",
       );
     } finally {
+      cameraStartLock.current = false;
       setStarting(false);
     }
   };
@@ -124,6 +141,21 @@ function AssetScannerPage() {
         </p>
       </header>
 
+      <label className="surface flex min-h-12 items-start gap-3 p-4 text-sm">
+        <input
+          type="checkbox"
+          checked={shareLocation}
+          disabled={starting || active || registering}
+          onChange={(event) => setShareLocation(event.target.checked)}
+          className="mt-1 h-4 w-4"
+        />
+        <span>
+          <strong>Include device location with this scan</strong>
+          <span className="mt-1 block text-xs text-muted-foreground">
+            Optional. Choose before starting the camera. A scan can be recorded without GPS.
+          </span>
+        </span>
+      </label>
       <section className="surface overflow-hidden">
         <div className="relative aspect-[4/3] bg-foreground md:aspect-video">
           <video ref={video} className="h-full w-full object-cover" muted playsInline />
@@ -140,7 +172,11 @@ function AssetScannerPage() {
           )}
         </div>
         <div className="flex flex-wrap gap-2 p-4">
-          <button className="btn-alert-solid min-h-11 flex-1 text-sm" onClick={() => void start()}>
+          <button
+            className="btn-alert-solid min-h-11 flex-1 text-sm"
+            disabled={starting || registering}
+            onClick={() => void start()}
+          >
             {starting ? <Loader2 className="animate-spin" size={16} /> : <Camera size={16} />}
             {active ? "Restart camera" : "Start camera"}
           </button>
@@ -174,6 +210,8 @@ function AssetScannerPage() {
             onKeyDown={(event) => event.key === "Enter" && void openValue(manual, "manual_token")}
             placeholder="00000000-0000-4000-8000-000000000000"
             autoCapitalize="none"
+            aria-label="Equipment QR token"
+            disabled={registering}
           />
           <button
             disabled={registering}
@@ -187,8 +225,8 @@ function AssetScannerPage() {
 
       <p className="flex items-start gap-2 text-xs text-muted-foreground">
         <ShieldCheck className="mt-0.5 shrink-0" size={14} /> A QR identifies an item; it does not
-        bypass sign-in, site permissions or inspector scope. GPS is requested only after a valid
-        label is read; denial records the scan without coordinates.
+        bypass sign-in, site permissions or inspector scope. Location is requested only when you
+        opt in and read a valid label; denial records the scan without coordinates.
       </p>
     </div>
   );

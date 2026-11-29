@@ -1,8 +1,8 @@
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Location from "expo-location";
 import { Redirect, router } from "expo-router";
-import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 
@@ -11,7 +11,9 @@ const TOKEN = /[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 export default function ScanAsset() {
   const { session, actionPermissions, loading } = useSession();
   const [permission, requestPermission] = useCameraPermissions();
+  const registrationLock = useRef(false);
   const [scanned, setScanned] = useState(false);
+  const [shareLocation, setShareLocation] = useState(false);
   const [error, setError] = useState("");
   if (loading) return null;
   if (!session) return <Redirect href="/login" />;
@@ -36,7 +38,9 @@ export default function ScanAsset() {
     );
 
   const receive = async (data: string) => {
-    if (scanned) return;
+    if (registrationLock.current) return;
+    registrationLock.current = true;
+    const clientScannedAt = new Date().toISOString();
     const token = data.match(TOKEN)?.[0];
     if (
       !token ||
@@ -53,8 +57,10 @@ export default function ScanAsset() {
     let longitude: number | null = null;
     let accuracy: number | null = null;
     try {
-      const permissionResult = await Location.requestForegroundPermissionsAsync();
-      if (permissionResult.granted) {
+      const permissionResult = shareLocation
+        ? await Location.requestForegroundPermissionsAsync()
+        : null;
+      if (permissionResult?.granted) {
         const position = await Location.getCurrentPositionAsync({
           accuracy: Location.Accuracy.High,
         });
@@ -65,22 +71,25 @@ export default function ScanAsset() {
     } catch {
       // The scan remains usable when GPS is denied or unavailable.
     }
-    const { data: scan, error: scanError } = await supabase.rpc("record_asset_scan", {
-      p_qr_token: token,
-      p_source: "native_camera",
-      p_client_scanned_at: new Date().toISOString(),
-      p_latitude: latitude,
-      p_longitude: longitude,
-      p_accuracy_metres: accuracy,
-    });
-    if (scanError || !scan || typeof scan !== "object" || !("scan_session_id" in scan)) {
-      setError(scanError?.message ?? "The equipment scan could not be registered.");
-      return;
+    try {
+      const { data: scan, error: scanError } = await supabase.rpc("record_asset_scan", {
+        p_qr_token: token,
+        p_source: "native_camera",
+        p_client_scanned_at: clientScannedAt,
+        p_latitude: latitude,
+        p_longitude: longitude,
+        p_accuracy_metres: accuracy,
+      });
+      if (scanError || !scan || typeof scan !== "object" || !("scan_session_id" in scan)) {
+        throw new Error("Scan not confirmed");
+      }
+      router.replace({
+        pathname: "/assets/[assetId]",
+        params: { assetId: token, scanId: String(scan.scan_session_id) },
+      });
+    } catch {
+      setError("The equipment scan could not be confirmed. Check your access and try again.");
     }
-    router.replace({
-      pathname: "/assets/[assetId]",
-      params: { assetId: token, scanId: String(scan.scan_session_id) },
-    });
   };
 
   return (
@@ -88,10 +97,19 @@ export default function ScanAsset() {
       <CameraView
         style={StyleSheet.absoluteFill}
         barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-        onBarcodeScanned={({ data }) => void receive(data)}
+        onBarcodeScanned={scanned ? undefined : ({ data }) => void receive(data)}
       />
       <View style={styles.overlay}>
         <View style={styles.frame} />
+        <View style={styles.locationChoice}>
+          <Text style={styles.locationLabel}>Include optional GPS with this scan</Text>
+          <Switch
+            accessibilityLabel="Include optional GPS with this scan"
+            value={shareLocation}
+            onValueChange={setShareLocation}
+            disabled={scanned}
+          />
+        </View>
         <Text style={styles.help}>
           {scanned && !error
             ? "Registering asset, time and permitted GPS…"
@@ -102,6 +120,7 @@ export default function ScanAsset() {
             <Text style={styles.errorText}>{error}</Text>
             <Pressable
               onPress={() => {
+                registrationLock.current = false;
                 setScanned(false);
                 setError("");
               }}
@@ -130,6 +149,16 @@ const styles = StyleSheet.create({
   buttonText: { color: "#fff", fontSize: 14, fontWeight: "900" },
   overlay: { flex: 1, alignItems: "center", justifyContent: "center", padding: 28 },
   frame: { width: 250, height: 250, borderColor: "#fff", borderRadius: 22, borderWidth: 3 },
+  locationChoice: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#fff",
+    borderRadius: 10,
+    padding: 8,
+    marginTop: 12,
+  },
+  locationLabel: { flexShrink: 1, fontSize: 13, color: "#111" },
   help: {
     marginTop: 18,
     backgroundColor: "rgba(0,0,0,.7)",
