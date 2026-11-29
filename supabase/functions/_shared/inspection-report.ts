@@ -10,7 +10,10 @@ export function reportText(value: unknown): string {
 }
 
 export function reportCoverage(shown: number, total: number): string {
-  if (!Number.isSafeInteger(shown) || !Number.isSafeInteger(total) || shown < 0 || total < shown) {
+  if (
+    !Number.isSafeInteger(shown) || !Number.isSafeInteger(total) || shown < 0 ||
+    total < shown
+  ) {
     throw new Error("Inspection evidence coverage changed");
   }
   return shown < total
