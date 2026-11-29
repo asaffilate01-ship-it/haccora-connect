@@ -2,7 +2,7 @@ import { operationalDay, operationalDate } from "@/lib/operational-day";
 import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
-import { useAuth } from "@/lib/auth";
+import { canAccess, useAuth, type NavKey, type Role } from "@/lib/auth";
 import { LiveMetrics } from "@/components/LiveMetrics";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import {
@@ -226,7 +226,12 @@ function Dashboard() {
         locationsQ,
         shiftsQ,
       ];
-      if (taskError || aggregateResults.some((result) => result.error)) {
+      if (
+        taskError ||
+        totalTasks === null ||
+        aggregateResults.some((result) => result.error) ||
+        aggregateResults.slice(0, -1).some((result) => result.count === null)
+      ) {
         setLoadError(
           "Some dashboard data could not be loaded. Zero values are not confirmation that everything is clear.",
         );
@@ -331,6 +336,7 @@ function Dashboard() {
           location={user.location}
         />
       )}
+      {user.role !== "inspector" && <DashboardLaunchpad />}
       <LiveMetrics />
 
       {loading && (
@@ -358,7 +364,13 @@ function Dashboard() {
           className="surface flex flex-wrap items-center justify-between gap-3 p-4 text-sm"
           role="status"
         >
-          <p>{`Showing ${tasks.length} of ${taskCount ?? "unknown"} checks created today (Europe/London). Dashboard completion uses this sample.`}</p>
+          <div className="min-w-0 space-y-1">
+            <p>{`Showing ${tasks.length} of ${taskCount ?? "unknown"} checks created today (Europe/London). Dashboard completion uses this sample.`}</p>
+            <p className="text-xs text-muted-foreground">
+              Figures cover your granted workspace access. Any evidence percentage summarises
+              recorded checks and readings, not a statutory food hygiene rating.
+            </p>
+          </div>
           <Link
             to="/app/checks"
             className="inline-flex min-h-11 items-center rounded-lg border px-4 font-semibold"
@@ -407,6 +419,126 @@ function Dashboard() {
         title="Grow and protect your business"
       />
     </div>
+  );
+}
+
+type DashboardShortcut = {
+  label: string;
+  description: string;
+  to: string;
+  nav: NavKey;
+};
+
+const dashboardShortcuts: Record<Exclude<Role, "inspector">, DashboardShortcut[]> = {
+  owner: [
+    {
+      label: "Today's operations",
+      description: "Review the shift",
+      to: "/app/today",
+      nav: "checks",
+    },
+    {
+      label: "Inspection evidence",
+      description: "Review records",
+      to: "/app/inspection",
+      nav: "audit",
+    },
+    {
+      label: "Organisation & team",
+      description: "Manage premises and people",
+      to: "/app/organisation",
+      nav: "settings",
+    },
+  ],
+  manager: [
+    {
+      label: "Today's shift",
+      description: "Prioritise the work",
+      to: "/app/today",
+      nav: "checks",
+    },
+    {
+      label: "Corrective actions",
+      description: "Review exceptions",
+      to: "/app/control-centre",
+      nav: "control",
+    },
+    {
+      label: "Quick log",
+      description: "Capture a record",
+      to: "/app/quick-log",
+      nav: "checks",
+    },
+  ],
+  chef: [
+    {
+      label: "Temperatures",
+      description: "Review readings",
+      to: "/app/temperature",
+      nav: "temperature",
+    },
+    {
+      label: "Allergens & PPDS",
+      description: "Review recipe evidence",
+      to: "/app/ppds",
+      nav: "labels",
+    },
+    {
+      label: "Quick log",
+      description: "Capture a record",
+      to: "/app/quick-log",
+      nav: "checks",
+    },
+  ],
+  staff: [
+    {
+      label: "Today's shift",
+      description: "Find your next task",
+      to: "/app/today",
+      nav: "checks",
+    },
+    {
+      label: "Quick log",
+      description: "Capture a record",
+      to: "/app/quick-log",
+      nav: "checks",
+    },
+    {
+      label: "Daily checks",
+      description: "Review routine work",
+      to: "/app/checks",
+      nav: "checks",
+    },
+  ],
+};
+
+function DashboardLaunchpad() {
+  const { user } = useAuth();
+  if (!user || user.role === "inspector") return null;
+  const items = dashboardShortcuts[user.role].filter((item) =>
+    canAccess(user.role, item.nav, user.inspectorScopes),
+  );
+  if (!items.length) return null;
+
+  return (
+    <section aria-label="Start your work" className="space-y-2">
+      <h2 className="text-sm font-bold">Start your work</h2>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {items.map((item) => (
+          <Link
+            key={item.to}
+            to={item.to as never}
+            className="surface flex min-h-16 items-center justify-between gap-3 p-3 hover:border-primary focus-visible:outline focus-visible:outline-2"
+          >
+            <span className="min-w-0">
+              <span className="block text-sm font-bold">{item.label}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">{item.description}</span>
+            </span>
+            <ArrowRight size={16} className="shrink-0" aria-hidden="true" />
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }
 

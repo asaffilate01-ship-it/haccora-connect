@@ -662,12 +662,15 @@ function PromoHome() {
           />
           <div className="relative mx-auto grid max-w-[1400px] items-center gap-8 px-4 py-12 sm:py-16 md:grid-cols-[1.15fr_0.85fr] md:gap-10 md:px-8 md:py-24">
             <div>
+              <p className="mb-4 text-xs font-bold uppercase tracking-widest text-white/80">
+                Food safety management for UK businesses
+              </p>
               <h1 className="hero-title display-black uppercase tracking-tight">
-                Your complete food safety management system
+                Safer kitchens. Simpler food safety.
               </h1>
               <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/75 sm:mt-5 sm:text-base md:text-lg">
-                Digital HACCP, SFBB-style routines, allergens, PPDS, supplier traceability, staff
-                training and inspection evidence in one system for UK food businesses.
+                Complete daily checks, manage HACCP and allergens, and prepare inspection evidence
+                from one connected workspace. Built for teams working across UK food premises.
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Link to="/contact" className="btn-red w-full sm:w-auto">
@@ -675,6 +678,12 @@ function PromoHome() {
                 </Link>
                 <ProductTourDialog />
               </div>
+              <a
+                href="#screens"
+                className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-white underline underline-offset-4"
+              >
+                Explore the product screens <ArrowRight size={14} />
+              </a>
               <ul className="mt-7 grid gap-2 text-sm text-white/65 sm:flex sm:flex-wrap sm:gap-x-6 sm:gap-y-2">
                 {[
                   "Structured for UK food businesses",
@@ -692,46 +701,41 @@ function PromoHome() {
               </ul>
             </div>
 
-            <div className="relative">
-              <div className="relative overflow-hidden rounded-2xl border border-white/10 shadow-[0_50px_100px_-40px_rgba(0,0,0,0.9)] sm:rounded-[1.75rem]">
+            <div className="min-w-0 space-y-4">
+              <figure className="overflow-hidden rounded-2xl border border-white/20 bg-white/5 shadow-2xl">
+                <div className="flex items-center justify-between gap-2 border-b border-white/15 px-4 py-3">
+                  <span className="text-xs font-bold text-white">Haccora workspace</span>
+                  <span className="text-xs text-white/75">Product preview</span>
+                </div>
+                <img
+                  src={shotToday}
+                  alt={SCREENS[0].alt}
+                  className="block h-auto w-full bg-white"
+                />
+                <figcaption className="px-4 py-3 text-xs leading-relaxed text-white/80">
+                  Today's shift: review opening checks, service monitoring and closing routines.
+                  Illustrative product screen; not live customer evidence.
+                </figcaption>
+              </figure>
+              <div className="grid gap-3 rounded-2xl border border-white/15 bg-black/40 p-4 sm:grid-cols-[100px_minmax(0,1fr)]">
                 <img
                   src={heroKitchen}
                   width={1600}
                   height={1200}
-                  alt="Chef reviewing digital food safety checks on a tablet in a busy commercial kitchen"
-                  className="h-[380px] w-full object-cover sm:h-[420px] md:h-[460px]"
+                  alt=""
+                  loading="lazy"
+                  className="hidden h-full min-h-28 w-full rounded-lg object-cover sm:block"
                 />
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0"
-                  style={{
-                    background:
-                      "linear-gradient(180deg, color-mix(in oklab, black 10%, transparent) 0%, color-mix(in oklab, black 78%, transparent) 100%)",
-                  }}
-                />
-                <div className="absolute inset-x-3 bottom-3 sm:inset-x-4 sm:bottom-4 md:inset-x-6 md:bottom-6">
-                  <div className="rounded-2xl border border-white/15 bg-black/50 p-3.5 backdrop-blur-md sm:p-4">
-                    <p className="text-[0.6rem] font-black uppercase tracking-[0.2em] text-white/50 sm:text-[0.65rem]">
-                      What you get
-                    </p>
-                    <div className="mt-3 grid gap-2.5">
-                      {HERO_CARDS.map(([title, body, Icon]) => (
-                        <div key={title} className="flex items-start gap-3">
-                          <span className="icon-3d icon-3d-sm shrink-0">
-                            <Icon size={16} />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="text-[0.82rem] font-black leading-tight sm:text-sm">
-                              {title}
-                            </p>
-                            <p className="truncate text-[0.7rem] text-white/60 sm:text-xs">
-                              {body}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
+                <div className="min-w-0 space-y-3">
+                  {HERO_CARDS.map(([title, body, Icon]) => (
+                    <div key={title} className="flex items-start gap-2.5">
+                      <Icon size={19} className="mt-0.5 shrink-0 text-white" aria-hidden="true" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-white">{title}</p>
+                        <p className="text-xs leading-relaxed text-white/75">{body}</p>
+                      </div>
                     </div>
-                  </div>
+                  ))}
                 </div>
               </div>
             </div>
