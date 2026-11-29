@@ -1,8 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/haccora-client";
+import { assetEvidenceLocation, assetEvidenceTime } from "@/lib/asset-evidence-display";
+import { evidenceCoverage, evidenceRows, filterEvidenceMedia, type MediaFilter } from "@/lib/evidence-library";
 import {
   FileArchive,
   FileText,
@@ -87,13 +89,29 @@ const CAT_ICON: Record<Category, typeof FileText> = {
 };
 
 function DocumentsPage() {
+  const { user } = useAuth();
+  if (!user || !user.organizationId) return null;
+  return (
+    <EvidenceWorkspace
+      key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}:${user.inspectorScopes.join(",")}`}
+    />
+  );
+}
+
+function EvidenceWorkspace() {
   const { t, lang } = useI18n();
   const { user } = useAuth();
+  const canWrite = user?.role !== "inspector";
 
   const [rows, setRows] = useState<Row[]>([]);
   const [staff, setStaff] = useState<StaffProfile[]>([]);
   const [dokuveraEvidence, setDokuveraEvidence] = useState<DokuveraEvidence[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [documentTotal, setDocumentTotal] = useState(0);
+  const [mediaTotal, setMediaTotal] = useState(0);
+  const [mediaFilter, setMediaFilter] = useState<MediaFilter>("all");
+  const requestId = useRef(0);
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<"all" | Category>("all");
   const [form, setForm] = useState({
@@ -111,33 +129,56 @@ function DocumentsPage() {
   const [err, setErr] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    const request = ++requestId.current;
     setLoading(true);
-    const [documents, profiles, evidence] = await Promise.all([
-      supabase
-        .from("documents")
-        .select("*")
-        .is("archived_at", null)
-        .order("created_at", { ascending: false }),
-      supabase.from("profiles").select("id,full_name").order("full_name"),
-      (supabase as any)
-        .from("dokuvera_evidence")
-        .select(
-          "id,source_media_id,media_type,storage_path,mime_type,file_size,sha256,voice_storage_path,captured_at,received_at,gps_lat,gps_lng,gps_accuracy_m,location_label,text_notes,voice_transcript,locations(name),dokuvera_connections(project_label)",
-        )
-        .order("captured_at", { ascending: false })
-        .limit(60),
-    ]);
-    setRows((documents.data ?? []) as Row[]);
-    setStaff((profiles.data ?? []) as StaffProfile[]);
-    setDokuveraEvidence((evidence.data ?? []) as DokuveraEvidence[]);
-    setLoading(false);
+    setLoadError(false);
+    setRows([]);
+    setStaff([]);
+    setDokuveraEvidence([]);
+    try {
+      const [documents, profiles, evidence] = await Promise.all([
+        supabase
+          .from("documents")
+          .select("*", { count: "exact" })
+          .is("archived_at", null)
+          .order("created_at", { ascending: false })
+          .order("id")
+          .limit(1000),
+        supabase.from("profiles").select("id,full_name").order("full_name"),
+        (supabase as any)
+          .from("dokuvera_evidence")
+          .select(
+            "id,source_media_id,media_type,storage_path,mime_type,file_size,sha256,voice_storage_path,captured_at,received_at,gps_lat,gps_lng,gps_accuracy_m,location_label,text_notes,voice_transcript,locations(name),dokuvera_connections(project_label)",
+            { count: "exact" },
+          )
+          .order("captured_at", { ascending: false })
+          .order("id")
+          .limit(60),
+      ]);
+      const docs = evidenceRows<Row>(documents);
+      const media = evidenceRows<DokuveraEvidence>(evidence);
+      if (profiles.error || !Array.isArray(profiles.data)) throw new Error("Directory unavailable");
+      if (request !== requestId.current) return;
+      setRows(docs.rows);
+      setDocumentTotal(docs.total);
+      setStaff(profiles.data as StaffProfile[]);
+      setDokuveraEvidence(media.rows);
+      setMediaTotal(media.total);
+    } catch {
+      if (request === requestId.current) setLoadError(true);
+    } finally {
+      if (request === requestId.current) setLoading(false);
+    }
   }, []);
   useEffect(() => {
-    load();
+    void load();
+    return () => {
+      requestId.current += 1;
+    };
   }, [load]);
 
   const submit = async () => {
-    if (!user || !form.title.trim()) return;
+    if (!user || !canWrite || busy || !form.title.trim()) return;
     setBusy(true);
     setErr(null);
     let file_url = form.file_url.trim() || null;
@@ -154,7 +195,7 @@ function DocumentsPage() {
       }
     }
     if (file) {
-      if (!ALLOWED_FILE_TYPES.has(file.type) || file.size > MAX_FILE_BYTES) {
+      if (!ALLOWED_FILE_TYPES.has(file.type) || file.size === 0 || file.size > MAX_FILE_BYTES) {
         setBusy(false);
         setErr("Only PDF, JPG, PNG, WebP or CSV files up to 10 MB.");
         return;
@@ -216,7 +257,7 @@ function DocumentsPage() {
   };
 
   const remove = async (r: Row) => {
-    if (!confirm("Archive document? The evidence remains retained for audit.")) return;
+    if (!canWrite || !confirm("Archive document? The evidence remains retained for audit.")) return;
     await supabase
       .from("documents")
       .update({ archived_at: new Date().toISOString() } as any)
@@ -247,7 +288,13 @@ function DocumentsPage() {
       }
       window.open(signed.data.signedUrl, "_blank", "noopener,noreferrer");
     } else if (row.file_url) {
-      window.open(row.file_url, "_blank", "noopener,noreferrer");
+      try {
+        const url = new URL(row.file_url);
+        if (url.protocol !== "https:") throw new Error("Unsafe URL");
+        window.open(url.href, "_blank", "noopener,noreferrer");
+      } catch {
+        setErr("External evidence links must use HTTPS.");
+      }
     }
   };
 
@@ -272,6 +319,7 @@ function DocumentsPage() {
     );
   }, [rows, q, cat]);
 
+  const visibleMedia = filterEvidenceMedia(dokuveraEvidence, mediaFilter);
   const counts: Record<string, number> = { all: rows.length };
   (["haccp", "training", "supplier", "cleaning", "inspection"] as Category[]).forEach(
     (k) => (counts[k] = rows.filter((r) => r.category === k).length),
@@ -287,103 +335,120 @@ function DocumentsPage() {
         </div>
       </div>
 
-      <div className="surface p-5 grid md:grid-cols-6 gap-3">
-        <input
-          value={form.title}
-          onChange={(e) => setForm({ ...form, title: e.target.value })}
-          placeholder={"Title"}
-          className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
-        />
-        <select
-          value={form.subject_user_id}
-          onChange={(e) => setForm({ ...form, subject_user_id: e.target.value })}
-          className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
-          aria-label="Staff member"
-        >
-          <option value="">Business-wide document</option>
-          {staff.map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.full_name || "Unnamed staff member"}
-            </option>
-          ))}
-        </select>
-        <select
-          value={form.document_kind}
-          onChange={(e) => setForm({ ...form, document_kind: e.target.value })}
-          className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
-          aria-label="Document type"
-        >
-          <option value="">Document type</option>
-          <option value="food_hygiene_training">Food hygiene training</option>
-          <option value="allergen_training">Allergen awareness</option>
-          <option value="haccp_training">HACCP training</option>
-          <option value="fitness_to_work">Fitness to work</option>
-          <option value="first_aid">First aid</option>
-          <option value="supplier_certificate">Supplier certificate</option>
-          <option value="pest_report">Pest-control report</option>
-          <option value="other">Other</option>
-        </select>
-        <label className="text-xs text-muted-foreground">
-          Issued
+      {!canWrite && (
+        <p className="surface p-4 text-sm">Inspector access is read-only.</p>
+      )}
+      {canWrite && (
+        <div className="surface p-5 grid md:grid-cols-6 gap-3">
           <input
-            type="date"
-            value={form.issued_on}
-            onChange={(e) => setForm({ ...form, issued_on: e.target.value })}
-            className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground"
+            value={form.title}
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            placeholder={"Title"}
+            className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
           />
-        </label>
-        <label className="text-xs text-muted-foreground">
-          Expires
+          <select
+            value={form.subject_user_id}
+            onChange={(e) => setForm({ ...form, subject_user_id: e.target.value })}
+            className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
+            aria-label="Staff member"
+          >
+            <option value="">Business-wide document</option>
+            {staff.map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.full_name || "Unnamed staff member"}
+              </option>
+            ))}
+          </select>
+          <select
+            value={form.document_kind}
+            onChange={(e) => setForm({ ...form, document_kind: e.target.value })}
+            className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
+            aria-label="Document type"
+          >
+            <option value="">Document type</option>
+            <option value="food_hygiene_training">Food hygiene training</option>
+            <option value="allergen_training">Allergen awareness</option>
+            <option value="haccp_training">HACCP training</option>
+            <option value="fitness_to_work">Fitness to work</option>
+            <option value="first_aid">First aid</option>
+            <option value="supplier_certificate">Supplier certificate</option>
+            <option value="pest_report">Pest-control report</option>
+            <option value="other">Other</option>
+          </select>
+          <label className="text-xs text-muted-foreground">
+            Issued
+            <input
+              type="date"
+              value={form.issued_on}
+              onChange={(e) => setForm({ ...form, issued_on: e.target.value })}
+              className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground"
+            />
+          </label>
+          <label className="text-xs text-muted-foreground">
+            Expires
+            <input
+              type="date"
+              value={form.expires_at}
+              onChange={(e) => setForm({ ...form, expires_at: e.target.value })}
+              className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground"
+            />
+          </label>
+          <select
+            value={form.category}
+            onChange={(e) => setForm({ ...form, category: e.target.value as Category })}
+            className="rounded-lg border border-border bg-card px-3 py-2 text-sm"
+          >
+            {(["haccp", "training", "supplier", "cleaning", "inspection"] as Category[]).map((k) => (
+              <option key={k} value={k}>
+                {t(`docs.cat.${k}`)}
+              </option>
+            ))}
+          </select>
           <input
-            type="date"
-            value={form.expires_at}
-            onChange={(e) => setForm({ ...form, expires_at: e.target.value })}
-            className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground"
+            value={form.version}
+            onChange={(e) => setForm({ ...form, version: e.target.value })}
+            placeholder={"Version"}
+            className="rounded-lg border border-border bg-card px-3 py-2 text-sm"
           />
-        </label>
-        <select
-          value={form.category}
-          onChange={(e) => setForm({ ...form, category: e.target.value as Category })}
-          className="rounded-lg border border-border bg-card px-3 py-2 text-sm"
-        >
-          {(["haccp", "training", "supplier", "cleaning", "inspection"] as Category[]).map((k) => (
-            <option key={k} value={k}>
-              {t(`docs.cat.${k}`)}
-            </option>
-          ))}
-        </select>
-        <input
-          value={form.version}
-          onChange={(e) => setForm({ ...form, version: e.target.value })}
-          placeholder={"Version"}
-          className="rounded-lg border border-border bg-card px-3 py-2 text-sm"
-        />
-        <label className="rounded-lg border border-dashed border-border bg-card px-3 py-2 text-sm inline-flex items-center gap-2 cursor-pointer hover:bg-secondary/40 truncate">
-          <Upload size={14} />
-          <span className="truncate">{file ? file.name : "Choose file"}</span>
+          <label className="rounded-lg border border-dashed border-border bg-card px-3 py-2 text-sm inline-flex items-center gap-2 cursor-pointer hover:bg-secondary/40 truncate">
+            <Upload size={14} />
+            <span className="truncate">{file ? file.name : "Choose file"}</span>
+            <input
+              type="file"
+              accept="application/pdf,image/jpeg,image/png,image/webp,text/csv"
+              aria-label="Choose evidence file"
+              className="sr-only"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+          </label>
+          <button
+            onClick={submit}
+            disabled={busy || !form.title.trim()}
+            className="btn-alert-solid text-sm inline-flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            {busy ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
+            {t("docs.upload")}
+          </button>
           <input
-            type="file"
-            className="hidden"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            value={form.file_url}
+            onChange={(e) => setForm({ ...form, file_url: e.target.value })}
+            placeholder={"…or external URL"}
+            className="md:col-span-6 rounded-lg border border-border bg-card px-3 py-2 text-xs"
           />
-        </label>
-        <button
-          onClick={submit}
-          disabled={busy || !form.title.trim()}
-          className="btn-alert-solid text-sm inline-flex items-center justify-center gap-2 disabled:opacity-50"
-        >
-          {busy ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-          {t("docs.upload")}
-        </button>
-        <input
-          value={form.file_url}
-          onChange={(e) => setForm({ ...form, file_url: e.target.value })}
-          placeholder={"…or external URL"}
-          className="md:col-span-6 rounded-lg border border-border bg-card px-3 py-2 text-xs"
-        />
-      </div>
+        </div>
+      )}
       {err && (
-        <div className="rounded-lg bg-destructive/10 text-destructive text-sm px-3 py-2">{err}</div>
+        <div role="alert" className="rounded-lg bg-destructive/10 text-destructive text-sm px-3 py-2">
+          {err}
+        </div>
+      )}
+      {loadError && (
+        <div role="alert" className="surface space-y-2 border-destructive/40 p-4 text-sm">
+          <p>Evidence is unavailable. No empty library or record totals are assumed.</p>
+          <button type="button" onClick={() => void load()} className="btn-secondary min-h-11">
+            Retry evidence loading
+          </button>
+        </div>
       )}
 
       <section className="surface overflow-hidden">
@@ -400,14 +465,41 @@ function DocumentsPage() {
             SHA-256 checked
           </span>
         </div>
-        {dokuveraEvidence.length === 0 ? (
+        {!loading && !loadError && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-border p-4">
+            <label htmlFor="evidence-media-filter" className="text-sm font-semibold">
+              Media type
+            </label>
+            <select
+              id="evidence-media-filter"
+              value={mediaFilter}
+              onChange={(event) => setMediaFilter(event.target.value as MediaFilter)}
+              className="min-h-11 rounded-lg border border-border bg-card px-3 text-sm"
+            >
+              <option value="all">All captures</option>
+              <option value="image">Photographs</option>
+              <option value="video">Videos</option>
+              <option value="audio">Audio</option>
+            </select>
+            <p role="status" className="text-xs text-muted-foreground">
+              {evidenceCoverage(dokuveraEvidence.length, mediaTotal)} · {visibleMedia.length} matching
+            </p>
+          </div>
+        )}
+        {loading ? (
+          <p role="status" className="p-5 text-sm text-muted-foreground">Loading captures…</p>
+        ) : loadError ? (
+          <p className="p-5 text-sm text-muted-foreground">Capture records unavailable.</p>
+        ) : visibleMedia.length === 0 ? (
           <div className="px-5 py-10 text-center text-sm text-muted-foreground">
             <Camera size={25} className="mx-auto mb-2 opacity-40" />
-            No Dokuvera evidence has been received for your permitted premises yet.
+            {mediaTotal === 0
+              ? "No Dokuvera evidence has been received for your permitted premises yet."
+              : "No matching captures in the loaded records. Choose another media type."}
           </div>
         ) : (
           <div className="grid gap-4 p-4 md:grid-cols-2 2xl:grid-cols-3">
-            {dokuveraEvidence.map((evidence) => {
+            {visibleMedia.map((evidence) => {
               const MediaIcon =
                 evidence.media_type === "video"
                   ? Video
@@ -437,25 +529,24 @@ function DocumentsPage() {
                     <div className="rounded-xl bg-secondary/35 p-3">
                       <Clock3 size={13} className="mb-1 text-primary" />
                       <span className="block font-bold text-foreground">Captured</span>
-                      {new Date(evidence.captured_at).toLocaleString("en-GB")}
+                      {assetEvidenceTime(evidence.captured_at)}
                     </div>
                     <div className="rounded-xl bg-secondary/35 p-3">
                       <Clock3 size={13} className="mb-1 text-primary" />
                       <span className="block font-bold text-foreground">Received by Haccora</span>
-                      {new Date(evidence.received_at).toLocaleString("en-GB")}
+                      {assetEvidenceTime(evidence.received_at)}
                     </div>
                   </div>
-                  {evidence.gps_lat !== null && evidence.gps_lng !== null && (
-                    <div className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
-                      <MapPin size={14} className="mt-0.5 shrink-0 text-primary" />
-                      <span>
-                        {evidence.gps_lat.toFixed(6)}, {evidence.gps_lng.toFixed(6)}
-                        {evidence.gps_accuracy_m !== null
-                          ? ` · ±${Math.round(evidence.gps_accuracy_m)} m`
-                          : ""}
-                      </span>
-                    </div>
-                  )}
+                  <div className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
+                    <MapPin size={14} className="mt-0.5 shrink-0 text-primary" />
+                    <span>
+                      {assetEvidenceLocation(
+                        evidence.gps_lat,
+                        evidence.gps_lng,
+                        evidence.gps_accuracy_m,
+                      )}
+                    </span>
+                  </div>
                   {(evidence.text_notes || evidence.voice_transcript) && (
                     <div className="mt-3 space-y-2 rounded-xl border border-border p-3 text-xs">
                       {evidence.text_notes && (
@@ -513,7 +604,7 @@ function DocumentsPage() {
                 <span className="flex items-center gap-2">
                   <Folder size={14} /> {t(`docs.cat.${k}`)}
                 </span>
-                <span className="text-[11px] opacity-70">{counts[k] ?? 0}</span>
+                <span className="text-[11px] opacity-70">{loading || loadError ? "—" : (counts[k] ?? 0)}</span>
               </button>
             ),
           )}
@@ -525,17 +616,25 @@ function DocumentsPage() {
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
+              aria-label="Search loaded documents"
               placeholder={t("docs.searchPh")}
               className="flex-1 bg-transparent outline-none text-sm"
             />
           </div>
 
+          {!loading && !loadError && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {evidenceCoverage(rows.length, documentTotal)} · {filtered.length} matching
+            </p>
+          )}
           <div className="surface overflow-hidden">
             {loading ? (
               <div className="p-10 text-center text-sm text-muted-foreground">
                 <Loader2 size={16} className="inline animate-spin mr-2" />
                 {t("docs.loading") || "…"}
               </div>
+            ) : loadError ? (
+              <p className="p-5 text-sm text-muted-foreground">Document records unavailable.</p>
             ) : filtered.length === 0 ? (
               <div className="px-5 py-12 text-center text-sm text-muted-foreground">
                 <FileArchive size={24} className="mx-auto mb-2 opacity-40" />
@@ -601,7 +700,7 @@ function DocumentsPage() {
                         ) : (
                           <span className="text-[11px] text-muted-foreground">—</span>
                         )}
-                        {user?.id === d.user_id && (
+                        {canWrite && user?.id === d.user_id && (
                           <button
                             onClick={() => remove(d)}
                             className="text-muted-foreground hover:text-destructive"
