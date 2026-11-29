@@ -272,8 +272,7 @@ function HaccpWorkspace() {
         <p className="mt-3 text-xs text-muted-foreground">
           {locationId
             ? "This plan covers the selected premises."
-            : "Read-only view across permitted premises. Select a site before making changes."}
-          {" "}
+            : "Read-only view across permitted premises. Select a site before making changes."}{" "}
           A saved version is not an official food hygiene rating.
         </p>
         {!loading && !loadError && reviewIssues.length > 0 && (
