@@ -54,3 +54,45 @@ export function readableReviewAnswer(value: unknown): string {
   }
   return "";
 }
+
+/** Match the persisted Omniqora bridge status contract, including required human review. */
+export const aiReviewStatuses = [
+  "queued",
+  "running",
+  "waiting_review",
+  "completed",
+  "failed",
+  "cancelled",
+  "stale",
+] as const;
+
+export type AiReviewStatus = (typeof aiReviewStatuses)[number];
+
+export function isAiReviewStatus(value: unknown): value is AiReviewStatus {
+  return typeof value === "string" && aiReviewStatuses.some((status) => status === value);
+}
+
+export function aiReviewNeedsResolution(status: string): boolean {
+  return ["queued", "running", "waiting_review"].includes(status);
+}
+
+export function aiReviewStatusLabel(status: string): string {
+  switch (status) {
+    case "queued":
+      return "Queued";
+    case "running":
+      return "Review in progress";
+    case "waiting_review":
+      return "Awaiting authorised human review";
+    case "completed":
+      return "Draft completed";
+    case "failed":
+      return "Review failed";
+    case "cancelled":
+      return "Review cancelled";
+    case "stale":
+      return "Review expired or stale";
+    default:
+      return "Status unverified";
+  }
+}
