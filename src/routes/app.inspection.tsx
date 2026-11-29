@@ -173,6 +173,13 @@ function InspectionWorkspace() {
     };
   }, [load]);
 
+  const choosePeriod = (days: number) => {
+    const now = new Date();
+    setReady(false);
+    setFrom(ukCalendarDate(now, 1 - days));
+    setTo(ukCalendarDate(now));
+  };
+
   const downloadEvidence = async () => {
     if (!previewCurrent || !ready || exportLock.current) return;
     exportLock.current = true;
@@ -202,7 +209,7 @@ function InspectionWorkspace() {
   };
 
   return (
-    <div className="p-6 md:p-10 space-y-8">
+    <div className="space-y-6 p-4 pb-24 md:p-8 lg:p-10">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="eyebrow">Haccora Inspector Mode</div>
@@ -229,7 +236,7 @@ function InspectionWorkspace() {
       )}
 
       <div className="grid lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 surface p-6">
+        <div className="lg:col-span-2 surface min-w-0 p-4 sm:p-6">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-xl">{t("inspection.contents")}</h2>
             {loading && <Loader2 size={14} className="animate-spin text-muted-foreground" />}
@@ -238,7 +245,7 @@ function InspectionWorkspace() {
             className={`mt-2 grid gap-3 ${
               user?.role === "inspector" && !user.inspectorScopes.includes("incidents")
                 ? "grid-cols-1"
-                : "grid-cols-3"
+                : "grid-cols-1 sm:grid-cols-3"
             }`}
           >
             <Stat
@@ -284,13 +291,27 @@ function InspectionWorkspace() {
           </div>
         </div>
 
-        <div className="surface p-6 h-fit">
+        <div className="surface h-fit min-w-0 p-4 sm:p-6">
           <h2 className="font-display text-xl">{t("inspection.generate")}</h2>
           <p className="text-xs text-muted-foreground mt-1">{t("inspection.desc")}</p>
           <p className="mt-2 text-xs text-muted-foreground">
-            Dates are inclusive UK calendar days. The preview covers visible evidence categories;
-            the PDF contains its own supported sections across your granted workspace access.
+            Dates are inclusive UK calendar days. The report includes visible records across your
+            granted workspace access, not just the selected site. The PDF contains supported
+            evidence sections and limited detail samples; it is not an inspection decision.
           </p>
+          <div className="mt-4 flex flex-wrap gap-2" aria-label="Reporting period shortcuts">
+            {[7, 30, 90, 180].map((days) => (
+              <button
+                key={days}
+                type="button"
+                onClick={() => choosePeriod(days)}
+                disabled={exporting}
+                className="min-h-11 rounded-lg border border-border px-3 text-sm font-medium"
+              >
+                Last {days} days
+              </button>
+            ))}
+          </div>
           <div className="mt-4 space-y-3">
             <label className="block">
               <span className="text-xs text-muted-foreground">{t("inspection.from")}</span>
@@ -324,13 +345,13 @@ function InspectionWorkspace() {
             className="btn-primary w-full mt-5"
             disabled={!previewCurrent || exporting}
           >
-            <Gavel size={16} /> {t("common.generate")}
+            <Gavel size={16} /> Review export
           </button>
 
           {ready && previewCurrent && (
             <div className="mt-4 rounded-lg bg-forest-deep text-primary-foreground p-4">
               <div className="text-xs opacity-70 uppercase tracking-widest">
-                {t("common.ready")}
+                Ready to request PDF
               </div>
               <div className="font-display text-lg mt-1">
                 {t("inspection.pack")} · {from} → {to}

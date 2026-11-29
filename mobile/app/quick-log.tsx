@@ -10,9 +10,11 @@ import {
   Truck,
   type LucideIcon,
 } from "lucide-react-native";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { cardShadow, colours, screen, typeScale } from "@/lib/theme";
 import { useSession } from "@/lib/session";
+import { matchesWorkspaceSearch } from "@/lib/workspace-search";
 
 type Action = [string, string, string, LucideIcon, string?];
 const actions: Action[] = [
@@ -33,6 +35,7 @@ const actions: Action[] = [
 
 export default function QuickLog() {
   const { actionPermissions, loading, role, session, workspaceReady } = useSession();
+  const [query, setQuery] = useState("");
   if (loading) return null;
   if (!session) return <Redirect href="/login" />;
   if (!workspaceReady) return <Redirect href="/onboarding" />;
@@ -40,11 +43,15 @@ export default function QuickLog() {
   const visibleActions = actions.filter(
     ([, , , , permission]) => !permission || actionPermissions.includes(permission),
   );
+  const matching = visibleActions.filter(([title, body, route]) =>
+    matchesWorkspaceSearch(query, title, body, route),
+  );
   return (
     <ScrollView
       style={styles.canvas}
       contentContainerStyle={styles.page}
       showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
     >
       <Text style={styles.eyebrow}>QUICK LOG</Text>
       <Text style={styles.title}>What are you recording?</Text>
@@ -52,8 +59,40 @@ export default function QuickLog() {
         Choose one task. Haccora opens the shortest safe workflow and keeps its evidence
         attributable.
       </Text>
+      <Text style={styles.cardTitle}>Find an authorised task</Text>
+      <View style={styles.searchRow}>
+        <TextInput
+          accessibilityLabel="Find an authorised task"
+          value={query}
+          onChangeText={setQuery}
+          placeholder="e.g. freezer, QR code or delivery"
+          placeholderTextColor={colours.muted}
+          style={styles.searchInput}
+          autoCorrect={false}
+        />
+        {query.length > 0 && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Clear task search"
+            onPress={() => setQuery("")}
+            style={styles.clear}
+          >
+            <Text style={styles.cardTitle}>Clear</Text>
+          </Pressable>
+        )}
+      </View>
+      <Text accessibilityLiveRegion="polite" style={styles.body}>
+        {matching.length} of {visibleActions.length} available tasks
+      </Text>
+      {matching.length === 0 && (
+        <Text style={styles.intro}>
+          {visibleActions.length === 0
+            ? "No quick-log tasks are available for your current access."
+            : "No matching tasks. Try a different term or clear the search."}
+        </Text>
+      )}
       <View style={styles.grid}>
-        {visibleActions.map(([title, body, route, Icon]) => (
+        {matching.map(([title, body, route, Icon]) => (
           <Pressable
             accessibilityLabel={`${title}. ${body}`}
             accessibilityRole="button"
@@ -92,6 +131,20 @@ const styles = StyleSheet.create({
     letterSpacing: -0.35,
   },
   intro: { color: colours.muted, fontSize: typeScale.body, lineHeight: 16, marginBottom: 4 },
+  searchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  searchInput: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 48,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: colours.line,
+    borderRadius: 10,
+    backgroundColor: colours.card,
+    color: colours.ink,
+    fontSize: typeScale.body,
+  },
+  clear: { minHeight: 48, paddingHorizontal: 12, justifyContent: "center" },
   grid: { gap: 8 },
   card: {
     ...cardShadow,

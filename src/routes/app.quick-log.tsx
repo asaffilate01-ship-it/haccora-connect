@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { canAccess, useAuth, type NavKey } from "@/lib/auth";
 import { can, type Action } from "@/lib/permissions";
+import { matchesWorkspaceSearch } from "@/lib/workspace-navigation";
+import { useState } from "react";
 
 export const Route = createFileRoute("/app/quick-log")({
   component: QuickLog,
@@ -107,11 +109,16 @@ const QUICK_ACTIONS: QuickAction[] = [
 
 function QuickLog() {
   const { user } = useAuth();
+  const [query, setQuery] = useState("");
   if (!user) return null;
   const visible = QUICK_ACTIONS.filter(
     (item) =>
       canAccess(user.role, item.nav, user.inspectorScopes) &&
       (!item.action || can(user.role, item.action, user.actionPermissions)),
+  );
+
+  const matching = visible.filter((item) =>
+    matchesWorkspaceSearch(query, item.title, item.body, item.to),
   );
 
   return (
@@ -125,8 +132,42 @@ function QuickLog() {
         </p>
       </header>
 
+      <div className="space-y-2">
+        <label htmlFor="quick-log-search" className="text-sm font-semibold">
+          Find an authorised task
+        </label>
+        <div className="flex flex-wrap gap-2">
+          <input
+            id="quick-log-search"
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="e.g. freezer, QR code or delivery"
+            className="min-h-12 min-w-0 flex-1 rounded-lg border border-input bg-background px-3"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              className="min-h-12 rounded-lg border border-border px-3 text-sm font-medium"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        <p role="status" className="text-xs text-muted-foreground">
+          {matching.length} of {visible.length} available tasks
+        </p>
+      </div>
+      {matching.length === 0 && (
+        <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">
+          {visible.length === 0
+            ? "No quick-log tasks are available for your current access."
+            : "No matching tasks. Try a different term or clear the search."}
+        </p>
+      )}
       <div className="grid gap-2 sm:grid-cols-2">
-        {visible.map(({ title, body, to, icon: Icon }) => (
+        {matching.map(({ title, body, to, icon: Icon }) => (
           <Link
             key={to}
             to={to as never}

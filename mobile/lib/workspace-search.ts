@@ -1,4 +1,13 @@
 const workspaceAliases: Readonly<Record<string, string>> = {
+  "/checks": "opening closing daily routine checklist task",
+  "/cleaning": "sanitation hygiene disinfect cleaning schedule",
+  "/diary": "sfbb daily diary problem corrective action",
+  "/incidents": "food safety problem accident near miss report",
+  "/scan-asset": "equipment qr code calibration maintenance asset history",
+  "/goods-in": "delivery receiving goods in supplier acceptance",
+  "/control-centre": "exception nonconformance corrective action follow up",
+  "/documents": "evidence files certificates photographs reports",
+  "/logs": "audit log history accountability",
   "/haccp": "hazard analysis critical control points risk assessment ccp",
   "/safe-methods": "sfbb safer food better business food safety procedures",
   "/temperature": "fridge freezer probe cooling cooking hot holding cold chain",

@@ -1,0 +1,5 @@
+# UK experience and inspection evidence — first implementation tranche
+
+This change advances P2 (navigation) and P9 (inspection reporting). Quick Log search is applied only after existing access filtering on web and native. Both search registries retain the same UK food-safety terminology. The inspection screen has date shortcuts and clearer workspace-wide scope, responsive cards and an explicit export review step. The existing Edge Function reports detail coverage, wraps long printable evidence text, discloses field truncation and identifies the actual workspace scope without implying a selected-site filter. It continues to rely on the authenticated caller and database RLS. This is not a complete export of all evidence, nor an official regulatory judgement.
+
+No new dependencies, provider activation, schema migrations, production data writes or permission expansion. Require the current-head production, security, database/RLS and browser checks; separately verify deployed Edge Function and native app behaviour. P1, P3–P8 and P10–P20 remain staged work. Media capture and inspection packs with complete attachments require further implementation.
