@@ -1,11 +1,17 @@
 import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
 import { SupplierDocumentReview } from "@/components/SupplierDocumentReview";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
-import { useI18n } from "@/lib/i18n";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/haccora-client";
-import { Truck, CheckCircle2, AlertTriangle, Plus, Loader2, Trash2 } from "lucide-react";
+import { Truck, CheckCircle2, AlertTriangle, Plus, Loader2 } from "lucide-react";
+import { operationalDate } from "@/lib/operational-day";
+import { readEvidencePages } from "@/lib/evidence-pages";
+import {
+  supplierCertificateState,
+  matchesSupplier,
+  type SupplierFilter,
+} from "@/lib/supplier-directory";
 
 export const Route = createFileRoute("/app/suppliers")({ component: SuppliersPage });
 
@@ -23,12 +29,28 @@ interface Row {
 }
 
 function SuppliersPage() {
-  const { lang } = useI18n();
   const { user } = useAuth();
-  const t = (_legacy: string, english: string) => english;
+  if (!user?.organizationId) return null;
+  return (
+    <SupplierWorkspace
+      key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`}
+    />
+  );
+}
+
+function SupplierWorkspace() {
+  const { user } = useAuth();
+  const organizationId = user?.organizationId;
   const canManage = user?.role === "owner" || user?.role === "manager";
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<SupplierFilter>("all");
+  const [pageNumber, setPageNumber] = useState(0);
+  const [reviewDate, setReviewDate] = useState({ today: "", horizon: "" });
+  const requestId = useRef(0);
+  const saving = useRef(false);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -42,55 +64,108 @@ function SuppliersPage() {
   });
 
   const load = useCallback(async () => {
+    const request = ++requestId.current;
+    const isCurrent = () => request === requestId.current;
     setLoading(true);
-    const { data } = await supabase.from("suppliers").select("*").order("name");
-    setRows((data ?? []) as Row[]);
-    setLoading(false);
-  }, []);
+    setLoadError(false);
+    setRows([]);
+    setPageNumber(0);
+    try {
+      if (!organizationId) throw new Error("Workspace required");
+      const data = await readEvidencePages<Row>(
+        (from, to) =>
+          supabase
+            .from("suppliers")
+            .select("*", { count: "exact" })
+            .eq("organization_id", organizationId)
+            .order("name")
+            .order("id")
+            .range(from, to),
+        (row) => row.id,
+        isCurrent,
+      );
+      if (!isCurrent()) return;
+      const now = new Date();
+      setReviewDate({
+        today: operationalDate(now, "Europe/London"),
+        horizon: operationalDate(now, "Europe/London", 30),
+      });
+      setRows(data);
+    } catch {
+      if (isCurrent()) setLoadError(true);
+    } finally {
+      if (isCurrent()) setLoading(false);
+    }
+  }, [organizationId]);
   useEffect(() => {
-    load();
+    void load();
+    return () => {
+      requestId.current += 1;
+    };
   }, [load]);
 
   const add = async () => {
-    if (!user || !form.name.trim()) return;
+    if (!user || !organizationId || !canManage || loading || loadError || saving.current) return;
+    if (!form.name.trim()) return;
+    saving.current = true;
     setBusy(true);
     setErr(null);
-    const { error } = await supabase.from("suppliers").insert({
-      created_by: user.id,
-      name: form.name.trim(),
-      category: form.category || null,
-      contact: form.contact || null,
-      email: form.email || null,
-      phone: form.phone || null,
-      cert_expires_on: form.cert_expires_on || null,
-      status: "pending",
-    });
-    setBusy(false);
-    if (error) {
-      setErr(error.message);
-      return;
+    try {
+      if (
+        form.cert_expires_on &&
+        supplierCertificateState(form.cert_expires_on, reviewDate.today, reviewDate.horizon) ===
+          "invalid"
+      ) {
+        setErr("Enter a valid certificate expiry date.");
+        return;
+      }
+      const { data, error } = await supabase
+        .from("suppliers")
+        .insert({
+          created_by: user.id,
+          organization_id: organizationId,
+          location_id: user.locationId,
+          name: form.name.trim(),
+          category: form.category.trim() || null,
+          contact: form.contact.trim() || null,
+          email: form.email.trim() || null,
+          phone: form.phone.trim() || null,
+          cert_expires_on: form.cert_expires_on || null,
+          status: "pending",
+        })
+        .select("id")
+        .single();
+      if (error || !data?.id) throw new Error("Supplier creation not confirmed");
+      setForm({ name: "", category: "", contact: "", email: "", phone: "", cert_expires_on: "" });
+      setOpen(false);
+      await load();
+    } catch {
+      setErr("The supplier could not be confirmed. Refresh the directory before retrying.");
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
-    setForm({ name: "", category: "", contact: "", email: "", phone: "", cert_expires_on: "" });
-    setOpen(false);
-    load();
   };
 
-  const remove = async (id: string) => {
-    if (!confirm("Delete?")) return;
-    await supabase.from("suppliers").delete().eq("id", id);
-    load();
-  };
+  const ready = !loading && !loadError;
+  const matching = ready
+    ? rows.filter((row) => matchesSupplier(row, query, filter, reviewDate.today, reviewDate.horizon))
+    : [];
+  const visible = matching.slice(pageNumber * 24, pageNumber * 24 + 24);
 
   return (
-    <div className="p-6 md:p-10 space-y-6">
+    <div className="space-y-6 p-4 md:p-8 lg:p-10">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <div className="eyebrow">{"Supply chain"}</div>
           <h1 className="mt-1 text-3xl md:text-4xl">{"Suppliers"}</h1>
-          <p className="text-muted-foreground mt-1">{"Live directory · certificates in sight."}</p>
+          <p className="mt-1 text-muted-foreground">
+            Review suppliers and certificate expiry across your permitted workspace.
+          </p>
         </div>
         {canManage && (
           <button
+            disabled={!ready || busy}
             onClick={() => setOpen((o) => !o)}
             className="btn-alert-solid text-sm inline-flex items-center gap-2"
           >
@@ -99,33 +174,43 @@ function SuppliersPage() {
         )}
       </div>
 
+      {err && (
+        <p role="alert" className="surface p-4 text-sm text-destructive">
+          {err}
+        </p>
+      )}
       {open && canManage && (
         <div className="surface p-5 grid md:grid-cols-6 gap-3">
           <input
+            aria-label="Supplier name"
             value={form.name}
             onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
             placeholder={"Name"}
             className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
           />
           <input
+            aria-label="Supplier category"
             value={form.category}
             onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
             placeholder={"Category"}
             className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
           />
           <input
+            aria-label="Contact name"
             value={form.contact}
             onChange={(e) => setForm((f) => ({ ...f, contact: e.target.value }))}
             placeholder={"Contact"}
             className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
           />
           <input
+            aria-label="Contact email"
             value={form.email}
             onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
             placeholder="Email"
             className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
           />
           <input
+            aria-label="Contact phone"
             value={form.phone}
             onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
             placeholder={"Phone"}
@@ -133,42 +218,100 @@ function SuppliersPage() {
           />
           <input
             type="date"
+            aria-label="Recorded certificate expiry"
             value={form.cert_expires_on}
             onChange={(e) => setForm((f) => ({ ...f, cert_expires_on: e.target.value }))}
             placeholder={"Cert."}
             className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
           />
           <button
-            onClick={add}
-            disabled={busy || !form.name.trim()}
+            onClick={() => void add()}
+            disabled={busy || !ready || !form.name.trim()}
             className="btn-alert-solid text-sm md:col-span-6 inline-flex items-center justify-center gap-2"
           >
             {busy ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
             {"Save"}
           </button>
-          {err && (
-            <div className="md:col-span-6 rounded-lg bg-destructive/10 text-destructive text-sm px-3 py-2">
-              {err}
-            </div>
-          )}
+          <p className="md:col-span-6 text-xs text-muted-foreground">
+            New suppliers enter pending review; a recorded expiry date is not source verification.
+          </p>
         </div>
       )}
+
+      <section aria-label="Find suppliers" className="surface space-y-3 p-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="min-w-0 flex-1 text-sm font-semibold">
+            Search suppliers
+            <input
+              type="search"
+              value={query}
+              disabled={!ready}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPageNumber(0);
+              }}
+              placeholder="Name, category or contact"
+              className="mt-1 min-h-11 w-full rounded-lg border border-border bg-card px-3"
+            />
+          </label>
+          <label className="text-sm font-semibold">
+            Review filter
+            <select
+              value={filter}
+              disabled={!ready}
+              onChange={(event) => {
+                setFilter(event.target.value as SupplierFilter);
+                setPageNumber(0);
+              }}
+              className="mt-1 block min-h-11 rounded-lg border border-border bg-card px-3"
+            >
+              <option value="all">All suppliers</option>
+              <option value="pending">Pending review</option>
+              <option value="needs-review">Certificate needs review</option>
+            </select>
+          </label>
+          <button
+            type="button"
+            disabled={loading || busy}
+            onClick={() => void load()}
+            className="btn-secondary min-h-11"
+          >
+            Refresh directory
+          </button>
+        </div>
+        {ready && (
+          <p role="status" className="text-xs text-muted-foreground">
+            {matching.length} matching of {rows.length} visible suppliers · {reviewDate.today} ·
+            Europe/London
+          </p>
+        )}
+        <p className="text-xs text-muted-foreground">
+          Certificate status reflects recorded dates only. Verify the source before relying on a
+          supplier approval.
+        </p>
+      </section>
 
       {loading ? (
         <div className="surface p-10 text-center text-sm text-muted-foreground">
           <Loader2 size={16} className="inline animate-spin mr-2" />
           {"Loading…"}
         </div>
-      ) : rows.length === 0 ? (
+      ) : loadError ? (
+        <p role="alert" className="surface p-4 text-sm">
+          Supplier evidence is unavailable or exceeds the review limit. Refresh to retry.
+        </p>
+      ) : matching.length === 0 ? (
         <div className="surface p-10 text-center text-sm text-muted-foreground">
-          {"No suppliers yet. Add your first entry."}
+          {rows.length === 0 ? "No visible suppliers." : "No suppliers match these filters."}
         </div>
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {rows.map((s) => {
-            const expiring =
-              s.cert_expires_on &&
-              new Date(s.cert_expires_on).getTime() - Date.now() < 30 * 86400000;
+          {visible.map((s) => {
+            const certificate = supplierCertificateState(
+              s.cert_expires_on,
+              reviewDate.today,
+              reviewDate.horizon,
+            );
             return (
               <div key={s.id} className="surface p-5">
                 <div className="flex items-start justify-between gap-2">
@@ -217,31 +360,50 @@ function SuppliersPage() {
                       <dd>{s.phone}</dd>
                     </div>
                   )}
-                  {s.cert_expires_on && (
-                    <div className="flex gap-2">
-                      <dt className="text-muted-foreground w-16">{"Cert."}</dt>
-                      <dd className={expiring ? "text-destructive font-semibold" : ""}>
-                        {s.cert_expires_on}
-                      </dd>
-                    </div>
-                  )}
-                </dl>
-                {canManage && (
-                  <div className="mt-4 flex justify-end">
-                    <button
-                      onClick={() => remove(s.id)}
-                      className="text-xs text-muted-foreground hover:text-destructive inline-flex items-center gap-1"
-                    >
-                      <Trash2 size={12} />
-                      {"Delete"}
-                    </button>
+                  <div className="flex gap-2">
+                    <dt className="w-16 text-muted-foreground">Expiry</dt>
+                    <dd>{s.cert_expires_on || "Not recorded"}</dd>
                   </div>
-                )}
+                  <div className="flex gap-2">
+                    <dt className="w-16 text-muted-foreground">Review</dt>
+                    <dd className={certificate === "later" ? "" : "font-semibold"}>
+                      {certificateLabels[certificate]}
+                    </dd>
+                  </div>
+                </dl>
+                <p className="mt-4 text-xs text-muted-foreground break-all">Reference: {s.id}</p>
               </div>
             );
           })}
         </div>
       )}
+      {ready && matching.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            className="btn-secondary min-h-11"
+            disabled={pageNumber === 0}
+            onClick={() => setPageNumber((value) => value - 1)}
+          >
+            Previous
+          </button>
+          <span className="text-sm">
+            Page {pageNumber + 1} of {Math.ceil(matching.length / 24)}
+          </span>
+          <button
+            type="button"
+            className="btn-secondary min-h-11"
+            disabled={(pageNumber + 1) * 24 >= matching.length}
+            onClick={() => setPageNumber((value) => value + 1)}
+          >
+            Next
+          </button>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Supplier records are retained in this directory to preserve traceability. Use the document
+        review below to inspect supporting evidence.
+      </p>
       <SupplierDocumentReview />
       <BusinessServicePrompt
         services={["suppliers", "craftvaro", "insure360"]}
@@ -250,3 +412,11 @@ function SuppliersPage() {
     </div>
   );
 }
+
+const certificateLabels = {
+  missing: "Expiry not recorded",
+  invalid: "Invalid expiry date",
+  expired: "Recorded expiry passed",
+  expiring: "Expires within 30 days",
+  later: "Recorded expiry beyond 30 days",
+} as const;
