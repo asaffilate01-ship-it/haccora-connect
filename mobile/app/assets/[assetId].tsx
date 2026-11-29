@@ -13,6 +13,7 @@ import {
 import { enqueue } from "@/lib/offline-queue";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
+import { assetEvidenceLocation, assetEvidenceTime } from "@/lib/asset-evidence-display";
 
 type Asset = {
   id: string;
@@ -244,10 +245,13 @@ export default function AssetDetail() {
         <View style={styles.scanEvidence}>
           <Text style={styles.scanTitle}>QR identity verified for this record</Text>
           <Text style={styles.audit}>
-            Server time {new Date(activeScan.scanned_at).toLocaleString("en-GB")}
-            {activeScan.latitude !== null && activeScan.longitude !== null
-              ? ` · GPS ${Number(activeScan.latitude).toFixed(5)}, ${Number(activeScan.longitude).toFixed(5)} · ±${Math.round(Number(activeScan.accuracy_metres ?? 0))}m`
-              : " · GPS not shared"}
+            Server time {assetEvidenceTime(activeScan.scanned_at)}
+            {" · "}
+            {assetEvidenceLocation(
+              activeScan.latitude,
+              activeScan.longitude,
+              activeScan.accuracy_metres,
+            )}
           </Text>
         </View>
       )}
@@ -375,8 +379,10 @@ export default function AssetDetail() {
         </View>
       )}
       <View style={styles.history}>
-        <Text style={styles.formTitle}>Complete history</Text>
-        <Text style={styles.audit}>Saved evidence is append-only and attributed.</Text>
+        <Text style={styles.formTitle}>Recent equipment history</Text>
+        <Text style={styles.audit}>
+          Up to 250 recent records. Saved evidence is append-only; older records may exist.
+        </Text>
         {events.map((event) => (
           <View style={styles.event} key={event.id}>
             <View style={styles.eventTop}>
@@ -385,7 +391,7 @@ export default function AssetDetail() {
               >
                 {event.outcome.toUpperCase()}
               </Text>
-              <Text style={styles.time}>{new Date(event.recorded_at).toLocaleString("en-GB")}</Text>
+              <Text style={styles.time}>{assetEvidenceTime(event.recorded_at)}</Text>
             </View>
             <Text style={styles.eventTitle}>{event.title}</Text>
             <Text style={styles.eventMeta}>
@@ -402,10 +408,13 @@ export default function AssetDetail() {
             )}
             {event.scan_recorded_at && (
               <Text style={styles.scanHistory}>
-                QR identified {new Date(event.scan_recorded_at).toLocaleString("en-GB")}
-                {event.scan_latitude !== null && event.scan_longitude !== null
-                  ? ` · GPS ${Number(event.scan_latitude).toFixed(5)}, ${Number(event.scan_longitude).toFixed(5)} · ±${Math.round(Number(event.scan_accuracy_metres ?? 0))}m`
-                  : " · GPS not shared"}
+                QR identified {assetEvidenceTime(event.scan_recorded_at)}
+                {" · "}
+                {assetEvidenceLocation(
+                  event.scan_latitude,
+                  event.scan_longitude,
+                  event.scan_accuracy_metres,
+                )}
               </Text>
             )}
           </View>

@@ -19,6 +19,7 @@ import { supabase } from "@/integrations/supabase/haccora-client";
 import { useAuth } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { renderQrDataUrl } from "@/lib/qr";
+import { assetEvidenceLocation, assetEvidenceTime } from "@/lib/asset-evidence-display";
 
 export const Route = createFileRoute("/app/assets/$assetId")({ component: AssetDetailPage });
 
@@ -446,10 +447,13 @@ function AssetDetailPage() {
           <div className="min-w-0 flex-1">
             <div className="font-bold">This exact asset was identified by QR</div>
             <div className="mt-0.5 text-xs text-muted-foreground">
-              Server scan time {new Date(activeScan.scanned_at).toLocaleString("en-GB")}
-              {activeScan.latitude !== null && activeScan.longitude !== null
-                ? ` · GPS ${Number(activeScan.latitude).toFixed(5)}, ${Number(activeScan.longitude).toFixed(5)} · ±${Math.round(Number(activeScan.accuracy_metres ?? 0))}m`
-                : " · GPS not shared"}
+              Server scan time {assetEvidenceTime(activeScan.scanned_at)}
+              {" · "}
+              {assetEvidenceLocation(
+                activeScan.latitude,
+                activeScan.longitude,
+                activeScan.accuracy_metres,
+              )}
             </div>
           </div>
           <span className="rounded-full bg-card px-3 py-1 text-xs font-bold">
@@ -490,7 +494,7 @@ function AssetDetailPage() {
             }
             icon={Clock}
           />
-          <Fact label="History" value={`${events.length} records`} icon={ShieldCheck} />
+          <Fact label="Records shown" value={`${events.length} records`} icon={ShieldCheck} />
           <div className="col-span-2 bg-card p-4 text-xs">
             <span className="text-muted-foreground">Equipment</span>
             <p className="mt-1">
@@ -818,9 +822,9 @@ function AssetDetailPage() {
       <section className="no-print surface overflow-hidden">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <div>
-            <h2 className="text-sm font-bold">Complete history</h2>
+            <h2 className="text-sm font-bold">Recent equipment history</h2>
             <p className="text-xs text-muted-foreground">
-              Append-only records; staff cannot edit or delete saved evidence.
+              Up to 250 recent records. Saved evidence is append-only; older records may exist.
             </p>
           </div>
           <History size={16} className="text-muted-foreground" />
@@ -863,15 +867,18 @@ function AssetDetailPage() {
                   )}
                   {event.scan_recorded_at && (
                     <p className="mt-2 rounded-md bg-secondary/70 p-2 text-xs text-muted-foreground">
-                      QR identified {new Date(event.scan_recorded_at).toLocaleString("en-GB")}
-                      {event.scan_latitude !== null && event.scan_longitude !== null
-                        ? ` · GPS ${Number(event.scan_latitude).toFixed(5)}, ${Number(event.scan_longitude).toFixed(5)} · ±${Math.round(Number(event.scan_accuracy_metres ?? 0))}m`
-                        : " · GPS not shared"}
+                      QR identified {assetEvidenceTime(event.scan_recorded_at)}
+                      {" · "}
+                      {assetEvidenceLocation(
+                        event.scan_latitude,
+                        event.scan_longitude,
+                        event.scan_accuracy_metres,
+                      )}
                     </p>
                   )}
                 </div>
                 <div className="text-right text-xs text-muted-foreground">
-                  <div>{new Date(event.recorded_at).toLocaleString("en-GB")}</div>
+                  <div>{assetEvidenceTime(event.recorded_at)}</div>
                   <div className="mt-1">{event.recorded_by_name}</div>
                   {event.next_due_at && (
                     <div className="mt-1">
