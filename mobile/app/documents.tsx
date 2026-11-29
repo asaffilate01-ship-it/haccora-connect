@@ -9,7 +9,12 @@ import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 import { useFocusedEvidence } from "@/lib/use-focused-evidence";
 import { assetEvidenceLocation, assetEvidenceTime } from "@/lib/asset-evidence-display";
-import { evidenceCoverage, evidenceRows, filterEvidenceMedia, type MediaFilter } from "@/lib/evidence-library";
+import {
+  evidenceCoverage,
+  evidenceRows,
+  filterEvidenceMedia,
+  type MediaFilter,
+} from "@/lib/evidence-library";
 
 type DocumentRow = {
   id: string;
@@ -286,7 +291,9 @@ function EvidenceWorkspace() {
                   style={[styles.person, subjectUserId === null && styles.personSelected]}
                   onPress={() => setSubjectUserId(null)}
                 >
-                  <Text style={subjectUserId === null ? styles.personSelectedText : styles.personText}>
+                  <Text
+                    style={subjectUserId === null ? styles.personSelectedText : styles.personText}
+                  >
                     Business-wide
                   </Text>
                 </Pressable>
@@ -342,7 +349,8 @@ function EvidenceWorkspace() {
             ))}
           </View>
           <Text accessibilityLiveRegion="polite" style={styles.sectionIntro}>
-            {evidenceCoverage(dokuveraEvidence.length, data.media.total)} · {visibleMedia.length} matching
+            {evidenceCoverage(dokuveraEvidence.length, data.media.total)} · {visibleMedia.length}{" "}
+            matching
           </Text>
         </>
       )}

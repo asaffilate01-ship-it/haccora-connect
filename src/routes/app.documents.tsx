@@ -4,7 +4,12 @@ import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { assetEvidenceLocation, assetEvidenceTime } from "@/lib/asset-evidence-display";
-import { evidenceCoverage, evidenceRows, filterEvidenceMedia, type MediaFilter } from "@/lib/evidence-library";
+import {
+  evidenceCoverage,
+  evidenceRows,
+  filterEvidenceMedia,
+  type MediaFilter,
+} from "@/lib/evidence-library";
 import {
   FileArchive,
   FileText,
@@ -335,9 +340,7 @@ function EvidenceWorkspace() {
         </div>
       </div>
 
-      {!canWrite && (
-        <p className="surface p-4 text-sm">Inspector access is read-only.</p>
-      )}
+      {!canWrite && <p className="surface p-4 text-sm">Inspector access is read-only.</p>}
       {canWrite && (
         <div className="surface p-5 grid md:grid-cols-6 gap-3">
           <input
@@ -398,11 +401,13 @@ function EvidenceWorkspace() {
             onChange={(e) => setForm({ ...form, category: e.target.value as Category })}
             className="rounded-lg border border-border bg-card px-3 py-2 text-sm"
           >
-            {(["haccp", "training", "supplier", "cleaning", "inspection"] as Category[]).map((k) => (
-              <option key={k} value={k}>
-                {t(`docs.cat.${k}`)}
-              </option>
-            ))}
+            {(["haccp", "training", "supplier", "cleaning", "inspection"] as Category[]).map(
+              (k) => (
+                <option key={k} value={k}>
+                  {t(`docs.cat.${k}`)}
+                </option>
+              ),
+            )}
           </select>
           <input
             value={form.version}
@@ -438,7 +443,10 @@ function EvidenceWorkspace() {
         </div>
       )}
       {err && (
-        <div role="alert" className="rounded-lg bg-destructive/10 text-destructive text-sm px-3 py-2">
+        <div
+          role="alert"
+          className="rounded-lg bg-destructive/10 text-destructive text-sm px-3 py-2"
+        >
           {err}
         </div>
       )}
@@ -482,12 +490,15 @@ function EvidenceWorkspace() {
               <option value="audio">Audio</option>
             </select>
             <p role="status" className="text-xs text-muted-foreground">
-              {evidenceCoverage(dokuveraEvidence.length, mediaTotal)} · {visibleMedia.length} matching
+              {evidenceCoverage(dokuveraEvidence.length, mediaTotal)} · {visibleMedia.length}{" "}
+              matching
             </p>
           </div>
         )}
         {loading ? (
-          <p role="status" className="p-5 text-sm text-muted-foreground">Loading captures…</p>
+          <p role="status" className="p-5 text-sm text-muted-foreground">
+            Loading captures…
+          </p>
         ) : loadError ? (
           <p className="p-5 text-sm text-muted-foreground">Capture records unavailable.</p>
         ) : visibleMedia.length === 0 ? (
@@ -604,7 +615,9 @@ function EvidenceWorkspace() {
                 <span className="flex items-center gap-2">
                   <Folder size={14} /> {t(`docs.cat.${k}`)}
                 </span>
-                <span className="text-[11px] opacity-70">{loading || loadError ? "—" : (counts[k] ?? 0)}</span>
+                <span className="text-[11px] opacity-70">
+                  {loading || loadError ? "—" : (counts[k] ?? 0)}
+                </span>
               </button>
             ),
           )}
