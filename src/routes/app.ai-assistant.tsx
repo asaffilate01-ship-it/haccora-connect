@@ -14,7 +14,10 @@ import { supabase } from "@/integrations/supabase/haccora-client";
 import { useAuth } from "@/lib/auth";
 import { aiReviewPollDelay } from "@/lib/ai-review-poll-delay";
 import {
+  aiReviewNeedsResolution,
   aiReviewPresets,
+  aiReviewStatusLabel,
+  isAiReviewStatus,
   readableReviewAnswer,
   reviewQuestionValid,
   type AiReviewKind,
@@ -89,7 +92,7 @@ function WorkspaceAssistant() {
   const readingRun = useRef("");
   const failedReads = useRef(0);
   const runStatus = run?.run?.status ?? "";
-  const activeRun = ["queued", "running"].includes(runStatus);
+  const activeRun = aiReviewNeedsResolution(runStatus);
   const formLocked = busy || activeRun;
 
   const loadStatus = useCallback(async () => {
@@ -127,9 +130,8 @@ function WorkspaceAssistant() {
       if (result.error) throw result.error;
       const payload = result.data as RunPayload | null;
       if (
-        !payload?.run?.status ||
-        typeof payload.run.status !== "string" ||
-        (payload.run.id && payload.run.id !== id) ||
+        !isAiReviewStatus(payload?.run?.status) ||
+        payload?.run?.id !== id ||
         (payload.steps !== undefined && !Array.isArray(payload.steps)) ||
         (payload.proposals !== undefined && !Array.isArray(payload.proposals))
       ) {
@@ -195,7 +197,8 @@ function WorkspaceAssistant() {
       if (result.error) throw result.error;
       const id = String((result.data as { runId?: unknown } | null)?.runId ?? "");
       if (!id) throw new Error("No run id");
-      const status = String((result.data as { status?: unknown } | null)?.status ?? "queued");
+      const status = (result.data as { status?: unknown } | null)?.status;
+      if (!isAiReviewStatus(status)) throw new Error("Invalid run status");
       currentRunId.current = id;
       setRunId(id);
       setRun({ run: { id, status }, reviewRequired: true });
@@ -447,7 +450,11 @@ function WorkspaceAssistant() {
           onClick={() => void start()}
         >
           {busy ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
-          {activeRun ? "Review in progress" : "Start governed review"}
+          {runStatus === "waiting_review"
+            ? "Awaiting human review"
+            : activeRun
+              ? "Review in progress"
+              : "Start governed review"}
         </button>
       </section>
 
@@ -460,7 +467,7 @@ function WorkspaceAssistant() {
                 {aiReviewPresets.find((preset) => preset.kind === submittedKind)?.label ?? "Review"}
               </p>
               <h2 className="text-lg" role="status">
-                Status: {runStatus || "queued"}
+                Status: {aiReviewStatusLabel(runStatus)}
               </h2>
             </div>
             <button className="btn-secondary px-3 py-2 text-sm" onClick={() => void readRun(runId)}>
@@ -474,7 +481,21 @@ function WorkspaceAssistant() {
             </p>
           )}
 
-          {answer && (
+          {runStatus === "waiting_review" && (
+            <p role="status" className="rounded-xl border border-border p-3 text-sm">
+              This review is awaiting an authorised human decision in the governed runtime. No
+              compliance changes are approved here. Refresh after the decision is recorded.
+            </p>
+          )}
+
+          {["failed", "cancelled", "stale"].includes(runStatus) && (
+            <p role="status" className="rounded-xl border border-border p-3 text-sm">
+              The review did not complete successfully. Do not rely on partial output. Check the
+              evidence and connection before starting another review.
+            </p>
+          )}
+
+          {runStatus === "completed" && !refreshError && answer && (
             <div className="rounded-xl border border-border bg-muted/30 p-4">
               <h3 className="font-semibold">Draft response</h3>
               <div className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed">
@@ -489,7 +510,7 @@ function WorkspaceAssistant() {
             </p>
           )}
 
-          {steps.length > 0 && (
+          {!refreshError && steps.length > 0 && (
             <details className="rounded-xl border border-border p-3">
               <summary className="cursor-pointer font-semibold text-sm">
                 Reported review activity ({steps.length})
@@ -515,9 +536,13 @@ function WorkspaceAssistant() {
             </details>
           )}
 
-          {sources.length > 0 && (
+          {!refreshError && sources.length > 0 && (
             <div>
-              <h3 className="text-sm font-semibold">Evidence references</h3>
+              <h3 className="text-sm font-semibold">Reported evidence references</h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                References are reported by the provider. Check original Haccora evidence before
+                relying on any recommendation.
+              </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {sources.map((source) => (
                   <span
@@ -531,7 +556,7 @@ function WorkspaceAssistant() {
             </div>
           )}
 
-          {(run?.proposals?.length ?? 0) > 0 && (
+          {!refreshError && (run?.proposals?.length ?? 0) > 0 && (
             <div>
               <h3 className="text-sm font-semibold">Proposed actions — approval required</h3>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -551,7 +576,7 @@ function WorkspaceAssistant() {
             </div>
           )}
 
-          {runStatus === "completed" && (
+          {runStatus === "completed" && !refreshError && (
             <p className="flex gap-2 text-xs text-muted-foreground">
               <CheckCircle2 size={14} />
               Completed by the governed Omniqora runtime. Review the evidence and any proposed
