@@ -54,9 +54,7 @@ export default function Documents() {
   if (!session) return <Redirect href="/login" />;
   if (!workspaceReady || !organizationId) return <Redirect href="/onboarding" />;
   if (serviceStatus !== "active") return <Redirect href="/account-status" />;
-  return (
-    <EvidenceWorkspace key={`${session.user.id}:${organizationId}:${locationId}:${role}`} />
-  );
+  return <EvidenceWorkspace key={`${session.user.id}:${organizationId}:${locationId}:${role}`} />;
 }
 
 function EvidenceWorkspace() {
@@ -371,9 +369,7 @@ function EvidenceWorkspace() {
                 {evidence.dokuvera_connections?.project_label ?? "Dokuvera capture"}
               </Text>
             </View>
-            <Text style={styles.meta}>
-              Captured {assetEvidenceTime(evidence.captured_at)}
-            </Text>
+            <Text style={styles.meta}>Captured {assetEvidenceTime(evidence.captured_at)}</Text>
             <Text style={styles.fileMeta}>
               Haccora received {assetEvidenceTime(evidence.received_at)}
             </Text>
