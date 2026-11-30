@@ -48,7 +48,10 @@ test("UK screens display GBP sourced values and safeguard PPDS labels", async ()
   assert.match(waste, /cost_gbp/);
   assert.match(ppds, /unverifiedIngredients/);
   assert.match(ppds, /disabled=\{loading \|\| busy \|\| !!loadError\}/);
-  assert.match(ppds, /!canApprove \|\| !recipeId \|\| !selected\.length/);
+  assert.match(ppds, /!canApprove \|\| !recipeId \|\| !completeFormulation/);
+  assert.match(ppds, /!recipeId \|\| !selected\.length/);
+  assert.match(ppds, /if \(!completeFormulation\)/);
+  assert.match(ppds, /ppdsFormulationOrder\(formulation\)/);
   assert.match(ppds, /unverifiedIngredients\.length > 0/);
   assert.match(ppds, /if \(!canApprove \|\| loading \|\| loadError \|\| writeLock\.current\)/);
 });

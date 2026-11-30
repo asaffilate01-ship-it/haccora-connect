@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { useAuth } from "@/lib/auth";
+import { can } from "@/lib/permissions";
+import { ppdsFormulationOrder, parsePpdsWeight, type PpdsWeightUnit } from "@/lib/ppds-formulation";
 import { UK_ALLERGENS } from "@/lib/uk-compliance";
 import { readEvidencePages } from "@/lib/evidence-pages";
 import { assessPpdsIntegrity, type PpdsLabelSnapshot } from "@/lib/ppds-integrity";
@@ -33,12 +35,20 @@ function Ppds() {
   if (!user?.organizationId || !user.locationId) {
     return <p className="p-5 text-sm">Select a business location to review its PPDS evidence.</p>;
   }
-  return <SitePpds key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`} />;
+  return (
+    <SitePpds
+      key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}:${user.actionPermissions.join(",")}`}
+    />
+  );
 }
 
 function SitePpds() {
   const { user } = useAuth();
-  const canApprove = user?.role === "owner" || user?.role === "manager";
+  const canApprove = Boolean(
+    user &&
+    (user.role === "owner" || user.role === "manager") &&
+    can(user.role, "menu.editAllergens", user.actionPermissions),
+  );
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -55,11 +65,15 @@ function SitePpds() {
   const [labels, setLabels] = useState<LabelVersion[]>([]);
   const [recipeId, setRecipeId] = useState("");
   const [ingredientId, setIngredientId] = useState("");
+  const [weight, setWeight] = useState("");
+  const [weightUnit, setWeightUnit] = useState<PpdsWeightUnit>("g");
+  const [weightReviewed, setWeightReviewed] = useState(false);
   const [msg, setMsg] = useState("");
   const load = useCallback(async () => {
     const request = ++requestId.current;
     setLoading(true);
     setLoadError("");
+    setWeightReviewed(false);
     if (!user?.organizationId || !user.locationId) {
       setLoadError("Select a location before reviewing PPDS evidence.");
       setLoading(false);
@@ -193,11 +207,21 @@ function SitePpds() {
   );
   const derivedAllergens = [...new Set(selected.flatMap((i) => i.allergens))].sort();
   const derivedMayContain = [...new Set(selected.flatMap((i) => i.may_contain))].sort();
-  const derivedStatement = selected.map((i) => i.ingredient_statement || i.name).join(", ");
+  const ordered = ppdsFormulationOrder(formulation);
+  const orderedIds = ordered?.map((link) => link.ingredient_id) ?? [];
+  const draftIngredients = orderedIds.map((id) => ingredientsById.get(id));
+  const completeFormulation = Boolean(ordered?.length && draftIngredients.every(Boolean));
+  const derivedStatement = completeFormulation
+    ? draftIngredients.map((i) => i?.ingredient_statement || i?.name).join(", ")
+    : "";
   const currentLabel = labels.find((label) => label.recipe_id === recipeId) ?? null;
-  const recipeIngredientIds = formulation.map((link) => link.ingredient_id);
+  const recipeIngredientIds = completeFormulation
+    ? orderedIds
+    : formulation.map((link) => link.ingredient_id);
   const integrity = assessPpdsIntegrity(selected, recipeIngredientIds, currentLabel, formulation);
-  const labelIsStale = integrity.stale;
+  const labelIsStale = integrity.stale || !completeFormulation;
+  const previousLink = formulation.find((link) => link.ingredient_id === ingredientId);
+  const parsedWeight = parsePpdsWeight(weight, weightUnit);
   const add = async () => {
     if (!user?.organizationId || !supplierReviewed || !name.trim() || !statement.trim()) {
       return;
@@ -231,6 +255,10 @@ function SitePpds() {
   const generate = async () => {
     if (!user?.organizationId || !user.locationId || !recipeId || !selected.length) {
       setMsg("Add recipe ingredients before generating a PPDS draft.");
+      return;
+    }
+    if (!completeFormulation) {
+      setMsg("Record a confirmed positive weight for every ingredient before saving a draft.");
       return;
     }
     if (unverifiedIngredients.length) {
@@ -282,7 +310,7 @@ function SitePpds() {
           ingredient_statement: derivedStatement,
           allergens: derivedAllergens,
           source_snapshot: {
-            ingredient_ids: selected.map((i) => i.id),
+            ingredient_ids: orderedIds,
             formulation: formulation.map(({ ingredient_id, quantity, unit }) => ({
               ingredient_id,
               quantity,
@@ -315,29 +343,46 @@ function SitePpds() {
     ) {
       return;
     }
-    if (links.some((link) => link.recipe_id === recipeId && link.ingredient_id === ingredientId)) {
-      setMsg(
-        "This ingredient is already linked. Existing recipe quantities have not been changed.",
-      );
+    if (!weightReviewed || parsedWeight === null) {
+      setMsg("Enter and confirm the actual recipe weight before saving.");
       return;
     }
     const organizationId = user.organizationId;
+    const existing = previousLink;
     await write(async () => {
-      const { data, error } = await supabase
-        .from("recipe_ingredients")
-        .insert({
-          organization_id: organizationId,
-          recipe_id: recipeId,
-          ingredient_id: ingredientId,
-          quantity: 1,
-          unit: "specification",
-        })
-        .select("recipe_id")
-        .single();
-      if (error || !data) throw new Error("Ingredient attachment not confirmed");
-      setMsg(
-        "Ingredient linked for review. Verify actual recipe quantities before label approval.",
-      );
+      if (existing) {
+        const { data, error } = await supabase
+          .from("recipe_ingredients")
+          .update({ quantity: parsedWeight, unit: weightUnit })
+          .eq("organization_id", organizationId)
+          .eq("recipe_id", recipeId)
+          .eq("ingredient_id", ingredientId)
+          .eq("quantity", existing.quantity)
+          .eq("unit", existing.unit)
+          .select("recipe_id,ingredient_id")
+          .single();
+        if (error || data?.ingredient_id !== ingredientId || data.recipe_id !== recipeId) {
+          throw new Error("Ingredient weight change not confirmed");
+        }
+      } else {
+        const { data, error } = await supabase
+          .from("recipe_ingredients")
+          .insert({
+            organization_id: organizationId,
+            recipe_id: recipeId,
+            ingredient_id: ingredientId,
+            quantity: parsedWeight,
+            unit: weightUnit,
+          })
+          .select("recipe_id,ingredient_id")
+          .single();
+        if (error || data?.ingredient_id !== ingredientId || data.recipe_id !== recipeId) {
+          throw new Error("Ingredient attachment not confirmed");
+        }
+      }
+      setWeight("");
+      setWeightReviewed(false);
+      setMsg("Recipe weight saved. Review current specifications and any affected label versions.");
       await load();
     });
   };
@@ -463,7 +508,13 @@ function SitePpds() {
           <select
             className="input w-full"
             value={recipeId}
-            onChange={(e) => setRecipeId(e.target.value)}
+            aria-label="Recipe for PPDS review"
+            onChange={(e) => {
+              setRecipeId(e.target.value);
+              setIngredientId("");
+              setWeight("");
+              setWeightReviewed(false);
+            }}
           >
             <option value="">Select recipe</option>
             {recipes.map((r) => (
@@ -472,26 +523,107 @@ function SitePpds() {
               </option>
             ))}
           </select>
-          <div className="flex gap-2">
+          <div className="space-y-3 rounded-xl border border-border p-3">
+            <h3 className="text-sm font-bold">Record recipe ingredient weight</h3>
             <select
-              className="input flex-1"
+              className="input w-full"
+              aria-label="Recipe ingredient"
               value={ingredientId}
-              onChange={(e) => setIngredientId(e.target.value)}
+              disabled={!canApprove}
+              onChange={(e) => {
+                setIngredientId(e.target.value);
+                setWeight("");
+                setWeightReviewed(false);
+              }}
             >
-              <option value="">Add ingredient to recipe</option>
+              <option value="">Select ingredient to add or update</option>
               {ingredients.map((i) => (
                 <option value={i.id} key={i.id}>
                   {i.name}
                 </option>
               ))}
             </select>
+            {previousLink && (
+              <p className="text-xs text-muted-foreground">
+                Currently recorded: {previousLink.quantity} {previousLink.unit}
+              </p>
+            )}
+            <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
+              <label className="block text-xs font-semibold">
+                Weight when used
+                <input
+                  className="input mt-1 w-full"
+                  inputMode="decimal"
+                  value={weight}
+                  disabled={!canApprove}
+                  onChange={(e) => {
+                    setWeight(e.target.value);
+                    setWeightReviewed(false);
+                  }}
+                  placeholder="e.g. 250"
+                />
+              </label>
+              <label className="block text-xs font-semibold">
+                Unit
+                <select
+                  className="input mt-1 w-full"
+                  value={weightUnit}
+                  disabled={!canApprove}
+                  onChange={(e) => {
+                    setWeightUnit(e.target.value as PpdsWeightUnit);
+                    setWeightReviewed(false);
+                  }}
+                >
+                  <option value="g">g</option>
+                  <option value="kg">kg</option>
+                  <option value="mg">mg</option>
+                </select>
+              </label>
+            </div>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={weightReviewed}
+                disabled={!canApprove || !recipeId || !ingredientId || parsedWeight === null}
+                onChange={(e) => setWeightReviewed(e.target.checked)}
+              />
+              I verified this weight against the actual formulation. Shared recipes affect every
+              premises that uses them.
+            </label>
             <button
-              className="rounded-lg border px-3 text-sm font-bold"
-              disabled={!canApprove || !recipeId || !ingredientId}
+              type="button"
+              className="btn-secondary min-h-11 text-sm"
+              disabled={
+                !canApprove ||
+                !recipeId ||
+                !ingredientId ||
+                parsedWeight === null ||
+                !weightReviewed
+              }
               onClick={() => void attachIngredient()}
             >
-              Attach
+              {previousLink ? "Update confirmed weight" : "Attach ingredient with weight"}
             </button>
+            {formulation.length > 0 && (
+              <ul className="divide-y divide-border text-xs">
+                {(ordered ?? formulation).map((link) => (
+                  <li key={link.ingredient_id} className="flex justify-between gap-2 py-2">
+                    <span>
+                      {ingredientsById.get(link.ingredient_id)?.name ?? "Missing ingredient"}
+                    </span>
+                    <span className="shrink-0 font-semibold">
+                      {link.quantity} {link.unit}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!completeFormulation && (
+              <p role="status" className="text-sm text-muted-foreground">
+                Draft saving requires verified ingredient weights. Replace placeholder or non-weight
+                quantities with actual measured weights; do not guess conversions.
+              </p>
+            )}
           </div>
           <div className="rounded-xl border p-4 bg-white">
             <p className="mb-2 text-xs font-semibold">Draft only — not approved for printing</p>
@@ -500,16 +632,21 @@ function SitePpds() {
             </div>
             <p className="text-sm mt-3">
               <strong>Ingredients:</strong>{" "}
-              {derivedStatement || "Add ingredients to this recipe first."}
+              {derivedStatement || "Ingredient order unavailable until weights are confirmed."}
             </p>
             <p className="text-sm mt-3">
-              <strong>Contains:</strong> {derivedAllergens.join(", ") || "None derived"}
+              <strong>Contains:</strong>{" "}
+              {completeFormulation && !unverifiedIngredients.length
+                ? derivedAllergens.join(", ") || "None recorded; verify before use."
+                : "Evidence incomplete — do not rely on this draft."}
             </p>
-            {derivedMayContain.length > 0 && (
-              <p className="text-sm mt-2">
-                <strong>May contain:</strong> {derivedMayContain.join(", ")}
-              </p>
-            )}
+            {completeFormulation &&
+              !unverifiedIngredients.length &&
+              derivedMayContain.length > 0 && (
+                <p className="text-sm mt-2">
+                  <strong>May contain:</strong> {derivedMayContain.join(", ")}
+                </p>
+              )}
           </div>
           {!loading && !loadError && currentLabel && (
             <div
@@ -544,14 +681,15 @@ function SitePpds() {
           <button
             className="btn-primary px-4 py-2"
             disabled={
-              !canApprove || !recipeId || !selected.length || unverifiedIngredients.length > 0
+              !canApprove || !recipeId || !completeFormulation || unverifiedIngredients.length > 0
             }
             onClick={() => void generate()}
           >
             {busy ? "Saving…" : "Save draft version"}
           </button>
           <p className="text-xs text-muted-foreground">
-            Verify actual formulation, ingredient order, allergen emphasis and the physical label
+            Draft order uses recorded weights when ingredients are used. Verify ingredient order,
+            compound ingredients, applicable exceptions, allergen emphasis and the physical label
             before sale. Precautionary “may contain” statements require a documented risk
             assessment.
           </p>
