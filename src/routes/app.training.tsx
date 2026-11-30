@@ -435,7 +435,8 @@ function TrainingWorkspace() {
             <div className="col-span-2">{"Valid to"}</div>
           </div>
           <ul className="divide-y divide-border">
-            {records.filter((r) => r.verified_at && r.verified_by && r.completed_at).length === 0 && (
+            {records.filter((r) => r.verified_at && r.verified_by && r.completed_at).length ===
+              0 && (
               <li className="p-6 text-sm text-muted-foreground text-center">
                 {"No verified records yet."}
               </li>
