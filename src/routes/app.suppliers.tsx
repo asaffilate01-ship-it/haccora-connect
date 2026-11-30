@@ -32,9 +32,7 @@ function SuppliersPage() {
   const { user } = useAuth();
   if (!user?.organizationId) return null;
   return (
-    <SupplierWorkspace
-      key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`}
-    />
+    <SupplierWorkspace key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`} />
   );
 }
 
@@ -149,7 +147,9 @@ function SupplierWorkspace() {
 
   const ready = !loading && !loadError;
   const matching = ready
-    ? rows.filter((row) => matchesSupplier(row, query, filter, reviewDate.today, reviewDate.horizon))
+    ? rows.filter((row) =>
+        matchesSupplier(row, query, filter, reviewDate.today, reviewDate.horizon),
+      )
     : [];
   const visible = matching.slice(pageNumber * 24, pageNumber * 24 + 24);
 
