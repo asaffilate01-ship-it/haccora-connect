@@ -102,7 +102,7 @@ test("an organization cannot lose its last active owner", async () => {
 test("sensor ingestion bounds timestamps and normalizes Fahrenheit", async () => {
   const source = await readFile("supabase/functions/sensor-ingest/index.ts", "utf8");
   assert.match(source, /captured_at_out_of_range/);
-  assert.match(source, /body\.unit === "fahrenheit"/);
+  assert.match(source, /stored\.unit === "fahrenheit"/);
   assert.match(source, /celsiusReading/);
 });
 

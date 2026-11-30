@@ -35,7 +35,9 @@ function CalibrationPage() {
   const { user } = useAuth();
   if (!user?.organizationId) return null;
   return (
-    <CalibrationWorkspace key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`} />
+    <CalibrationWorkspace
+      key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`}
+    />
   );
 }
 
@@ -192,8 +194,8 @@ function CalibrationWorkspace() {
 
       {ready && (
         <p role="status" className="text-xs text-muted-foreground">
-          Showing {items.length} of {total} visible tests. Due and failed counts refer to this sample,
-          not a current instrument register.
+          Showing {items.length} of {total} visible tests. Due and failed counts refer to this
+          sample, not a current instrument register.
         </p>
       )}
       {loadError && (
@@ -277,8 +279,7 @@ function CalibrationWorkspace() {
             className="md:col-span-3 rounded-lg border border-border bg-card px-3 py-2 text-sm"
           />
           <p className="text-xs text-muted-foreground md:col-span-4">
-            {result ? `Recorded deviation: ${result.deviation} °C` : "Enter both actual readings."}
-            {" "}
+            {result ? `Recorded deviation: ${result.deviation} °C` : "Enter both actual readings."}{" "}
             The existing ±1 °C check is not a substitute for the instrument specification.
           </p>
           <button

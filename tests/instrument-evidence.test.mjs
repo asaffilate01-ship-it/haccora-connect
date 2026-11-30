@@ -36,10 +36,7 @@ test("sensor retries accept identical evidence, not changed readings, units or t
   assert.equal(sameSensorEvent(stored, { ...incoming, reading: 5 }), false);
   assert.equal(sameSensorEvent(stored, { ...incoming, unit: "fahrenheit" }), false);
   assert.equal(sameSensorEvent(stored, { ...incoming, capturedAt: "invalid" }), false);
-  assert.equal(
-    sameSensorEvent(stored, { ...incoming, capturedAt: "2026-11-30T00:00:01Z" }),
-    false,
-  );
+  assert.equal(sameSensorEvent(stored, { ...incoming, capturedAt: "2026-11-30T00:00:01Z" }), false);
 });
 
 test("sensor projection follows confirmed original evidence and calibration writes are scoped", async () => {
