@@ -247,7 +247,8 @@ function TrainingWorkspace() {
   };
 
   const verifyRecord = async (record: Record_) => {
-    if (!user || !organizationId || !canVerify || !record.completed_at || record.verified_at) {
+    const completedAt = record.completed_at;
+    if (!user || !organizationId || !canVerify || !completedAt || record.verified_at) {
       return;
     }
     if (!window.confirm("Confirm that you reviewed the staff identity and training evidence?")) {
@@ -263,7 +264,7 @@ function TrainingWorkspace() {
         })
         .eq("id", record.id)
         .eq("organization_id", organizationId)
-        .eq("completed_at", record.completed_at)
+        .eq("completed_at", completedAt)
         .is("verified_at", null)
         .select("*")
         .single();
