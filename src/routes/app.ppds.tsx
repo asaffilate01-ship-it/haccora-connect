@@ -3,11 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { useAuth } from "@/lib/auth";
 import { can } from "@/lib/permissions";
-import {
-  ppdsFormulationOrder,
-  parsePpdsWeight,
-  type PpdsWeightUnit,
-} from "@/lib/ppds-formulation";
+import { ppdsFormulationOrder, parsePpdsWeight, type PpdsWeightUnit } from "@/lib/ppds-formulation";
 import { UK_ALLERGENS } from "@/lib/uk-compliance";
 import { readEvidencePages } from "@/lib/evidence-pages";
 import { assessPpdsIntegrity, type PpdsLabelSnapshot } from "@/lib/ppds-integrity";
@@ -50,8 +46,8 @@ function SitePpds() {
   const { user } = useAuth();
   const canApprove = Boolean(
     user &&
-      (user.role === "owner" || user.role === "manager") &&
-      can(user.role, "menu.editAllergens", user.actionPermissions),
+    (user.role === "owner" || user.role === "manager") &&
+    can(user.role, "menu.editAllergens", user.actionPermissions),
   );
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -598,7 +594,11 @@ function SitePpds() {
               type="button"
               className="btn-secondary min-h-11 text-sm"
               disabled={
-                !canApprove || !recipeId || !ingredientId || parsedWeight === null || !weightReviewed
+                !canApprove ||
+                !recipeId ||
+                !ingredientId ||
+                parsedWeight === null ||
+                !weightReviewed
               }
               onClick={() => void attachIngredient()}
             >
@@ -620,8 +620,8 @@ function SitePpds() {
             )}
             {!completeFormulation && (
               <p role="status" className="text-sm text-muted-foreground">
-                Draft saving requires verified ingredient weights. Replace placeholder or
-                non-weight quantities with actual measured weights; do not guess conversions.
+                Draft saving requires verified ingredient weights. Replace placeholder or non-weight
+                quantities with actual measured weights; do not guess conversions.
               </p>
             )}
           </div>
@@ -640,11 +640,13 @@ function SitePpds() {
                 ? derivedAllergens.join(", ") || "None recorded; verify before use."
                 : "Evidence incomplete — do not rely on this draft."}
             </p>
-            {completeFormulation && !unverifiedIngredients.length && derivedMayContain.length > 0 && (
-              <p className="text-sm mt-2">
-                <strong>May contain:</strong> {derivedMayContain.join(", ")}
-              </p>
-            )}
+            {completeFormulation &&
+              !unverifiedIngredients.length &&
+              derivedMayContain.length > 0 && (
+                <p className="text-sm mt-2">
+                  <strong>May contain:</strong> {derivedMayContain.join(", ")}
+                </p>
+              )}
           </div>
           {!loading && !loadError && currentLabel && (
             <div
@@ -688,7 +690,8 @@ function SitePpds() {
           <p className="text-xs text-muted-foreground">
             Draft order uses recorded weights when ingredients are used. Verify ingredient order,
             compound ingredients, applicable exceptions, allergen emphasis and the physical label
-            before sale. Precautionary “may contain” statements require a documented risk assessment.
+            before sale. Precautionary “may contain” statements require a documented risk
+            assessment.
           </p>
         </fieldset>
       </div>
