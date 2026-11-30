@@ -77,7 +77,7 @@ const text = (v) =>
 const tick = async () => {
   for (let i = 0; i < 30; i++) await Promise.resolve();
 };
-function harness(respond = () => ({ data: [row], error: null })) {
+function harness(respond = () => ({ data: [row], count: 1, error: null })) {
   const states = [],
     refs = [],
     effects = [],
@@ -102,6 +102,7 @@ function harness(respond = () => ({ data: [row], error: null })) {
       const n = j++;
       return refs[n] ?? (refs[n] = { current: v });
     },
+    useMemo: (f) => f(),
     useCallback: (f) => f,
     useEffect: (f) => {
       if (first) effects.push(f);
@@ -113,6 +114,7 @@ function harness(respond = () => ({ data: [row], error: null })) {
     if (name === "@tanstack/react-router") return { Link: "link" };
     if (name === "@/lib/auth") return { useAuth: () => ({ user }) };
     if (name === "@/lib/i18n") return { useI18n: () => ({ lang: "en" }) };
+    if (name === "@/lib/evidence-pages") return load("src/lib/evidence-pages.ts");
     if (name === "@/lib/operational-day") return day;
     if (name === "@/lib/supplier-document-review") return lib;
     if (name.includes("supabase"))
@@ -179,7 +181,7 @@ test("review queries only active tenant/site supplier documents with pagination"
   ])
     assert.ok(q.some((f) => f[0] === "eq" && f[1] === key && f[2] === value));
   assert.ok(q.some((f) => f[0] === "is" && f[1] === "archived_at" && f[2] === null));
-  assert.ok(q.some((f) => f[0] === "range" && f[1] === 0 && f[2] === 49));
+  assert.ok(q.some((f) => f[0] === "range" && f[1] === 0 && f[2] === 499));
   assert.match(text(h.render()), /Supplier certificate/);
   assert.equal(
     nodes(h.render()).filter((n) => n.type === "link" && n.props.to === "/app/documents").length,
@@ -193,4 +195,30 @@ test("supplier creation enters pending review and exposes supplier metadata revi
   const route = readFileSync(new URL("../src/routes/app.suppliers.tsx", import.meta.url), "utf8");
   assert.match(route, /status: "pending"/);
   assert.match(route, /<SupplierDocumentReview\s*\/>/);
+});
+
+test("supplier document review filters the full result before paginating", async () => {
+  const data = Array.from({ length: 51 }, (_, i) => ({
+    ...row,
+    id: String(i),
+    title: i === 50 ? "Last certificate" : "Earlier certificate",
+    version: i === 50 ? null : "1",
+  }));
+  const h = harness(() => ({ data, count: data.length, error: null }));
+  await tick();
+  const control = (type) => nodes(h.render()).find((n) => n.type === type);
+  const next = () => nodes(h.render()).find((n) => n.type === "button" && text(n) === "Next");
+  assert.equal(next().props.disabled, false);
+  next().props.onClick();
+  assert.match(text(h.render()), /Page 2 of 2/);
+  control("select").props.onChange({ target: { value: "missing-version" } });
+  assert.match(text(h.render()), /Page 1 of 1 · 1 results/);
+  assert.match(text(h.render()), /Last certificate/);
+  control("input").props.onChange({ target: { value: "absent" } });
+  assert.match(text(h.render()), /No supplier documents match/);
+  control("select").props.onChange({ target: { value: "all" } });
+  control("input").props.onChange({ target: { value: "earlier" } });
+  assert.match(text(h.render()), /50 results/);
+  assert.equal(next().props.disabled, true);
+  assert.equal(h.queries.length, 1);
 });

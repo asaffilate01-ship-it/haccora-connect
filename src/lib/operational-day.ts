@@ -1,10 +1,13 @@
 /** Country operational days, independent of the viewer/device timezone. */
 export type OperationalZone = "Europe/London" | "Europe/Berlin";
 
+const formatters = new Map<OperationalZone, Intl.DateTimeFormat>();
+
 function partsAt(date: Date, timeZone: OperationalZone) {
   if (!Number.isFinite(date.getTime())) throw new RangeError("Invalid operational date");
-  return Object.fromEntries(
-    new Intl.DateTimeFormat("en-GB", {
+  let formatter = formatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-GB", {
       timeZone,
       year: "numeric",
       month: "2-digit",
@@ -13,10 +16,10 @@ function partsAt(date: Date, timeZone: OperationalZone) {
       minute: "2-digit",
       second: "2-digit",
       hourCycle: "h23",
-    })
-      .formatToParts(date)
-      .map((part) => [part.type, part.value]),
-  );
+    });
+    formatters.set(timeZone, formatter);
+  }
+  return Object.fromEntries(formatter.formatToParts(date).map((part) => [part.type, part.value]));
 }
 
 export function operationalDate(date: Date, timeZone: OperationalZone, offsetDays = 0): string {
