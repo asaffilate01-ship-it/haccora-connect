@@ -1,9 +1,12 @@
 import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/haccora-client";
+import { readEvidencePages } from "@/lib/evidence-pages";
+import { operationalDate } from "@/lib/operational-day";
+import { trainingCertificateState, trainingCanResume } from "@/lib/training-evidence";
 import {
   ShieldCheck,
   CheckCircle2,
@@ -34,6 +37,7 @@ interface Record_ {
   certificate_valid_to: string | null;
   verified_at: string | null;
   verified_by: string | null;
+  course_name: string | null;
 }
 
 const QUIZ = [
@@ -75,8 +79,17 @@ const QUIZ = [
 ];
 
 function TrainingPage() {
+  const { user } = useAuth();
+  if (!user?.organizationId) return null;
+  return (
+    <TrainingWorkspace key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`} />
+  );
+}
+
+function TrainingWorkspace() {
   const { t } = useI18n();
   const { user } = useAuth();
+  const organizationId = user?.organizationId;
   const role = user?.role ?? "staff";
   const canSeeAll = role === "owner" || role === "manager" || role === "inspector";
   const canVerify = role === "owner" || role === "manager";
@@ -87,84 +100,180 @@ function TrainingPage() {
   const [profiles, setProfiles] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [activeCourse, setActiveCourse] = useState<Course | null>(null);
+  const [activeRecordId, setActiveRecordId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [writeError, setWriteError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const generation = useRef(0);
+  const writeLock = useRef(false);
 
   const load = useCallback(async () => {
+    const request = ++generation.current;
+    const isCurrent = () => request === generation.current;
     setLoading(true);
-    const [{ data: c }, { data: r }, { data: p }] = await Promise.all([
-      supabase.from("training_courses").select("*").order("required", { ascending: false }),
-      supabase.from("training_records").select("*"),
-      supabase.from("profiles").select("id,full_name"),
-    ]);
-    setCourses((c ?? []) as Course[]);
-    setRecords((r ?? []) as Record_[]);
-    setProfiles(Object.fromEntries((p ?? []).map((x: any) => [x.id, x.full_name ?? ""])));
-    setLoading(false);
-  }, []);
+    setLoadError(false);
+    setCourses([]);
+    setRecords([]);
+    setProfiles({});
+    try {
+      if (!organizationId) throw new Error("Workspace required");
+      const [c, r, p] = await Promise.all([
+        readEvidencePages<Course>(
+          (from, to) =>
+            supabase
+              .from("training_courses")
+              .select("*", { count: "exact" })
+              .order("required", { ascending: false })
+              .order("id")
+              .range(from, to),
+          (row) => row.id,
+          isCurrent,
+        ),
+        readEvidencePages<Record_>(
+          (from, to) =>
+            supabase
+              .from("training_records")
+              .select("*", { count: "exact" })
+              .eq("organization_id", organizationId)
+              .order("id")
+              .range(from, to),
+          (row) => row.id,
+          isCurrent,
+        ),
+        readEvidencePages<{ id: string; full_name: string | null }>(
+          (from, to) =>
+            supabase
+              .from("profiles")
+              .select("id,full_name", { count: "exact" })
+              .order("id")
+              .range(from, to),
+          (row) => row.id,
+          isCurrent,
+        ),
+      ]);
+      if (!isCurrent()) return;
+      setCourses(c);
+      setRecords(r);
+      setProfiles(Object.fromEntries(p.map((row) => [row.id, row.full_name ?? ""])));
+    } catch {
+      if (isCurrent()) setLoadError(true);
+    } finally {
+      if (isCurrent()) setLoading(false);
+    }
+  }, [organizationId]);
   useEffect(() => {
-    load();
+    void load();
+    return () => {
+      generation.current += 1;
+    };
   }, [load]);
 
   const myRecord = (courseId: string) =>
     records.find((r) => r.course_id === courseId && r.user_id === user?.id);
 
-  const startCourse = async (course: Course) => {
-    if (!user) return;
-    const existing = myRecord(course.id);
-    if (existing) {
-      await supabase
-        .from("training_records")
-        .update({
-          progress: Math.max(existing.progress, 10),
-          completed_at: null,
-          score: null,
-          certificate_valid_to: null,
-          verified_at: null,
-          verified_by: null,
-        })
-        .eq("id", existing.id);
-    } else {
-      await supabase.from("training_records").insert({
-        user_id: user.id,
-        course_id: course.id,
-        progress: 10,
-      });
+  const write = async (task: () => Promise<void>) => {
+    if (writeLock.current || loading || loadError || !organizationId) return false;
+    writeLock.current = true;
+    setBusy(true);
+    setWriteError("");
+    try {
+      await task();
+      return true;
+    } catch {
+      setWriteError("The change could not be confirmed. Refresh evidence before retrying.");
+      return false;
+    } finally {
+      writeLock.current = false;
+      setBusy(false);
     }
-    setActiveCourse(course);
-    setTab("quiz");
-    await load();
+  };
+
+  const startCourse = async (course: Course) => {
+    if (!user || !organizationId || role === "inspector" || !user.locationId) return;
+    const existing = myRecord(course.id);
+    if (existing && !trainingCanResume(existing)) {
+      setWriteError("Completed or verified evidence is retained. Record renewal separately.");
+      return;
+    }
+    await write(async () => {
+      if (existing) {
+        setActiveRecordId(existing.id);
+      } else {
+        const { data, error } = await supabase
+          .from("training_records")
+          .insert({
+            user_id: user.id,
+            organization_id: organizationId,
+            location_id: user.locationId,
+            course_id: course.id,
+            progress: 10,
+          })
+          .select("*")
+          .single();
+        if (error || !data?.id) throw new Error("Course start not confirmed");
+        setRecords((rows) => [...rows, data]);
+        setActiveRecordId(data.id);
+      }
+      setActiveCourse(course);
+      setTab("quiz");
+    });
   };
 
   const completeQuiz = async (score: number) => {
-    if (!user || !activeCourse) return;
+    if (!user || !activeCourse || !activeRecordId || !organizationId) return false;
+    if (!Number.isInteger(score) || score < 0 || score > QUIZ.length) return false;
     const percentage = Math.round((score / QUIZ.length) * 100);
     const passed = percentage >= 80;
-    await supabase
-      .from("training_records")
-      .update({
-        progress: passed ? 100 : 50,
-        completed_at: passed ? new Date().toISOString() : null,
-        score: percentage,
-        certificate_valid_to: null,
-        verified_at: null,
-        verified_by: null,
-      })
-      .eq("user_id", user.id)
-      .eq("course_id", activeCourse.id);
-    await load();
+    return write(async () => {
+      const { data, error } = await supabase
+        .from("training_records")
+        .update({
+          progress: passed ? 100 : 50,
+          completed_at: passed ? new Date().toISOString() : null,
+          score: percentage,
+        })
+        .eq("id", activeRecordId)
+        .eq("organization_id", organizationId)
+        .eq("user_id", user.id)
+        .eq("course_id", activeCourse.id)
+        .is("completed_at", null)
+        .is("verified_at", null)
+        .is("verified_by", null)
+        .select("*")
+        .single();
+      if (error || data?.id !== activeRecordId) throw new Error("Quiz result not confirmed");
+      setRecords((rows) => rows.map((row) => (row.id === data.id ? data : row)));
+    });
   };
 
   const verifyRecord = async (record: Record_) => {
-    if (!user || !canVerify || !record.completed_at) return;
-    await supabase
-      .from("training_records")
-      .update({
-        verified_at: new Date().toISOString(),
-        verified_by: user.id,
-        verification_note: "Completion and identity checked by organization manager",
-      })
-      .eq("id", record.id);
-    await load();
+    const completedAt = record.completed_at;
+    if (!user || !organizationId || !canVerify || !completedAt || record.verified_at) {
+      return;
+    }
+    if (!window.confirm("Confirm that you reviewed the staff identity and training evidence?")) {
+      return;
+    }
+    await write(async () => {
+      const { data, error } = await supabase
+        .from("training_records")
+        .update({
+          verified_at: new Date().toISOString(),
+          verified_by: user.id,
+          verification_note: "Completion and identity checked by organisation manager",
+        })
+        .eq("id", record.id)
+        .eq("organization_id", organizationId)
+        .eq("completed_at", completedAt)
+        .is("verified_at", null)
+        .select("*")
+        .single();
+      if (error || data?.id !== record.id) throw new Error("Verification not confirmed");
+      setRecords((rows) => rows.map((row) => (row.id === data.id ? data : row)));
+    });
   };
+  const today = operationalDate(new Date(), "Europe/London");
+  const horizon = operationalDate(new Date(), "Europe/London", 30);
 
   return (
     <div className="p-6 md:p-10 space-y-8">
@@ -203,11 +312,30 @@ function TrainingPage() {
         />
       </div>
 
+      {writeError && (
+        <p role="alert" className="surface p-4 text-sm">
+          {writeError}
+        </p>
+      )}
+      {loadError && (
+        <div role="alert" className="surface space-y-3 p-4 text-sm">
+          <p>Training evidence is unavailable or incomplete.</p>
+          <button type="button" className="btn-secondary min-h-11" onClick={() => void load()}>
+            Retry loading
+          </button>
+        </div>
+      )}
+      {!loading && !loadError && (
+        <p className="text-xs text-muted-foreground">
+          Records reflect your permitted organisation access. Internal quizzes are knowledge checks,
+          not externally issued qualifications.
+        </p>
+      )}
       {loading ? (
         <div className="surface p-10 text-center text-sm text-muted-foreground">
           <Loader2 size={16} className="inline animate-spin mr-2" />…
         </div>
-      ) : tab === "courses" ? (
+      ) : loadError ? null : tab === "courses" ? (
         <div className="grid md:grid-cols-2 gap-4">
           {courses.map((c) => {
             const rec = myRecord(c.id);
@@ -232,13 +360,16 @@ function TrainingPage() {
                 </div>
                 <div className="flex items-center justify-between mt-2 text-xs text-muted-foreground">
                   <span>{rec?.completed_at ? "Completed" : `${pct}%`}</span>
-                  <button
-                    onClick={() => startCourse(c)}
-                    className="text-primary font-semibold inline-flex items-center gap-1"
-                  >
-                    <PlayCircle size={12} />
-                    {rec?.completed_at ? "Retake" : "Start"}
-                  </button>
+                  {role !== "inspector" && user?.locationId && (!rec || trainingCanResume(rec)) && (
+                    <button
+                      disabled={busy}
+                      onClick={() => void startCourse(c)}
+                      className="inline-flex min-h-11 items-center gap-1 font-semibold text-primary"
+                    >
+                      <PlayCircle size={12} />
+                      {rec ? "Continue" : "Start"}
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -261,18 +392,19 @@ function TrainingPage() {
               return (
                 <li key={r.id} className="grid grid-cols-12 items-center px-5 py-3 text-sm">
                   <div className="col-span-4">{profiles[r.user_id] ?? r.user_id.slice(0, 8)}</div>
-                  <div className="col-span-3 text-xs">{c?.title_en ?? "—"}</div>
+                  <div className="col-span-3 text-xs">{c?.title_en ?? r.course_name ?? "—"}</div>
                   <div className="col-span-2">
                     <div className="h-2 rounded-full bg-secondary overflow-hidden">
                       <div className="h-full bg-primary" style={{ width: `${r.progress}%` }} />
                     </div>
                   </div>
                   <div className="col-span-3 text-xs">
-                    {r.verified_at ? (
+                    {r.verified_at && r.verified_by ? (
                       <span className="font-mono">{r.verified_at.slice(0, 10)}</span>
                     ) : r.completed_at && canVerify ? (
                       <button
-                        onClick={() => verifyRecord(r)}
+                        disabled={busy}
+                        onClick={() => void verifyRecord(r)}
                         className="font-semibold text-primary"
                       >
                         {"Verify"}
@@ -288,7 +420,7 @@ function TrainingPage() {
         </div>
       ) : tab === "quiz" ? (
         activeCourse ? (
-          <QuizView key={activeCourse.id} course={activeCourse} onComplete={completeQuiz} />
+          <QuizView key={activeRecordId} course={activeCourse} onComplete={completeQuiz} />
         ) : (
           <div className="surface p-8 text-center text-sm text-muted-foreground">
             {"Start a course first."}
@@ -303,13 +435,14 @@ function TrainingPage() {
             <div className="col-span-2">{"Valid to"}</div>
           </div>
           <ul className="divide-y divide-border">
-            {records.filter((r) => r.verified_at).length === 0 && (
+            {records.filter((r) => r.verified_at && r.verified_by && r.completed_at).length ===
+              0 && (
               <li className="p-6 text-sm text-muted-foreground text-center">
                 {"No verified records yet."}
               </li>
             )}
             {records
-              .filter((r) => r.verified_at)
+              .filter((r) => r.verified_at && r.verified_by && r.completed_at)
               .map((r) => {
                 const c = courses.find((x) => x.id === r.course_id);
                 return (
@@ -318,12 +451,15 @@ function TrainingPage() {
                       <Award size={14} className="text-primary" />
                       {profiles[r.user_id] ?? "—"}
                     </div>
-                    <div className="col-span-4">{c?.title_en ?? "—"}</div>
+                    <div className="col-span-4">{c?.title_en ?? r.course_name ?? "—"}</div>
                     <div className="col-span-2 text-xs font-mono">
                       {r.completed_at?.slice(0, 10)}
                     </div>
                     <div className="col-span-2 text-xs font-mono">
-                      {r.certificate_valid_to ?? "External"}
+                      {r.certificate_valid_to ?? "No expiry recorded"}
+                      <div className="mt-1 text-xs">
+                        {trainingCertificateState(r, today, horizon)}
+                      </div>
                     </div>
                   </li>
                 );
@@ -376,12 +512,15 @@ function QuizView({
   onComplete,
 }: {
   course: Course;
-  onComplete: (score: number) => Promise<void>;
+  onComplete: (score: number) => Promise<boolean>;
 }) {
   const [i, setI] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [score, setScore] = useState(0);
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const savingRef = useRef(false);
   const q = QUIZ[i];
   const done = i >= QUIZ.length;
 
@@ -401,30 +540,52 @@ function QuizView({
           {"Result"}: {percentage}%
         </div>
         <p className="mt-2 text-sm text-muted-foreground">
-          {passed ? "Passed – awaiting verification." : "Not passed. At least 80% is required."}
+          {passed ? "Knowledge check passed." : "Not passed. At least 80% is required."}
         </p>
-        {!saved && (
+        {saved ? (
+          <p role="status" className="mt-4 text-sm">
+            Result saved. {passed ? "Manager verification is still required." : "Review and retry."}
+          </p>
+        ) : (
           <button
             className="btn-alert-solid mt-4"
+            disabled={saving}
             onClick={async () => {
-              await onComplete(score);
-              setSaved(true);
+              if (savingRef.current) return;
+              savingRef.current = true;
+              setSaving(true);
+              setSaveFailed(false);
+              try {
+                const confirmed = await onComplete(score);
+                setSaved(confirmed);
+                setSaveFailed(!confirmed);
+              } catch {
+                setSaveFailed(true);
+              } finally {
+                savingRef.current = false;
+                setSaving(false);
+              }
             }}
           >
-            {"Save result"}
+            {saving ? "Saving…" : "Save result"}
           </button>
         )}
-        <button
-          className="btn-outline mt-4 ml-2"
-          onClick={() => {
-            setI(0);
-            setPicked(null);
-            setScore(0);
-            setSaved(false);
-          }}
-        >
-          {"Restart"}
-        </button>
+        {saveFailed && <p role="alert">The result has not been confirmed. Retry saving.</p>}
+        {(!saved || !passed) && (
+          <button
+            className="btn-outline ml-2 mt-4"
+            disabled={saving}
+            onClick={() => {
+              setI(0);
+              setPicked(null);
+              setScore(0);
+              setSaved(false);
+              setSaveFailed(false);
+            }}
+          >
+            Restart
+          </button>
+        )}
       </div>
     );
   }
