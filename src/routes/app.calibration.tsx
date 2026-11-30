@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
-import { useI18n } from "@/lib/i18n";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/haccora-client";
+import { operationalDate } from "@/lib/operational-day";
+import { calibrationResult } from "@/lib/calibration-evidence";
 import { Thermometer, PlusCircle, Loader2, CheckCircle2, AlertTriangle } from "lucide-react";
 
 export const Route = createFileRoute("/app/calibration")({ component: CalibrationPage });
@@ -31,11 +32,26 @@ const METHOD: Record<Method, string> = {
 };
 
 function CalibrationPage() {
-  const { lang } = useI18n();
   const { user } = useAuth();
-  const t = (_legacy: string, english: string) => english;
+  if (!user?.organizationId) return null;
+  return (
+    <CalibrationWorkspace
+      key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`}
+    />
+  );
+}
+
+function CalibrationWorkspace() {
+  const { user } = useAuth();
+  const organizationId = user?.organizationId;
+  const locationId = user?.locationId;
+  const canRecord = Boolean(user && locationId && user.role !== "inspector");
   const [items, setItems] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [total, setTotal] = useState<number | null>(null);
+  const requestId = useRef(0);
+  const saving = useRef(false);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -51,64 +67,102 @@ function CalibrationPage() {
   });
 
   const load = useCallback(async () => {
+    const request = ++requestId.current;
     setLoading(true);
-    setErr(null);
-    const { data, error } = await supabase
-      .from("calibration_logs")
-      .select("*")
-      .order("performed_at", { ascending: false })
-      .limit(100);
-    if (error) setErr(error.message);
-    else setItems((data ?? []) as Row[]);
-    setLoading(false);
-  }, []);
+    setLoadError(false);
+    setItems([]);
+    setTotal(null);
+    try {
+      if (!organizationId) throw new Error("Workspace required");
+      const query = supabase
+        .from("calibration_logs")
+        .select("*", { count: "exact" })
+        .eq("organization_id", organizationId);
+      const scoped = locationId ? query.eq("location_id", locationId) : query;
+      const result = await scoped
+        .order("performed_at", { ascending: false })
+        .order("id")
+        .limit(100);
+      if (request !== requestId.current) return;
+      if (result.error || !result.data || result.count === null) {
+        throw new Error("Calibration evidence unavailable");
+      }
+      setItems(result.data as Row[]);
+      setTotal(result.count);
+    } catch {
+      if (request === requestId.current) setLoadError(true);
+    } finally {
+      if (request === requestId.current) setLoading(false);
+    }
+  }, [organizationId, locationId]);
+
   useEffect(() => {
-    load();
+    void load();
+    return () => {
+      requestId.current += 1;
+    };
   }, [load]);
 
+  const result = calibrationResult(f.reference_c, f.measured_c);
   const submit = async () => {
-    if (!user || !f.device.trim()) return;
-    setBusy(true);
-    setErr(null);
-    const ref = parseFloat(f.reference_c || "0");
-    const meas = parseFloat(f.measured_c || "0");
-    const dev = meas - ref;
-    const { error } = await supabase.from("calibration_logs").insert({
-      user_id: user.id,
-      device: f.device.trim(),
-      serial_no: f.serial_no.trim() || null,
-      method: f.method,
-      reference_c: ref,
-      measured_c: meas,
-      deviation_c: dev,
-      passed: Math.abs(dev) <= 1,
-      next_due: f.next_due || null,
-      performed_by: f.performed_by.trim() || null,
-      notes: f.notes.trim() || null,
-    });
-    setBusy(false);
-    if (error) {
-      setErr(error.message);
+    if (!user || !organizationId || !locationId || !canRecord || saving.current) return;
+    if (loading || loadError || !f.device.trim()) return;
+    if (!result) {
+      setErr("Enter both actual readings as finite decimal numbers.");
       return;
     }
-    setF({
-      device: "",
-      serial_no: "",
-      method: "ice_bath",
-      reference_c: "0",
-      measured_c: "",
-      next_due: "",
-      performed_by: "",
-      notes: "",
-    });
-    setOpen(false);
-    load();
+    if (!result.passed && f.notes.trim().length < 10) {
+      setErr("Record the corrective action for a failed check.");
+      return;
+    }
+    saving.current = true;
+    setBusy(true);
+    setErr(null);
+    try {
+      const { data, error } = await supabase
+        .from("calibration_logs")
+        .insert({
+          user_id: user.id,
+          organization_id: organizationId,
+          location_id: locationId,
+          device: f.device.trim(),
+          serial_no: f.serial_no.trim() || null,
+          method: f.method,
+          reference_c: result.reference,
+          measured_c: result.measured,
+          deviation_c: result.deviation,
+          passed: result.passed,
+          next_due: f.next_due || null,
+          performed_by: f.performed_by.trim() || null,
+          notes: f.notes.trim() || null,
+        })
+        .select("id")
+        .single();
+      if (error || !data?.id) throw new Error("Calibration not confirmed");
+      setF({
+        device: "",
+        serial_no: "",
+        method: "ice_bath",
+        reference_c: "0",
+        measured_c: "",
+        next_due: "",
+        performed_by: "",
+        notes: "",
+      });
+      setOpen(false);
+      await load();
+    } catch {
+      setErr("The calibration could not be confirmed. Refresh before retrying.");
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
   };
 
-  const dueSoon = items.filter(
-    (i) => i.next_due && new Date(i.next_due) < new Date(Date.now() + 30 * 864e5),
-  ).length;
-  const failed = items.filter((i) => !i.passed).length;
+  const horizon = operationalDate(new Date(), "Europe/London", 30);
+  const ready = !loading && !loadError && total !== null;
+  const dueSoon = items.filter((item) => item.next_due && item.next_due <= horizon).length;
+  const failed = items.filter((item) => !item.passed).length;
 
   return (
     <div className="p-6 md:p-10 space-y-8">
@@ -120,23 +174,45 @@ function CalibrationPage() {
             {"Keep a traceable record of core, cold-store and handheld probe checks."}
           </p>
         </div>
-        <button onClick={() => setOpen((o) => !o)} className="btn-alert-solid text-sm">
-          <PlusCircle size={16} className="inline mr-1.5" />
-          {"Log calibration"}
-        </button>
+        {canRecord && (
+          <button
+            disabled={!ready || busy}
+            onClick={() => setOpen((o) => !o)}
+            className="btn-alert-solid text-sm"
+          >
+            <PlusCircle size={16} className="inline mr-1.5" />
+            Log calibration
+          </button>
+        )}
       </div>
 
       <div className="grid md:grid-cols-3 gap-4">
-        <Kpi label={"Due ≤ 30 d"} value={dueSoon} tone="warn" />
-        <Kpi label={"Failed"} value={failed} tone="danger" />
-        <Kpi label={"Total tests"} value={items.length} tone="neutral" />
+        <Kpi label="Due or overdue (sample)" value={ready ? dueSoon : null} tone="warn" />
+        <Kpi label="Failed (sample)" value={ready ? failed : null} tone="danger" />
+        <Kpi label="Visible tests" value={ready ? total : null} tone="neutral" />
       </div>
 
+      {ready && (
+        <p role="status" className="text-xs text-muted-foreground">
+          Showing {items.length} of {total} visible tests. Due and failed counts refer to this
+          sample, not a current instrument register.
+        </p>
+      )}
+      {loadError && (
+        <div role="alert" className="surface space-y-2 p-4 text-sm">
+          <p>Calibration evidence is unavailable.</p>
+          <button type="button" onClick={() => void load()} className="btn-secondary min-h-11">
+            Retry loading
+          </button>
+        </div>
+      )}
       {err && (
-        <div className="rounded-lg bg-destructive/10 text-destructive text-sm px-3 py-2">{err}</div>
+        <div role="alert" className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
+          {err}
+        </div>
       )}
 
-      {open && (
+      {open && canRecord && (
         <div className="surface p-5 grid md:grid-cols-4 gap-3">
           <input
             value={f.device}
@@ -152,7 +228,11 @@ function CalibrationPage() {
           />
           <select
             value={f.method}
-            onChange={(e) => setF({ ...f, method: e.target.value as Method })}
+            aria-label="Calibration method"
+            onChange={(e) => {
+              const method = e.target.value as Method;
+              setF({ ...f, method, reference_c: method === "ice_bath" ? "0" : "", measured_c: "" });
+            }}
             className="rounded-lg border border-border bg-card px-3 py-2 text-sm"
           >
             {(Object.keys(METHOD) as Method[]).map((k) => (
@@ -162,6 +242,7 @@ function CalibrationPage() {
             ))}
           </select>
           <input
+            aria-label="Actual reference temperature in Celsius"
             value={f.reference_c}
             onChange={(e) => setF({ ...f, reference_c: e.target.value })}
             type="number"
@@ -170,6 +251,7 @@ function CalibrationPage() {
             className="rounded-lg border border-border bg-card px-3 py-2 text-sm"
           />
           <input
+            aria-label="Actual measured temperature in Celsius"
             value={f.measured_c}
             onChange={(e) => setF({ ...f, measured_c: e.target.value })}
             type="number"
@@ -192,12 +274,17 @@ function CalibrationPage() {
           <input
             value={f.notes}
             onChange={(e) => setF({ ...f, notes: e.target.value })}
-            placeholder={"Note"}
+            aria-label="Notes and corrective action"
+            placeholder="Notes / corrective action if failed"
             className="md:col-span-3 rounded-lg border border-border bg-card px-3 py-2 text-sm"
           />
+          <p className="text-xs text-muted-foreground md:col-span-4">
+            {result ? `Recorded deviation: ${result.deviation} °C` : "Enter both actual readings."}{" "}
+            The existing ±1 °C check is not a substitute for the instrument specification.
+          </p>
           <button
-            onClick={submit}
-            disabled={busy}
+            onClick={() => void submit()}
+            disabled={busy || !ready || !result || !f.device.trim()}
             className="btn-alert-solid text-sm md:col-span-4 inline-flex items-center justify-center gap-2"
           >
             {busy && <Loader2 size={14} className="animate-spin" />}
@@ -212,6 +299,8 @@ function CalibrationPage() {
             <Loader2 size={16} className="inline animate-spin mr-2" />
             {"Loading…"}
           </div>
+        ) : loadError ? (
+          <p className="p-5 text-sm text-muted-foreground">Records unavailable.</p>
         ) : items.length === 0 ? (
           <div className="p-10 text-center text-sm text-muted-foreground">
             {"No calibrations logged yet."}
@@ -265,7 +354,7 @@ function Kpi({
   tone,
 }: {
   label: string;
-  value: number;
+  value: number | null;
   tone: "warn" | "danger" | "neutral";
 }) {
   const cls =
@@ -277,7 +366,7 @@ function Kpi({
   return (
     <div className="surface p-5">
       <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</div>
-      <div className={`font-display text-4xl mt-2 ${cls}`}>{value}</div>
+      <div className={`font-display text-4xl mt-2 ${cls}`}>{value ?? "—"}</div>
     </div>
   );
 }
