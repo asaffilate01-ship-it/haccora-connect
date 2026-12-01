@@ -8,6 +8,9 @@ import { Thermometer, PlusCircle, Loader2, CheckCircle2, AlertTriangle } from "l
 
 export const Route = createFileRoute("/app/calibration")({ component: CalibrationPage });
 
+const PAGE_SIZE = 50;
+type Outcome = "all" | "passed" | "failed";
+
 type Method = "ice_bath" | "boiling" | "reference" | "service";
 interface Row {
   id: string;
@@ -50,6 +53,8 @@ function CalibrationWorkspace() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [total, setTotal] = useState<number | null>(null);
+  const [page, setPage] = useState(0);
+  const [outcome, setOutcome] = useState<Outcome>("all");
   const requestId = useRef(0);
   const saving = useRef(false);
   const [err, setErr] = useState<string | null>(null);
@@ -78,12 +83,20 @@ function CalibrationWorkspace() {
         .from("calibration_logs")
         .select("*", { count: "exact" })
         .eq("organization_id", organizationId);
-      const scoped = locationId ? query.eq("location_id", locationId) : query;
+      let scoped = locationId ? query.eq("location_id", locationId) : query;
+      if (outcome !== "all") scoped = scoped.eq("passed", outcome === "passed");
       const result = await scoped
         .order("performed_at", { ascending: false })
         .order("id")
-        .limit(100);
+        .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
       if (request !== requestId.current) return;
+      if (
+        page > 0 &&
+        (result.error?.code === "PGRST103" || (!result.error && result.data?.length === 0))
+      ) {
+        setPage(0);
+        return;
+      }
       if (result.error || !result.data || result.count === null) {
         throw new Error("Calibration evidence unavailable");
       }
@@ -94,7 +107,7 @@ function CalibrationWorkspace() {
     } finally {
       if (request === requestId.current) setLoading(false);
     }
-  }, [organizationId, locationId]);
+  }, [organizationId, locationId, outcome, page]);
 
   useEffect(() => {
     void load();
@@ -150,7 +163,12 @@ function CalibrationWorkspace() {
         notes: "",
       });
       setOpen(false);
-      await load();
+      if (page !== 0 || outcome !== "all") {
+        setOutcome("all");
+        setPage(0);
+      } else {
+        await load();
+      }
     } catch {
       setErr("The calibration could not be confirmed. Refresh before retrying.");
     } finally {
@@ -187,17 +205,56 @@ function CalibrationWorkspace() {
       </div>
 
       <div className="grid md:grid-cols-3 gap-4">
-        <Kpi label="Due or overdue (sample)" value={ready ? dueSoon : null} tone="warn" />
-        <Kpi label="Failed (sample)" value={ready ? failed : null} tone="danger" />
-        <Kpi label="Visible tests" value={ready ? total : null} tone="neutral" />
+        <Kpi
+          label="Due within 30 days or overdue on this page"
+          value={ready ? dueSoon : null}
+          tone="warn"
+        />
+        <Kpi label="Failed checks on this page" value={ready ? failed : null} tone="danger" />
+        <Kpi label="Matching checks" value={ready ? total : null} tone="neutral" />
       </div>
 
-      {ready && (
-        <p role="status" className="text-xs text-muted-foreground">
-          Showing {items.length} of {total} visible tests. Due and failed counts refer to this
-          sample, not a current instrument register.
-        </p>
-      )}
+      <div className="flex flex-wrap items-center gap-4">
+        <label className="flex items-center gap-2 text-sm">
+          Check outcome
+          <select
+            value={outcome}
+            disabled={busy}
+            className="min-h-11 rounded-lg border bg-card px-3"
+            onChange={(event) => {
+              setPage(0);
+              setOutcome(event.target.value as Outcome);
+            }}
+          >
+            <option value="all">All checks</option>
+            <option value="failed">Failed checks</option>
+            <option value="passed">Passed checks</option>
+          </select>
+        </label>
+        {ready && total > 0 && (
+          <nav aria-label="Calibration history pages" className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              className="btn-secondary min-h-11"
+              disabled={page === 0 || busy}
+              onClick={() => setPage(page - 1)}
+            >
+              Previous
+            </button>
+            <span role="status" className="text-sm">
+              {page * PAGE_SIZE + 1}–{page * PAGE_SIZE + items.length} of {total}
+            </span>
+            <button
+              type="button"
+              className="btn-secondary min-h-11"
+              disabled={(page + 1) * PAGE_SIZE >= total || busy}
+              onClick={() => setPage(page + 1)}
+            >
+              Next
+            </button>
+          </nav>
+        )}
+      </div>
       {loadError && (
         <div role="alert" className="surface space-y-2 p-4 text-sm">
           <p>Calibration evidence is unavailable.</p>
@@ -260,6 +317,7 @@ function CalibrationWorkspace() {
             className="rounded-lg border border-border bg-card px-3 py-2 text-sm"
           />
           <input
+            aria-label="Next calibration due date"
             value={f.next_due}
             onChange={(e) => setF({ ...f, next_due: e.target.value })}
             type="date"
@@ -303,7 +361,9 @@ function CalibrationWorkspace() {
           <p className="p-5 text-sm text-muted-foreground">Records unavailable.</p>
         ) : items.length === 0 ? (
           <div className="p-10 text-center text-sm text-muted-foreground">
-            {"No calibrations logged yet."}
+            {outcome === "all"
+              ? "No calibrations logged yet."
+              : "No calibration checks match this outcome."}
           </div>
         ) : (
           <ul className="divide-y divide-border">
@@ -322,11 +382,12 @@ function CalibrationWorkspace() {
                     )}
                   </div>
                   <div className="text-xs text-muted-foreground mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                    <strong>{i.passed ? "Passed" : "Failed"}</strong>
                     <span>{METHOD[i.method]}</span>
                     {i.reference_c != null && i.measured_c != null && (
                       <span>
                         {i.reference_c} → <b className="text-foreground">{i.measured_c} °C</b> (Δ{" "}
-                        {i.deviation_c?.toFixed(1)})
+                        {i.deviation_c ?? "—"})
                       </span>
                     )}
                     {i.next_due && (
@@ -334,7 +395,11 @@ function CalibrationWorkspace() {
                         {"Next due"}: <b className="text-foreground">{i.next_due}</b>
                       </span>
                     )}
-                    <span>{new Date(i.performed_at).toLocaleDateString("en-GB")}</span>
+                    <span>
+                      {new Date(i.performed_at).toLocaleDateString("en-GB", {
+                        timeZone: "Europe/London",
+                      })}
+                    </span>
                   </div>
                   {i.notes && <div className="text-xs text-muted-foreground mt-1">{i.notes}</div>}
                 </div>

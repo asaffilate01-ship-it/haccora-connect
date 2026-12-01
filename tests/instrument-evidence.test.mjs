@@ -29,6 +29,21 @@ test("missing or malformed calibration values never become zero readings", () =>
   assert.equal(calibrationResult("0", "-1.1").passed, false);
 });
 
+test("decimal calibration boundaries use the entered readings in both directions", () => {
+  for (const [ref, actual, deviation] of [
+    ["1.2", "2.2", 1],
+    ["2.2", "1.2", -1],
+    ["-.9", "+.1", 1],
+    [".12", ".13", 0.01],
+  ]) {
+    const result = calibrationResult(ref, actual);
+    assert.equal(result.deviation, deviation);
+    assert.equal(result.passed, true);
+  }
+  assert.equal(calibrationResult("1.2", "2.2000001").passed, false);
+  assert.equal(calibrationResult("2.2000001", "1.2").passed, false);
+});
+
 test("sensor retries accept identical evidence, not changed readings, units or times", () => {
   const stored = { reading: 4, unit: "celsius", captured_at: "2026-11-30T00:00:00+00:00" };
   const incoming = { reading: 4, unit: "celsius", capturedAt: "2026-11-30T00:00:00Z" };
