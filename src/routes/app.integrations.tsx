@@ -59,7 +59,9 @@ function IntegrationsPage() {
   const { user } = useAuth();
   if (!user?.organizationId || !["owner", "manager"].includes(user.role)) return null;
   return (
-    <IntegrationWorkspace key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`} />
+    <IntegrationWorkspace
+      key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`}
+    />
   );
 }
 
