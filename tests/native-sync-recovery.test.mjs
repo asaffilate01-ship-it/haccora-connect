@@ -85,13 +85,26 @@ function harness({
         useSession: () => ({
           session: { user: { id: "A" } },
           workspaceReady: true,
+          organizationId: "org-A",
+          serviceStatus: "active",
           role,
           loading: false,
         }),
       };
     if (name === "@/lib/native-language") return { useNativeLanguage: () => ({ language: "en" }) };
     if (name === "@/lib/sync-copy") return copy;
-    if (name === "@/lib/offline-queue") return { flush, listQueuedEvidence: list };
+    if (name === "@/lib/offline-queue") {
+      return {
+        flush: (org) => {
+          assert.equal(org, "org-A");
+          return flush();
+        },
+        listQueuedEvidence: (org) => {
+          assert.equal(org, "org-A");
+          return list();
+        },
+      };
+    }
     throw Error(name);
   });
   const render = () => {

@@ -104,7 +104,8 @@ async function write(jobs: Job[]) {
   const nextIds = jobs.map((job) => job.id);
   await AsyncStorage.setItem(KEY, JSON.stringify(nextIds));
   const retained = new Set(nextIds);
-  await Promise.all(
+  // Once the index is committed, cleanup failure must not make a saved job appear unsaved.
+  await Promise.allSettled(
     previousIds
       .filter((id) => !retained.has(id))
       .map((id) => SecureStore.deleteItemAsync(jobKey(id))),
@@ -117,6 +118,9 @@ export async function enqueue(table: Table, payload: Record<string, unknown>) {
     const { data, error } = await supabase.auth.getSession();
     if (error || !data.session || ownerOf({ table, payload }) !== data.session.user.id)
       throw new Error("Sign in with the account recording this evidence");
+    if (typeof payload.organization_id !== "string" || !payload.organization_id.trim()) {
+      throw new Error("Select an organisation before recording evidence");
+    }
     const jobs = await read();
     jobs.push({
       id,
@@ -133,10 +137,10 @@ export async function enqueue(table: Table, payload: Record<string, unknown>) {
   return id;
 }
 
-export async function flush() {
+export async function flush(organizationId?: string) {
   return withQueueLock(async () => {
     const network = await NetInfo.fetch();
-    if (!network.isConnected) return;
+    if (network.isConnected !== true || network.isInternetReachable === false) return;
     const jobs = await read();
     const remaining: Job[] = [];
     for (const job of jobs) {
@@ -144,6 +148,30 @@ export async function flush() {
         // Recheck for each item; an account can change while a batch is running.
         const { data, error: sessionError } = await supabase.auth.getSession();
         if (sessionError || !data.session || ownerOf(job) !== data.session.user.id) {
+          remaining.push(job);
+          continue;
+        }
+        if (organizationId && job.payload.organization_id !== organizationId) {
+          remaining.push(job);
+          continue;
+        }
+        // Cached context can enable local capture but never authorise a server upload.
+        const { data: context, error: contextError } = await supabase.rpc("get_my_context");
+        if (contextError || !context || typeof context !== "object" || Array.isArray(context)) {
+          throw new Error("Live workspace unavailable");
+        }
+        const workspace = context as Record<string, unknown>;
+        if (
+          workspace.organization_id !== job.payload.organization_id ||
+          workspace.membership_status !== "active" ||
+          workspace.service_status !== "active" ||
+          !["owner", "manager", "chef", "staff"].includes(String(workspace.role))
+        ) {
+          remaining.push(job);
+          continue;
+        }
+        const { data: current, error: currentError } = await supabase.auth.getSession();
+        if (currentError || current.session?.user.id !== data.session.user.id) {
           remaining.push(job);
           continue;
         }
@@ -178,12 +206,15 @@ export function startOfflineSync() {
   });
 }
 
-export async function getQueueStatus() {
+export async function getQueueStatus(organizationId: string) {
   return withQueueLock(async () => {
     const { data, error } = await supabase.auth.getSession();
     if (error) throw error;
     const jobs = (await read()).filter(
-      (job) => data.session && ownerOf(job) === data.session.user.id,
+      (job) =>
+        data.session &&
+        ownerOf(job) === data.session.user.id &&
+        job.payload.organization_id === organizationId,
     );
     return {
       pending: jobs.length,
@@ -202,14 +233,14 @@ export type QueuedEvidenceSummary = {
 };
 
 /** Metadata only: no evidence payloads or raw provider errors leave the queue. */
-export async function listQueuedEvidence(): Promise<QueuedEvidenceSummary[]> {
+export async function listQueuedEvidence(organizationId: string): Promise<QueuedEvidenceSummary[]> {
   return withQueueLock(async () => {
     const { data, error } = await supabase.auth.getSession();
     if (error) throw error;
     if (!data.session) return [];
     const userId = data.session.user.id;
     return (await read())
-      .filter((job) => ownerOf(job) === userId)
+      .filter((job) => ownerOf(job) === userId && job.payload.organization_id === organizationId)
       .map((job) => ({
         id: job.id,
         table: job.table,

@@ -2,12 +2,12 @@ export const syncCopy = {
   en: {
     title: "Sync recovery",
     intro:
-      "Evidence queued on this device for your signed-in account. A queued record is not a confirmed server save.",
+      "Evidence queued for your current organisation on this device. Switch organisation to review other queued records. A queued record is not a confirmed server save.",
     loading: "Reading the device queue…",
     error:
       "The queue could not be read or updated. Reconnect and retry. If this continues, keep this device and contact support; do not clear app storage or re-enter the same evidence.",
     empty:
-      "No records queued for this account on this device. Check source records to confirm saved evidence.",
+      "No records queued for this organisation on this device. Check source records to confirm saved evidence.",
     refresh: "Refresh queue",
     retry: "Retry uploads",
     busy: "Working…",

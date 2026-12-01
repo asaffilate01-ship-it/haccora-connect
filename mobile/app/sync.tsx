@@ -9,7 +9,7 @@ import { syncCopy } from "@/lib/sync-copy";
 export default function SyncRecovery() {
   const language: string = "en";
   const copy = syncCopy.en;
-  const { session, workspaceReady, loading, role } = useSession();
+  const { session, workspaceReady, loading, role, organizationId, serviceStatus } = useSession();
   const userId = session?.user.id;
   const network = useNetInfo();
   const [items, setItems] = useState<QueuedEvidenceSummary[] | null>(null);
@@ -18,21 +18,28 @@ export default function SyncRecovery() {
   const mounted = useRef(false);
   const request = useRef(0);
   const pending = useRef(false);
-  const account = useRef(session?.user.id);
-  account.current = session?.user.id;
+  const scope = `${userId ?? ""}:${organizationId ?? ""}:${role ?? ""}:${serviceStatus}`;
+  const account = useRef(scope);
+  account.current = scope;
+  const loadedScope = useRef("");
   const load = useCallback(async () => {
-    if (!userId || !workspaceReady) return;
+    if (!userId || !organizationId || !workspaceReady || serviceStatus !== "active") return;
     const version = ++request.current;
     setItems(null);
     setError(false);
     try {
-      const result = await listQueuedEvidence();
-      if (mounted.current && version === request.current && account.current === userId)
+      const result = await listQueuedEvidence(organizationId);
+      if (mounted.current && version === request.current && account.current === scope) {
+        loadedScope.current = scope;
         setItems(result);
+      }
     } catch {
-      if (mounted.current && version === request.current) setError(true);
+      if (mounted.current && version === request.current && account.current === scope) {
+        loadedScope.current = scope;
+        setError(true);
+      }
     }
-  }, [userId, workspaceReady]);
+  }, [userId, organizationId, workspaceReady, serviceStatus, scope]);
   useEffect(() => {
     mounted.current = true;
     void load();
@@ -43,16 +50,25 @@ export default function SyncRecovery() {
   }, [load]);
   const online = network.isConnected === true && network.isInternetReachable !== false;
   const retry = async () => {
-    if (pending.current || !online || role === "inspector" || !session) return;
-    const userId = session.user.id;
+    if (
+      pending.current ||
+      !online ||
+      role === "inspector" ||
+      !session ||
+      !organizationId ||
+      serviceStatus !== "active"
+    ) {
+      return;
+    }
     pending.current = true;
     setBusy(true);
     setError(false);
     try {
-      await flush();
-      if (mounted.current && account.current === userId) await load();
+      await flush(organizationId);
+      if (mounted.current && account.current === scope) await load();
     } catch {
-      if (mounted.current && account.current === userId) {
+      if (mounted.current && account.current === scope) {
+        loadedScope.current = scope;
         setItems(null);
         setError(true);
       }
@@ -63,7 +79,8 @@ export default function SyncRecovery() {
   };
   if (loading) return null;
   if (!session) return <Redirect href="/login" />;
-  if (!workspaceReady) return <Redirect href="/onboarding" />;
+  if (!workspaceReady || !organizationId) return <Redirect href="/onboarding" />;
+  if (serviceStatus !== "active") return <Redirect href="/account-status" />;
   return (
     <ScrollView contentContainerStyle={styles.page}>
       <Text style={styles.title}>{copy.title}</Text>
@@ -92,7 +109,9 @@ export default function SyncRecovery() {
           </Pressable>
         )}
       </View>
-      {error ? (
+      {loadedScope.current !== scope ? (
+        <Text accessibilityLiveRegion="polite">{copy.loading}</Text>
+      ) : error ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {copy.error}
         </Text>

@@ -22,6 +22,10 @@ function queueHarness() {
     secure = new Map(),
     inserted = [];
   let user = "A",
+    selectedOrg = null,
+    role = "staff",
+    serviceStatus = "active",
+    contextError = false,
     online = false,
     nextId = 0,
     networkFailure = false,
@@ -64,6 +68,20 @@ function queueHarness() {
             error: null,
           }),
         },
+        rpc: async (name) => {
+          assert.equal(name, "get_my_context");
+          return {
+            data: contextError
+              ? null
+              : {
+                  organization_id: selectedOrg ?? "org-" + user,
+                  role,
+                  membership_status: "active",
+                  service_status: serviceStatus,
+                },
+            error: contextError ? { message: "unavailable" } : null,
+          };
+        },
         from: (table) => ({
           insert: async (payload) => {
             inserted.push({ table, payload });
@@ -81,6 +99,18 @@ function queueHarness() {
     inserted,
     setUser: (v) => {
       user = v;
+    },
+    selectOrg: (v) => {
+      selectedOrg = v;
+    },
+    setRole: (v) => {
+      role = v;
+    },
+    setServiceStatus: (v) => {
+      serviceStatus = v;
+    },
+    failContext: (v) => {
+      contextError = v;
     },
     online: () => {
       online = true;
@@ -117,7 +147,7 @@ test("a durable local save succeeds even when background network sync fails", as
   h.failNetwork();
   assert.equal(await h.api.enqueue("checks", evidence("A")), "job-1");
   await assert.rejects(h.api.flush());
-  assert.equal((await h.api.getQueueStatus()).pending, 1);
+  assert.equal((await h.api.getQueueStatus("org-A")).pending, 1);
   assert.equal(h.secure.size, 1);
 });
 test("wrong-account enqueue and failed secure storage never report successful saving", async () => {
@@ -139,9 +169,9 @@ test("uploads and status belong to the current account while other evidence is r
   await h.api.flush();
   assert.equal(h.inserted.length, 1);
   assert.equal(h.inserted[0].payload.user_id, "B");
-  assert.equal((await h.api.getQueueStatus()).pending, 0);
+  assert.equal((await h.api.getQueueStatus("org-B")).pending, 0);
   h.setUser("A");
-  assert.equal((await h.api.getQueueStatus()).pending, 1);
+  assert.equal((await h.api.getQueueStatus("org-A")).pending, 1);
 });
 test("uniqueness conflicts and thrown requests retain evidence until a confirmed upload", async () => {
   const h = queueHarness();
@@ -150,15 +180,15 @@ test("uniqueness conflicts and thrown requests retain evidence until a confirmed
   h.online();
   h.upload(async () => ({ error: { code: "23505" } }));
   await h.api.flush();
-  assert.equal((await h.api.getQueueStatus()).failed, 1);
+  assert.equal((await h.api.getQueueStatus("org-A")).failed, 1);
   h.upload(async () => {
     throw Error("lost response");
   });
   await h.api.flush();
-  assert.equal((await h.api.getQueueStatus()).pending, 1);
+  assert.equal((await h.api.getQueueStatus("org-A")).pending, 1);
   h.upload(async () => ({ error: null }));
   await h.api.flush();
-  assert.equal((await h.api.getQueueStatus()).pending, 0);
+  assert.equal((await h.api.getQueueStatus("org-A")).pending, 0);
   assert.equal(h.secure.size, 0);
 });
 test("an account change during a batch prevents the next account-mismatched upload", async () => {
@@ -174,7 +204,7 @@ test("an account change during a batch prevents the next account-mismatched uplo
   await h.api.flush();
   assert.equal(h.inserted.length, 1);
   h.setUser("A");
-  assert.equal((await h.api.getQueueStatus()).pending, 1);
+  assert.equal((await h.api.getQueueStatus("org-A")).pending, 1);
 });
 
 const nodes = (t) =>
@@ -298,26 +328,26 @@ test("cleaning and equipment evidence use their own author fields", async () => 
   await assert.rejects(
     h.api.enqueue("asset_events", { recorded_by: "B", organization_id: "org-B" }),
   );
-  assert.equal((await h.api.getQueueStatus()).pending, 2);
+  assert.equal((await h.api.getQueueStatus("org-A")).pending, 2);
 });
 
 test("recovery summaries expose only current-account metadata", async () => {
   const h = queueHarness();
   await h.api.enqueue("checks", { ...evidence("A"), note: "private evidence" });
   await h.api.flush();
-  const [item] = await h.api.listQueuedEvidence();
+  const [item] = await h.api.listQueuedEvidence("org-A");
   assert.equal(item.id, "job-1");
   assert.equal(item.state, "pending");
   assert.equal(item.payload, undefined);
   assert.equal(item.note, undefined);
   h.setUser("B");
-  assert.equal((await h.api.listQueuedEvidence()).length, 0);
+  assert.equal((await h.api.listQueuedEvidence("org-A")).length, 0);
 });
 test("duplicate or malformed index data fails closed without rewriting storage", async () => {
   for (const value of ['["job-1","job-1"]', "{}", "[null]", "broken", ""]) {
     const h = queueHarness();
     h.index.set("haccora-offline-queue-v1", value);
-    await assert.rejects(h.api.listQueuedEvidence());
+    await assert.rejects(h.api.listQueuedEvidence("org-A"));
     await assert.rejects(h.api.enqueue("checks", evidence("A")));
     assert.equal(h.index.get("haccora-offline-queue-v1"), value);
   }
@@ -359,7 +389,7 @@ test("conflict summaries use a safe state instead of raw provider error text", a
   h.online();
   h.upload(async () => ({ error: { code: "23505", message: "sensitive backend context" } }));
   await h.api.flush();
-  const [item] = await h.api.listQueuedEvidence();
+  const [item] = await h.api.listQueuedEvidence("org-A");
   assert.equal(item.state, "conflict");
   assert.equal(item.attempts, 1);
   assert.doesNotMatch(JSON.stringify(item), /sensitive|lastError/);
@@ -376,6 +406,61 @@ test("large retry counts never discard failed evidence", async () => {
   h.online();
   h.upload(async () => ({ error: { code: "network" } }));
   await h.api.flush();
-  assert.equal((await h.api.listQueuedEvidence())[0].attempts, 10001);
-  assert.equal((await h.api.getQueueStatus()).pending, 1);
+  assert.equal((await h.api.listQueuedEvidence("org-A"))[0].attempts, 10001);
+  assert.equal((await h.api.getQueueStatus("org-A")).pending, 1);
+});
+
+test("same account cannot expose or upload another organisation's queued evidence", async () => {
+  const h = queueHarness();
+  await h.api.enqueue("checks", evidence("A"));
+  await h.api.enqueue("checks", { ...evidence("A"), organization_id: "org-other" });
+  await h.api.flush();
+  assert.equal((await h.api.getQueueStatus("org-A")).pending, 1);
+  assert.equal((await h.api.listQueuedEvidence("org-other")).length, 1);
+  h.online();
+  await h.api.flush("org-other");
+  assert.equal(h.inserted.length, 0);
+  await h.api.flush();
+  assert.equal(h.inserted.length, 1);
+  assert.equal(h.inserted[0].payload.organization_id, "org-A");
+  assert.equal((await h.api.getQueueStatus("org-other")).pending, 1);
+  h.selectOrg("org-other");
+  await h.api.flush();
+  assert.equal(h.inserted.length, 2);
+  assert.equal(h.inserted[1].payload.organization_id, "org-other");
+});
+
+test("frozen tenants, inspectors and unverified workspace context retain queued evidence", async () => {
+  const h = queueHarness();
+  await h.api.enqueue("checks", evidence("A"));
+  await h.api.flush();
+  h.online();
+  h.setServiceStatus("frozen");
+  await h.api.flush();
+  h.setServiceStatus("active");
+  h.setRole("inspector");
+  await h.api.flush();
+  h.setRole("staff");
+  h.failContext(true);
+  await h.api.flush();
+  assert.equal(h.inserted.length, 0);
+  assert.equal((await h.api.getQueueStatus("org-A")).pending, 1);
+  h.failContext(false);
+  await h.api.flush();
+  assert.equal(h.inserted.length, 1);
+});
+
+test("organisation switching during a batch stops subsequent mismatched uploads", async () => {
+  const h = queueHarness();
+  await h.api.enqueue("checks", evidence("A"));
+  await h.api.enqueue("checks", evidence("A"));
+  await h.api.flush();
+  h.online();
+  h.upload(async () => {
+    h.selectOrg("org-other");
+    return { error: null };
+  });
+  await h.api.flush();
+  assert.equal(h.inserted.length, 1);
+  assert.equal((await h.api.getQueueStatus("org-A")).pending, 1);
 });
