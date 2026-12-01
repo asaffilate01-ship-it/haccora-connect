@@ -15,13 +15,14 @@ test("Haccora rejects mismatched Dishbee order subject and event key", async () 
 
 test("reconciliation only queries child evidence for the selected source orders", async () => {
   const source = await read("../src/components/traceability/DishbeeOrderReconciliation.tsx");
-  assert.match(source, /const importedOrders = \(o.data \?\? \[\]\) as ImportedOrder\[\]/);
   assert.match(source, /const orderIds = importedOrders.map/);
   assert.match(source, /\.in\("order_id", orderIds\)/);
-  assert.match(source, /const lineIds = importedLines.map/);
-  assert.match(source, /\.in\("order_line_id", lineIds.slice/);
-  assert.match(source, /Math.ceil\(lineIds.length \/ 60\)/);
-  assert.match(source, /windowIncomplete/);
-  assert.match(source, /Partial reconciliation window/);
-  assert.match(source, /Missing links and zero exposure cannot be determined here/);
+  assert.match(source, /const chunk = lineIds.slice\(start, start \+ 60\)/);
+  assert.match(source, /\.in\("order_line_id", chunk\)/);
+  assert.match(source, /readEvidencePages<ImportedLine>/);
+  assert.match(source, /readEvidencePages<BatchLink>/);
+  assert.match(source, /!Number.isSafeInteger\(o.count\)/);
+  assert.match(source, /Older orders/);
+  assert.match(source, /Newer orders/);
+  assert.doesNotMatch(source, /\.limit\(/);
 });

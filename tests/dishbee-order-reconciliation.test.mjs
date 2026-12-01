@@ -69,7 +69,7 @@ test("manual lot-link decision enforces same-site, chronological and reviewed ev
   assert.match(sql, /manager_reviewed_not_complete/);
 });
 
-test("reconciliation dashboard shows unknown coverage, window caps, and selected-lot impact", async () => {
+test("reconciliation dashboard shows unknown coverage, page scope, and selected-lot impact", async () => {
   const ui = await read("../src/components/traceability/DishbeeOrderReconciliation.tsx");
   const page = await read("../src/routes/app.traceability.tsx");
   assert.match(ui, /dishbee_trace_orders/);
@@ -78,7 +78,7 @@ test("reconciliation dashboard shows unknown coverage, window caps, and selected
   assert.match(ui, /link_dishbee_trace_batch/);
   assert.match(ui, /No automatic lot assignment/);
   assert.match(ui, /A recorded link does not establish/);
-  assert.match(ui, /Partial reconciliation window/);
+  assert.match(ui, /Lot impact below covers the orders/);
   assert.match(ui, /No imported orders have been manually linked to this lot/);
   assert.match(ui, /Exposure remains unknown, not zero/);
   assert.match(ui, /\.eq\("location_id", locationId\)/);
