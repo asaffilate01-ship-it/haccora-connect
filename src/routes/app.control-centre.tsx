@@ -17,6 +17,8 @@ import { createRefreshQueue } from "@/lib/refresh-queue";
 
 export const Route = createFileRoute("/app/control-centre")({ component: ControlCentrePage });
 
+const PAGE_SIZE = 50;
+
 type InboxItem = {
   id: string;
   item_type: string;
@@ -76,9 +78,12 @@ function ControlCentre({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [filter, setFilter] = useState<"open" | "all">("open");
+  const [page, setPage] = useState(0);
+  const [criticalOnly, setCriticalOnly] = useState(false);
+  const view = `${filter}:${criticalOnly}:${page}`;
   const [loadError, setLoadError] = useState("");
   const [total, setTotal] = useState(0);
-  const [loadedFilter, setLoadedFilter] = useState("");
+  const [loadedView, setLoadedView] = useState("");
   const [liveStatus, setLiveStatus] = useState<"connecting" | "connected" | "unavailable">(
     "connecting",
   );
@@ -88,7 +93,7 @@ function ControlCentre({
   const [clock, setClock] = useState(() => Date.now());
   const requestId = useRef(0);
   const writeLock = useRef(false);
-  const available = !loading && !loadError && loadedFilter === filter;
+  const available = !loading && !loadError && loadedView === view;
 
   const load = useCallback(async () => {
     const request = ++requestId.current;
@@ -105,13 +110,21 @@ function ControlCentre({
         .order("due_at", { ascending: true, nullsFirst: false })
         .order("created_at", { ascending: false })
         .order("id")
-        .limit(150);
+        .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
       if (locationId) {
         inboxQuery = inboxQuery.or(`location_id.eq.${locationId},location_id.is.null`);
       }
       if (filter === "open") inboxQuery = inboxQuery.in("status", ["open", "acknowledged"]);
+      if (criticalOnly) inboxQuery = inboxQuery.eq("severity", "critical");
       const inbox = await inboxQuery;
       if (request !== requestId.current) return;
+      if (
+        page > 0 &&
+        (inbox.error?.code === "PGRST103" || (!inbox.error && inbox.data?.length === 0))
+      ) {
+        setPage(0);
+        return;
+      }
       if (inbox.error || !inbox.data || inbox.count === null) {
         throw new Error("Inbox unavailable");
       }
@@ -137,7 +150,7 @@ function ControlCentre({
       setItems(nextItems);
       setActions(nextActions);
       setTotal(inbox.count);
-      setLoadedFilter(filter);
+      setLoadedView(view);
       const synced = Date.now();
       setLastSynced(synced);
       setClock(synced);
@@ -146,13 +159,13 @@ function ControlCentre({
       setItems([]);
       setActions([]);
       setTotal(0);
-      setLoadedFilter("");
+      setLoadedView("");
       setLastSynced(null);
       setLoadError("Operational evidence could not be loaded. Refresh before making decisions.");
     } finally {
       if (request === requestId.current) setLoading(false);
     }
-  }, [filter, organizationId, locationId]);
+  }, [filter, criticalOnly, page, view, organizationId, locationId]);
 
   useEffect(() => {
     const queue = createRefreshQueue(load);
@@ -180,7 +193,7 @@ function ControlCentre({
       setLiveStatus("unavailable");
     };
     const reconnect = () => {
-      setLoadedFilter("");
+      setLoadedView("");
       setOnline(true);
       scheduleRefresh();
     };
@@ -335,11 +348,26 @@ function ControlCentre({
             items.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            aria-pressed={criticalOnly}
+            disabled={!!busy}
+            className="min-h-11 rounded-full border border-border px-3 text-xs font-bold aria-pressed:bg-muted"
+            onClick={() => {
+              setPage(0);
+              setCriticalOnly(!criticalOnly);
+            }}
+          >
+            Critical only
+          </button>
           <button
             className="rounded-full border border-border px-3 py-2 text-xs font-bold"
             disabled={!!busy}
-            onClick={() => setFilter((value) => (value === "open" ? "all" : "open"))}
+            onClick={() => {
+              setPage(0);
+              setFilter((value) => (value === "open" ? "all" : "open"));
+            }}
           >
             {filter === "open" ? "Show all" : "Open only"}
           </button>
@@ -381,10 +409,35 @@ function ControlCentre({
               : "Live updates unavailable. Refreshing once a minute while this page is visible."}
       </p>
       {available && (
-        <p className="text-xs text-muted-foreground">
-          Showing {items.length} of {total} matching visible items. Metrics describe this view.
-          {syncTime && ` Last retrieved ${syncTime} UK time.`}
-        </p>
+        <nav aria-label="Exception queue pages" className="flex flex-wrap items-center gap-3">
+          <p role="status" className="text-xs text-muted-foreground">
+            Showing {items.length} of {total} matching visible items. Metrics describe this page.
+            {syncTime && ` Last retrieved ${syncTime} UK time.`}
+          </p>
+          {total > PAGE_SIZE && (
+            <>
+              <button
+                type="button"
+                className="btn-secondary min-h-11 px-3"
+                disabled={page === 0 || !!busy || !online}
+                onClick={() => setPage(page - 1)}
+              >
+                Previous
+              </button>
+              <span>
+                Page {page + 1} of {Math.ceil(total / PAGE_SIZE)}
+              </span>
+              <button
+                type="button"
+                className="btn-secondary min-h-11 px-3"
+                disabled={(page + 1) * PAGE_SIZE >= total || !!busy || !online}
+                onClick={() => setPage(page + 1)}
+              >
+                Next
+              </button>
+            </>
+          )}
+        </nav>
       )}
       <div className="surface overflow-hidden">
         {loading ? (
