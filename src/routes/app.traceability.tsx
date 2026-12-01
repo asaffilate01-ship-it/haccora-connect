@@ -97,18 +97,19 @@ function SiteTraceability() {
   const [holdReason, setHoldReason] = useState("");
   const [recallId, setRecallId] = useState("");
 
+  const organizationId = user?.organizationId;
+  const locationId = user?.locationId;
   const mounted = useRef(false);
   const request = useRef(0);
   const load = useCallback(async () => {
     if (!mounted.current) return;
-    if (!user?.organizationId || !user.locationId || !canManage) {
+    if (!organizationId || !locationId || !canManage) {
       setLoading(false);
       setError("Manager access to an active premises is required.");
       return;
     }
     setLoading(true);
     setDataReady(false);
-    const { organizationId, locationId } = user;
     const generation = ++request.current;
     const current = () => mounted.current && generation === request.current;
     try {
@@ -181,7 +182,7 @@ function SiteTraceability() {
                 .from("recalls")
                 .select("id,product,status,batch", { count: "exact" })
                 .eq("organization_id", organizationId)
-                .or(`location_id.eq.${user.locationId},location_id.is.null`)
+                .or(`location_id.eq.${locationId},location_id.is.null`)
                 .order("initiated_at", { ascending: false })
                 .order("id")
                 .range(from, to),
@@ -225,7 +226,7 @@ function SiteTraceability() {
     } finally {
       if (current()) setLoading(false);
     }
-  }, [user?.organizationId, user?.locationId, canManage]);
+  }, [organizationId, locationId, canManage]);
 
   useEffect(() => {
     mounted.current = true;
