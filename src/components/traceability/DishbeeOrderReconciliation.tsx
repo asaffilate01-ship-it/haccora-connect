@@ -44,13 +44,32 @@ const db = supabase as any;
 
 export function DishbeeOrderReconciliation(props: Props) {
   const [page, setPage] = useState(0);
+  const [revision, setRevision] = useState(0);
+  const refreshLot = () => setRevision((current) => current + 1);
   return (
-    <OrderPage
-      key={JSON.stringify([props.organizationId, props.locationId, page])}
-      {...props}
-      page={page}
-      setPage={setPage}
-    />
+    <>
+      {props.focusBatchId && (
+        <LotImpact
+          key={JSON.stringify([
+            props.organizationId,
+            props.locationId,
+            props.focusBatchId,
+            revision,
+          ])}
+          organizationId={props.organizationId}
+          locationId={props.locationId}
+          batchId={props.focusBatchId}
+          refresh={refreshLot}
+        />
+      )}
+      <OrderPage
+        key={JSON.stringify([props.organizationId, props.locationId, page])}
+        {...props}
+        page={page}
+        setPage={setPage}
+        refreshLot={refreshLot}
+      />
+    </>
   );
 }
 
@@ -58,10 +77,10 @@ function OrderPage({
   organizationId,
   locationId,
   lots,
-  focusBatchId,
+  refreshLot,
   page,
   setPage,
-}: Props & { page: number; setPage: (page: number) => void }) {
+}: Props & { page: number; setPage: (page: number) => void; refreshLot: () => void }) {
   const [orders, setOrders] = useState<ImportedOrder[]>([]);
   const [lines, setLines] = useState<ImportedLine[]>([]);
   const [links, setLinks] = useState<BatchLink[]>([]);
@@ -181,19 +200,6 @@ function OrderPage({
     ? lots.filter((lot) => new Date(lot.received_at) <= new Date(selectedOrder.occurred_at))
     : [];
 
-  const impacted = useMemo(() => {
-    if (!focusBatchId) return [];
-    const lineIds = new Set(
-      links.filter((link) => link.batch_id === focusBatchId).map((link) => link.order_line_id),
-    );
-    return visibleLines
-      .filter((line) => lineIds.has(line.id))
-      .map((line) => ({
-        ...line,
-        orderReference: orderById.get(line.order_id)?.order_reference ?? "Unavailable",
-      }));
-  }, [focusBatchId, links, visibleLines, orderById]);
-
   const saveLink = async () => {
     if (!ready || loading || busy || !selectedLine || !selectedOrder || !selectedLotId) return;
     if (reason.trim().length < 12 || !eligibleLots.some((lot) => lot.id === selectedLotId)) {
@@ -218,7 +224,10 @@ function OrderPage({
       if (mounted.current)
         setError("Lot link could not be confirmed. Refresh and check the record before retrying.");
     } finally {
-      if (mounted.current) setBusy(false);
+      if (mounted.current) {
+        refreshLot();
+        setBusy(false);
+      }
     }
   };
 
@@ -304,7 +313,7 @@ function OrderPage({
           </div>
           <p className="text-xs text-muted-foreground">
             A recorded link does not establish that every ingredient was accounted for or that all
-            orders reached the receiver. Lot impact below covers the orders on this page.
+            orders reached the receiver.
           </p>
           {total === 0 && (
             <p className="rounded-lg border p-3 text-sm">
@@ -421,26 +430,124 @@ function OrderPage({
               {busy ? "Saving…" : "Record manager-reviewed lot link"}
             </button>
           </div>
+        </>
+      )}
+    </section>
+  );
+}
 
-          {focusBatchId && (
-            <div className="rounded-lg border border-warning/30 p-4 space-y-2">
-              <h3 className="font-semibold">Imported Dishbee orders linked to selected lot</h3>
-              {impacted.length ? (
-                <ul className="list-disc pl-5 text-sm space-y-1">
-                  {impacted.map((line) => (
-                    <li key={line.id}>
-                      {line.orderReference} · {line.item_name} × {line.quantity}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm">
-                  No imported orders have been manually linked to this lot in the loaded window.
-                  Exposure remains unknown, not zero.
-                </p>
-              )}
-            </div>
+type LotLink = {
+  id: string;
+  line: { item_name: string; quantity: number; order: { order_reference: string } | null } | null;
+};
+
+function LotImpact({
+  organizationId,
+  locationId,
+  batchId,
+  refresh,
+}: {
+  organizationId: string;
+  locationId: string;
+  batchId: string;
+  refresh: () => void;
+}) {
+  const [links, setLinks] = useState<LotLink[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [visible, setVisible] = useState(25);
+  useEffect(() => {
+    let current = true;
+    async function load() {
+      try {
+        const rows = await readEvidencePages<LotLink>(
+          (from, to) =>
+            db
+              .from("dishbee_trace_batch_links")
+              .select(
+                "id,line:dishbee_trace_order_lines(item_name,quantity,order:dishbee_trace_orders(order_reference))",
+                { count: "exact" },
+              )
+              .eq("organization_id", organizationId)
+              .eq("location_id", locationId)
+              .eq("batch_id", batchId)
+              .order("reviewed_at", { ascending: false })
+              .order("id")
+              .range(from, to),
+          (row) => row.id,
+          () => current,
+        );
+        if (
+          rows.some(
+            (row) =>
+              !row.line?.order?.order_reference ||
+              !row.line.item_name ||
+              !Number.isSafeInteger(row.line.quantity) ||
+              row.line.quantity < 1,
+          )
+        )
+          throw new Error("Incomplete order evidence");
+        if (current) setLinks(rows);
+      } catch {
+        if (current) setFailed(true);
+      }
+    }
+    void load();
+    return () => {
+      current = false;
+    };
+  }, [organizationId, locationId, batchId]);
+  return (
+    <section className="surface p-5 space-y-3" aria-labelledby="lot-impact-title">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="lot-impact-title" className="text-lg font-bold">
+          Dishbee order lines linked to the selected lot
+        </h2>
+        <button
+          type="button"
+          className="btn-secondary px-3 py-2 text-sm"
+          disabled={!failed && links === null}
+          onClick={refresh}
+        >
+          Refresh lot evidence
+        </button>
+      </div>
+      {failed ? (
+        <p role="alert">
+          The linked order history could not be verified. Refresh lot evidence to retry.
+        </p>
+      ) : links === null ? (
+        <p role="status">Loading linked order history…</p>
+      ) : links.length === 0 ? (
+        <p>
+          No imported orders have been manually linked to this lot. Exposure remains unknown, not
+          zero.
+        </p>
+      ) : (
+        <>
+          <p className="text-sm">
+            {links.length} linked order {links.length === 1 ? "line" : "lines"} across the premises’
+            imported history.
+          </p>
+          <ul className="divide-y">
+            {links.slice(0, visible).map((link) => (
+              <li key={link.id} className="py-2 text-sm">
+                <strong>{link.line?.order?.order_reference}</strong> · {link.line?.item_name} ×{" "}
+                {link.line?.quantity}
+              </li>
+            ))}
+          </ul>
+          {visible < links.length && (
+            <button
+              type="button"
+              className="btn-secondary px-3 py-2 text-sm"
+              onClick={() => setVisible((n) => n + 25)}
+            >
+              Show more linked lines
+            </button>
           )}
+          <p className="text-xs text-muted-foreground">
+            Only manager-reviewed links appear here. Check source records for unlinked sales.
+          </p>
         </>
       )}
     </section>
