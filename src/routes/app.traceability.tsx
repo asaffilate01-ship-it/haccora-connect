@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ClipboardList, Loader2, PackageCheck, ShieldAlert } from "lucide-react";
+import { readEvidencePages } from "@/lib/evidence-pages";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { DishbeeOrderReconciliation } from "@/components/traceability/DishbeeOrderReconciliation";
@@ -57,6 +58,17 @@ type Recall = {
 
 function TraceabilityPage() {
   const { user } = useAuth();
+  if (!user?.locationId || !user.organizationId)
+    return <p className="p-5">Select an active premises to investigate batch traceability.</p>;
+  return (
+    <SiteTraceability
+      key={JSON.stringify([user.id, user.organizationId, user.locationId, user.role])}
+    />
+  );
+}
+
+function SiteTraceability() {
+  const { user } = useAuth();
   const canManage = user?.role === "owner" || user?.role === "manager";
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
@@ -85,7 +97,10 @@ function TraceabilityPage() {
   const [holdReason, setHoldReason] = useState("");
   const [recallId, setRecallId] = useState("");
 
+  const mounted = useRef(false);
+  const request = useRef(0);
   const load = useCallback(async () => {
+    if (!mounted.current) return;
     if (!user?.organizationId || !user.locationId || !canManage) {
       setLoading(false);
       setError("Manager access to an active premises is required.");
@@ -93,52 +108,111 @@ function TraceabilityPage() {
     }
     setLoading(true);
     setDataReady(false);
-    const [i, g, b, a, r, e] = await Promise.all([
-      supabase.from("ingredients").select("id,name").eq("organization_id", user.organizationId),
-      supabase
-        .from("goods_in_logs")
-        .select("id,supplier,product,batch_lot,received_at,delivery_reference,quantity,unit,use_by")
-        .eq("organization_id", user.organizationId)
-        .eq("location_id", user.locationId)
-        .eq("status", "accepted")
-        .not("batch_lot", "is", null)
-        .order("received_at", { ascending: false })
-        .limit(200),
-      (supabase as any)
-        .from("traceability_batches")
-        .select(
-          "id,ingredient_id,supplier_name,product_name,batch_code,delivery_reference,received_at,use_by,status",
-        )
-        .eq("organization_id", user.organizationId)
-        .eq("location_id", user.locationId)
-        .order("received_at", { ascending: false })
-        .limit(200),
-      (supabase as any)
-        .from("traceability_sale_allocations")
-        .select(
-          "id,batch_id,order_source,order_reference,item_name,portions,attribution,evidence_note,occurred_at",
-        )
-        .eq("organization_id", user.organizationId)
-        .eq("location_id", user.locationId)
-        .order("occurred_at", { ascending: false })
-        .limit(500),
-      supabase
-        .from("recalls")
-        .select("id,product,status,batch")
-        .eq("organization_id", user.organizationId)
-        .or(`location_id.eq.${user.locationId},location_id.is.null`)
-        .order("initiated_at", { ascending: false })
-        .limit(100),
-      (supabase as any)
-        .from("traceability_batch_events")
-        .select("id,batch_id,event_type,reason,recorded_at")
-        .eq("organization_id", user.organizationId)
-        .eq("location_id", user.locationId)
-        .order("recorded_at", { ascending: false })
-        .limit(500),
-    ]);
-    setLoading(false);
-    if (i.error || g.error || b.error || a.error || r.error || e.error) {
+    const { organizationId, locationId } = user;
+    const generation = ++request.current;
+    const current = () => mounted.current && generation === request.current;
+    try {
+      const [ingredientRows, receiptRows, batchRows, allocationRows, recallRows, eventRows] =
+        await Promise.all([
+          readEvidencePages<Ingredient>(
+            (from, to) =>
+              supabase
+                .from("ingredients")
+                .select("id,name", { count: "exact" })
+                .eq("organization_id", organizationId)
+                .order("id")
+                .range(from, to),
+            (row) => row.id,
+            current,
+          ),
+          readEvidencePages<Receipt>(
+            (from, to) =>
+              supabase
+                .from("goods_in_logs")
+                .select(
+                  "id,supplier,product,batch_lot,received_at,delivery_reference,quantity,unit,use_by",
+                  { count: "exact" },
+                )
+                .eq("organization_id", organizationId)
+                .eq("location_id", locationId)
+                .eq("status", "accepted")
+                .not("batch_lot", "is", null)
+                .order("received_at", { ascending: false })
+                .order("id")
+                .range(from, to),
+            (row) => row.id,
+            current,
+          ),
+          readEvidencePages<Batch>(
+            (from, to) =>
+              (supabase as any)
+                .from("traceability_batches")
+                .select(
+                  "id,ingredient_id,supplier_name,product_name,batch_code,delivery_reference,received_at,use_by,status",
+                  { count: "exact" },
+                )
+                .eq("organization_id", organizationId)
+                .eq("location_id", locationId)
+                .order("received_at", { ascending: false })
+                .order("id")
+                .range(from, to),
+            (row) => row.id,
+            current,
+          ),
+          readEvidencePages<Allocation>(
+            (from, to) =>
+              (supabase as any)
+                .from("traceability_sale_allocations")
+                .select(
+                  "id,batch_id,order_source,order_reference,item_name,portions,attribution,evidence_note,occurred_at",
+                  { count: "exact" },
+                )
+                .eq("organization_id", organizationId)
+                .eq("location_id", locationId)
+                .order("occurred_at", { ascending: false })
+                .order("id")
+                .range(from, to),
+            (row) => row.id,
+            current,
+          ),
+          readEvidencePages<Recall>(
+            (from, to) =>
+              supabase
+                .from("recalls")
+                .select("id,product,status,batch", { count: "exact" })
+                .eq("organization_id", organizationId)
+                .or(`location_id.eq.${user.locationId},location_id.is.null`)
+                .order("initiated_at", { ascending: false })
+                .order("id")
+                .range(from, to),
+            (row) => row.id,
+            current,
+          ),
+          readEvidencePages<BatchEvent>(
+            (from, to) =>
+              (supabase as any)
+                .from("traceability_batch_events")
+                .select("id,batch_id,event_type,reason,recorded_at", { count: "exact" })
+                .eq("organization_id", organizationId)
+                .eq("location_id", locationId)
+                .order("recorded_at", { ascending: false })
+                .order("id")
+                .range(from, to),
+            (row) => row.id,
+            current,
+          ),
+        ]);
+      if (!current()) return;
+      setIngredients(ingredientRows);
+      setReceipts(receiptRows);
+      setBatches(batchRows);
+      setAllocations(allocationRows);
+      setRecalls(recallRows);
+      setEvents(eventRows);
+      setError("");
+      setDataReady(true);
+    } catch {
+      if (!current()) return;
       setError(
         "Traceability evidence is incomplete or unavailable. Do not rely on this screen for a release decision.",
       );
@@ -148,23 +222,31 @@ function TraceabilityPage() {
       setAllocations([]);
       setRecalls([]);
       setEvents([]);
-      return;
+    } finally {
+      if (current()) setLoading(false);
     }
-    setError("");
-    setDataReady(true);
-    setIngredients((i.data ?? []) as Ingredient[]);
-    setReceipts((g.data ?? []) as Receipt[]);
-    setBatches((b.data ?? []) as Batch[]);
-    setAllocations((a.data ?? []) as Allocation[]);
-    setRecalls((r.data ?? []) as Recall[]);
-    setEvents((e.data ?? []) as BatchEvent[]);
   }, [user?.organizationId, user?.locationId, canManage]);
 
   useEffect(() => {
-    setSelectedBatch("");
-    setMessage("");
+    mounted.current = true;
     void load();
+    return () => {
+      mounted.current = false;
+    };
   }, [load]);
+
+  const chooseBatch = (id: string) => {
+    setSelectedBatch(id);
+    setOrderRef("");
+    setOrderItem("");
+    setPortions("1");
+    setOrderNote("");
+    setOrderOccurredAt("");
+    setRecallId("");
+    setHoldReason("");
+    setMessage("");
+    setError("");
+  };
 
   const batch = batches.find((item) => item.id === selectedBatch) ?? null;
   const matched = useMemo(
@@ -384,269 +466,281 @@ function TraceabilityPage() {
         </div>
       )}
 
-      <section className="grid gap-3 sm:grid-cols-3">
-        <Metric label="Recorded batches" value={batches.length} />
-        <Metric
-          label="Quarantined lots"
-          value={batches.filter((item) => item.status === "quarantined").length}
-        />
-        <Metric label="Manual order allocations" value={allocations.length} />
-      </section>
-
-      <section className="grid gap-4 xl:grid-cols-2">
-        <div className="surface p-5 space-y-3">
-          <h2 className="text-lg font-bold flex items-center gap-2">
-            <PackageCheck size={19} /> 1. Register accepted delivery lot
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            Link a real, accepted goods-in receipt to one ingredient. Rejected and unlabelled
-            deliveries cannot be registered.
-          </p>
-          <label className="block text-sm">
-            Goods-in batch receipt
-            <select
-              className="input w-full mt-1"
-              value={receiptId}
-              onChange={(e) => setReceipt(e.target.value)}
-            >
-              <option value="">Choose accepted goods-in receipt</option>
-              {receipts.map((receipt) => (
-                <option key={receipt.id} value={receipt.id}>
-                  {receipt.supplier} · {receipt.product} · {receipt.batch_lot}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-sm">
-            Ingredient
-            <select
-              className="input w-full mt-1"
-              value={ingredientId}
-              onChange={(e) => setIngredientId(e.target.value)}
-            >
-              <option value="">Select ingredient</option>
-              {ingredients.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Field label="Supplier" value={supplierName} onChange={setSupplierName} />
-            <Field label="Product" value={product} onChange={setProduct} />
-            <Field label="Lot / batch" value={lot} onChange={setLot} />
-            <Field label="Delivery reference" value={deliveryRef} onChange={setDeliveryRef} />
-          </div>
-          <button
-            className="btn-primary px-4 py-2 text-sm"
-            type="button"
-            disabled={saving || loading || !dataReady || !receiptId}
-            onClick={() => void addBatch()}
-          >
-            {saving ? "Saving…" : "Record lot"}
-          </button>
-          <Link to="/app/goodsin" className="text-xs underline ml-3">
-            Open goods-in records
-          </Link>
-        </div>
-
-        <div className="surface p-5 space-y-3">
-          <h2 className="text-lg font-bold flex items-center gap-2">
-            <ClipboardList size={19} /> 2. Attribute lot to an order
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            This is a manual staff assertion, including when the reference was originally issued by
-            Dishbee. It must not be presented as automatic POS synchronization.
-          </p>
-          <label className="block text-sm">
-            Ingredient lot
-            <select
-              className="input w-full mt-1"
-              value={selectedBatch}
-              onChange={(e) => setSelectedBatch(e.target.value)}
-            >
-              <option value="">Select recorded lot</option>
-              {batches.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.batch_code} · {item.product_name} · {item.status}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block text-sm">
-            Order reference origin
-            <select
-              className="input w-full mt-1"
-              value={orderSource}
-              onChange={(e) => setOrderSource(e.target.value)}
-            >
-              <option value="dishbee">Dishbee reference (manually entered)</option>
-              <option value="manual">Till / manual order</option>
-              <option value="other">Other partner reference</option>
-            </select>
-          </label>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Field label="Order reference" value={orderRef} onChange={setOrderRef} />
-            <Field label="Food item" value={orderItem} onChange={setOrderItem} />
-            <Field label="Portions" type="number" value={portions} onChange={setPortions} />
-            <Field
-              label="Order date/time (local)"
-              type="datetime-local"
-              value={orderOccurredAt}
-              onChange={setOrderOccurredAt}
+      <button
+        type="button"
+        className="btn-secondary px-4 py-2 text-sm"
+        disabled={loading || saving}
+        onClick={() => void load()}
+      >
+        Refresh evidence
+      </button>
+      {loading && <p role="status">Loading traceability evidence…</p>}
+      {dataReady && (
+        <>
+          <section className="grid gap-3 sm:grid-cols-3">
+            <Metric label="Recorded batches" value={batches.length} />
+            <Metric
+              label="Quarantined lots"
+              value={batches.filter((item) => item.status === "quarantined").length}
             />
-          </div>
-          <label className="block text-sm">
-            Why does this lot belong to this order?
-            <textarea
-              className="input mt-1 w-full min-h-20"
-              maxLength={1000}
-              value={orderNote}
-              onChange={(e) => setOrderNote(e.target.value)}
-              placeholder="Kitchen batch record, prep sheet or verified stock movement"
-            />
-          </label>
-          <button
-            className="btn-primary px-4 py-2 text-sm"
-            type="button"
-            disabled={saving || loading || !dataReady || !batch || batch.status !== "available"}
-            onClick={() => void addOrder()}
-          >
-            Record manual allocation
-          </button>
-        </div>
-      </section>
+            <Metric label="Manual order allocations" value={allocations.length} />
+          </section>
 
-      <section className="surface p-5 space-y-4">
-        <h2 className="text-lg font-bold flex items-center gap-2">
-          <ShieldAlert size={19} /> 3. Investigate exposure and hold a lot
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          {batch
-            ? `${batch.product_name} · lot ${batch.batch_code} · ${batch.status}`
-            : "Choose a batch from the allocation panel to inspect exposure."}
-        </p>
-        {batch && (
-          <>
-            <div className="grid sm:grid-cols-3 gap-3">
-              <Metric label="Distinct recorded orders" value={affectedOrders} />
-              <Metric label="Allocation records" value={matched.length} />
-              <Metric
-                label="Recorded portions"
-                value={matched.reduce((sum, item) => sum + item.portions, 0)}
-              />
-            </div>
-            <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-secondary/60 text-xs">
-                  <tr>
-                    <th className="p-3">Order source</th>
-                    <th className="p-3">Reference</th>
-                    <th className="p-3">Item</th>
-                    <th className="p-3">Portions</th>
-                    <th className="p-3">Evidence</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {matched.map((entry) => (
-                    <tr key={entry.id}>
-                      <td className="p-3">{entry.order_source} (manual evidence)</td>
-                      <td className="p-3 font-mono">{entry.order_reference}</td>
-                      <td className="p-3">{entry.item_name}</td>
-                      <td className="p-3">{entry.portions}</td>
-                      <td className="p-3">{entry.evidence_note}</td>
-                    </tr>
+          <section className="grid gap-4 xl:grid-cols-2">
+            <div className="surface p-5 space-y-3">
+              <h2 className="text-lg font-bold flex items-center gap-2">
+                <PackageCheck size={19} /> 1. Register accepted delivery lot
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Link a real, accepted goods-in receipt to one ingredient. Rejected and unlabelled
+                deliveries cannot be registered.
+              </p>
+              <label className="block text-sm">
+                Goods-in batch receipt
+                <select
+                  className="input w-full mt-1"
+                  value={receiptId}
+                  onChange={(e) => setReceipt(e.target.value)}
+                >
+                  <option value="">Choose accepted goods-in receipt</option>
+                  {receipts.map((receipt) => (
+                    <option key={receipt.id} value={receipt.id}>
+                      {receipt.supplier} · {receipt.product} · {receipt.batch_lot}
+                    </option>
                   ))}
-                  {matched.length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="p-4 text-sm">
-                        No linked manual allocations were found. Exposure is unknown, not zero.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-            <div className="rounded-lg border p-3 space-y-2">
-              <h3 className="font-bold text-sm">Lot hold/release history</h3>
-              {events
-                .filter((entry) => entry.batch_id === batch.id)
-                .map((entry) => (
-                  <p className="text-xs" key={entry.id}>
-                    <strong>{entry.event_type}</strong> ·{" "}
-                    {new Date(entry.recorded_at).toLocaleString("en-GB")} · {entry.reason}
-                  </p>
-                ))}
-              {!events.some((entry) => entry.batch_id === batch.id) && (
-                <p className="text-xs text-muted-foreground">No recorded decisions for this lot.</p>
-              )}
-            </div>
-            <label className="block text-sm">
-              Link to an existing recall (optional)
-              <select
-                className="input block w-full mt-1"
-                value={recallId}
-                onChange={(e) => setRecallId(e.target.value)}
+                </select>
+              </label>
+              <label className="block text-sm">
+                Ingredient
+                <select
+                  className="input w-full mt-1"
+                  value={ingredientId}
+                  onChange={(e) => setIngredientId(e.target.value)}
+                >
+                  <option value="">Select ingredient</option>
+                  {ingredients.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Field label="Supplier" value={supplierName} onChange={setSupplierName} />
+                <Field label="Product" value={product} onChange={setProduct} />
+                <Field label="Lot / batch" value={lot} onChange={setLot} />
+                <Field label="Delivery reference" value={deliveryRef} onChange={setDeliveryRef} />
+              </div>
+              <button
+                className="btn-primary px-4 py-2 text-sm"
+                type="button"
+                disabled={saving || loading || !dataReady || !receiptId}
+                onClick={() => void addBatch()}
               >
-                <option value="">No linked case selected</option>
-                {recalls.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.product} · {item.status} · {item.batch ?? "no lot"}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-sm">
-              Manager's reason and physical-stock action
-              <textarea
-                className="input w-full mt-1 min-h-20"
-                maxLength={2000}
-                value={holdReason}
-                onChange={(e) => setHoldReason(e.target.value)}
-                placeholder="Record segregation, affected inventory and why this action is necessary"
-              />
-            </label>
-            <div className="flex gap-3 flex-wrap">
-              {batch.status === "available" ? (
-                <button
-                  className="btn-alert-solid text-sm px-4 py-2"
-                  disabled={saving || loading || !dataReady}
-                  onClick={() => void decideHold(true)}
-                >
-                  Quarantine recorded lot
-                </button>
-              ) : (
-                <button
-                  className="rounded-lg border border-border px-4 py-2 text-sm"
-                  disabled={saving || loading || !dataReady}
-                  onClick={() => void decideHold(false)}
-                >
-                  Manager release review
-                </button>
-              )}
-              <Link to="/app/recalls" className="underline text-sm self-center">
-                View recall cases
+                {saving ? "Saving…" : "Record lot"}
+              </button>
+              <Link to="/app/goodsin" className="text-xs underline ml-3">
+                Open goods-in records
               </Link>
             </div>
-          </>
-        )}
-      </section>
 
-      {user?.organizationId && user.locationId && canManage && (
-        <DishbeeOrderReconciliation
-          organizationId={user.organizationId}
-          locationId={user.locationId}
-          lots={batches}
-          focusBatchId={selectedBatch}
-        />
+            <div className="surface p-5 space-y-3">
+              <h2 className="text-lg font-bold flex items-center gap-2">
+                <ClipboardList size={19} /> 2. Attribute lot to an order
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                This is a manual staff assertion, including when the reference was originally issued
+                by Dishbee. It must not be presented as automatic POS synchronization.
+              </p>
+              <label className="block text-sm">
+                Ingredient lot
+                <select
+                  className="input w-full mt-1"
+                  value={selectedBatch}
+                  disabled={saving}
+                  onChange={(e) => chooseBatch(e.target.value)}
+                >
+                  <option value="">Select recorded lot</option>
+                  {batches.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.batch_code} · {item.product_name} · {item.status}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-sm">
+                Order reference origin
+                <select
+                  className="input w-full mt-1"
+                  value={orderSource}
+                  onChange={(e) => setOrderSource(e.target.value)}
+                >
+                  <option value="dishbee">Dishbee reference (manually entered)</option>
+                  <option value="manual">Till / manual order</option>
+                  <option value="other">Other partner reference</option>
+                </select>
+              </label>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Field label="Order reference" value={orderRef} onChange={setOrderRef} />
+                <Field label="Food item" value={orderItem} onChange={setOrderItem} />
+                <Field label="Portions" type="number" value={portions} onChange={setPortions} />
+                <Field
+                  label="Order date/time (local)"
+                  type="datetime-local"
+                  value={orderOccurredAt}
+                  onChange={setOrderOccurredAt}
+                />
+              </div>
+              <label className="block text-sm">
+                Why does this lot belong to this order?
+                <textarea
+                  className="input mt-1 w-full min-h-20"
+                  maxLength={1000}
+                  value={orderNote}
+                  onChange={(e) => setOrderNote(e.target.value)}
+                  placeholder="Kitchen batch record, prep sheet or verified stock movement"
+                />
+              </label>
+              <button
+                className="btn-primary px-4 py-2 text-sm"
+                type="button"
+                disabled={saving || loading || !dataReady || !batch || batch.status !== "available"}
+                onClick={() => void addOrder()}
+              >
+                Record manual allocation
+              </button>
+            </div>
+          </section>
+
+          <section className="surface p-5 space-y-4">
+            <h2 className="text-lg font-bold flex items-center gap-2">
+              <ShieldAlert size={19} /> 3. Investigate exposure and hold a lot
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {batch
+                ? `${batch.product_name} · lot ${batch.batch_code} · ${batch.status}`
+                : "Choose a batch from the allocation panel to inspect exposure."}
+            </p>
+            {batch && (
+              <>
+                <div className="grid sm:grid-cols-3 gap-3">
+                  <Metric label="Distinct recorded orders" value={affectedOrders} />
+                  <Metric label="Allocation records" value={matched.length} />
+                  <Metric
+                    label="Recorded portions"
+                    value={matched.reduce((sum, item) => sum + item.portions, 0)}
+                  />
+                </div>
+                <div className="overflow-x-auto rounded-lg border">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-secondary/60 text-xs">
+                      <tr>
+                        <th className="p-3">Order source</th>
+                        <th className="p-3">Reference</th>
+                        <th className="p-3">Item</th>
+                        <th className="p-3">Portions</th>
+                        <th className="p-3">Evidence</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {matched.map((entry) => (
+                        <tr key={entry.id}>
+                          <td className="p-3">{entry.order_source} (manual evidence)</td>
+                          <td className="p-3 font-mono">{entry.order_reference}</td>
+                          <td className="p-3">{entry.item_name}</td>
+                          <td className="p-3">{entry.portions}</td>
+                          <td className="p-3">{entry.evidence_note}</td>
+                        </tr>
+                      ))}
+                      {matched.length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="p-4 text-sm">
+                            No linked manual allocations were found. Exposure is unknown, not zero.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="rounded-lg border p-3 space-y-2">
+                  <h3 className="font-bold text-sm">Lot hold/release history</h3>
+                  {events
+                    .filter((entry) => entry.batch_id === batch.id)
+                    .map((entry) => (
+                      <p className="text-xs" key={entry.id}>
+                        <strong>{entry.event_type}</strong> ·{" "}
+                        {new Date(entry.recorded_at).toLocaleString("en-GB")} · {entry.reason}
+                      </p>
+                    ))}
+                  {!events.some((entry) => entry.batch_id === batch.id) && (
+                    <p className="text-xs text-muted-foreground">
+                      No recorded decisions for this lot.
+                    </p>
+                  )}
+                </div>
+                <label className="block text-sm">
+                  Link to an existing recall (optional)
+                  <select
+                    className="input block w-full mt-1"
+                    value={recallId}
+                    onChange={(e) => setRecallId(e.target.value)}
+                  >
+                    <option value="">No linked case selected</option>
+                    {recalls.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.product} · {item.status} · {item.batch ?? "no lot"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block text-sm">
+                  Manager's reason and physical-stock action
+                  <textarea
+                    className="input w-full mt-1 min-h-20"
+                    maxLength={2000}
+                    value={holdReason}
+                    onChange={(e) => setHoldReason(e.target.value)}
+                    placeholder="Record segregation, affected inventory and why this action is necessary"
+                  />
+                </label>
+                <div className="flex gap-3 flex-wrap">
+                  {batch.status === "available" ? (
+                    <button
+                      className="btn-alert-solid text-sm px-4 py-2"
+                      disabled={saving || loading || !dataReady}
+                      onClick={() => void decideHold(true)}
+                    >
+                      Quarantine recorded lot
+                    </button>
+                  ) : (
+                    <button
+                      className="rounded-lg border border-border px-4 py-2 text-sm"
+                      disabled={saving || loading || !dataReady}
+                      onClick={() => void decideHold(false)}
+                    >
+                      Manager release review
+                    </button>
+                  )}
+                  <Link to="/app/recalls" className="underline text-sm self-center">
+                    View recall cases
+                  </Link>
+                </div>
+              </>
+            )}
+          </section>
+
+          {user?.organizationId && user.locationId && canManage && (
+            <DishbeeOrderReconciliation
+              organizationId={user.organizationId}
+              locationId={user.locationId}
+              lots={batches}
+              focusBatchId={selectedBatch}
+            />
+          )}
+        </>
       )}
-
       <p className="text-xs text-muted-foreground">
-        This investigation includes up to 200 recent registered lots and 500 manual allocations for
-        the selected premises. It is not a full order ledger, customer notification system, supplier
-        recall feed or verified physical withdrawal report. Reconcile external systems and stock
-        records before relying on its findings.
+        Reconcile recorded allocations with external sales and physical stock during a withdrawal.
       </p>
     </main>
   );

@@ -64,8 +64,18 @@ test("traceability UI clearly labels missing history and never claims automated 
   assert.match(source, /traceability_batch_events/);
   assert.match(source, /orderOccurredAt/);
   assert.match(source, /!dataReady/);
-  assert.match(source, /\.eq\("organization_id", user\.organizationId\)/);
-  assert.match(source, /\.eq\("location_id", user\.locationId\)/);
+  assert.match(source, /\.eq\("organization_id", organizationId\)/);
+  assert.match(source, /\.eq\("location_id", locationId\)/);
   assert.match(recalls, /to="\/app\/traceability"/);
   assert.match(shell, /to: "\/app\/traceability"/);
+});
+
+test("manual investigation validates each evidence source before showing lot impact", async () => {
+  const source = await read("../src/routes/app.traceability.tsx");
+  for (const type of ["Ingredient", "Receipt", "Batch", "Allocation", "Recall", "BatchEvent"]) {
+    assert.ok(source.includes(`readEvidencePages<${type}>`));
+  }
+  assert.doesNotMatch(source, /\.limit\(/);
+  assert.match(source, /dataReady &&/);
+  assert.match(source, /onChange=\{\(e\) => chooseBatch\(e.target.value\)\}/);
 });
