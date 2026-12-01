@@ -3,6 +3,8 @@ import path from "node:path";
 
 import { nativeReleaseEnvironmentFailures } from "../mobile/scripts/native-release-environment.mjs";
 
+import { publicContactUrl, publicLegalValue } from "../src/lib/public-launch-values.ts";
+
 const placeholder = /(replace|your_project|example\.com|example\.supabase|set_with)/i;
 
 export const launchRequirementGroups = [
@@ -186,6 +188,16 @@ function valueFailure(requirement, environment) {
   const current = currentValue(environment, requirement.name);
   if (!current) return `${requirement.name} is missing`;
   if (placeholder.test(current)) return `${requirement.name} still contains a placeholder`;
+
+  if (
+    ["VITE_SUPPORT_URL", "VITE_STATUS_URL"].includes(requirement.name) &&
+    !publicContactUrl(current)
+  ) {
+    return `${requirement.name} must be a public HTTPS link without embedded credentials`;
+  }
+  if (requirement.name.startsWith("VITE_LEGAL_") && !publicLegalValue(requirement.name, current)) {
+    return `${requirement.name} requires a valid public legal detail`;
+  }
 
   if (requirement.type === "https" || requirement.type === "https-list") {
     const entries = requirement.type === "https-list" ? current.split(",") : [current];
