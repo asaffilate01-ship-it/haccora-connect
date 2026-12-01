@@ -38,3 +38,14 @@ test("recall UI asks for a decision reason and does not update status directly",
   assert.match(source, /role === "owner" \|\| role === "manager"/);
   assert.doesNotMatch(source, /\.from\("recalls"\)\.update/);
 });
+
+test("recall totals and decisions require complete, premises-scoped evidence", async () => {
+  const source = await read("../src/routes/app.recalls.tsx");
+  assert.match(source, /readEvidencePages<Recall>/);
+  assert.match(source, /readEvidencePages<RecallDecision>/);
+  assert.match(source, /location_id\.eq\.\$\{user\.locationId\},location_id\.is\.null/);
+  assert.match(source, /\.eq\("location_id", user\.locationId\)/);
+  assert.match(source, /!loading && !loadError &&/);
+  assert.match(source, /rows\.slice\(0, visible\)/);
+  assert.doesNotMatch(source, /\.limit\((50|200)\)/);
+});
