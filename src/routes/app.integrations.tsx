@@ -1,6 +1,6 @@
 import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Ban,
   Camera,
@@ -57,6 +57,20 @@ type DishbeeRuntime = {
 
 function IntegrationsPage() {
   const { user } = useAuth();
+  if (!user?.organizationId || !["owner", "manager"].includes(user.role)) return null;
+  return (
+    <IntegrationWorkspace key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`} />
+  );
+}
+
+function IntegrationWorkspace() {
+  const { user } = useAuth();
+  const organizationId = user?.organizationId;
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const requestId = useRef(0);
+  const endpointAction = useRef(false);
+  const [endpointBusy, setEndpointBusy] = useState(false);
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
@@ -79,46 +93,88 @@ function IntegrationsPage() {
     ? `${publicSupabaseUrl}/functions/v1/dokuvera-webhook`
     : "Available after the production service URL is configured";
   const load = useCallback(async () => {
-    const [endpointResult, deliveryResult, locationResult, dokuveraResult, dishbeeResult] =
-      await Promise.all([
-        (supabase as any)
-          .from("webhook_endpoints")
-          .select("id,name,url,event_types,enabled,failure_count,created_at")
-          .order("created_at", { ascending: false }),
-        (supabase as any)
-          .from("webhook_deliveries")
-          .select("id,endpoint_id,event_type,status,attempts,created_at")
-          .order("created_at", { ascending: false })
-          .limit(25),
-        (supabase as any).from("locations").select("id,name").eq("is_active", true).order("name"),
-        (supabase as any)
-          .from("dokuvera_connections")
-          .select("id,location_id,dokuvera_project_id,project_label,enabled,created_at")
-          .order("created_at", { ascending: false }),
-        user?.organizationId
-          ? (supabase as any).rpc("get_my_dishbee_runtime", { p_organization: user.organizationId })
-          : Promise.resolve({ data: {}, error: null }),
-      ]);
-    setEndpoints((endpointResult.data ?? []) as Endpoint[]);
-    setDeliveries((deliveryResult.data ?? []) as Delivery[]);
-    setLocations((locationResult.data ?? []) as Location[]);
-    setDokuveraConnections((dokuveraResult.data ?? []) as DokuveraConnection[]);
-    setDokuveraLocationId((current) => current || locationResult.data?.[0]?.id || "");
-    const runtime = (dishbeeResult.data ?? {}) as DishbeeRuntime;
-    setDishbeeRuntime(runtime.connectionId ? runtime : null);
-    setDishbeeTenantId((current) => current || runtime.dishbeeTenantId || "");
-    if (runtime.locations?.length) {
+    const request = ++requestId.current;
+    const isCurrent = () => request === requestId.current;
+    setLoading(true);
+    setLoadError(false);
+    try {
+      if (!organizationId) throw new Error("Workspace required");
+      const [endpointResult, deliveryResult, locationResult, dokuveraResult, dishbeeResult] =
+        await Promise.all([
+          (supabase as any)
+            .from("webhook_endpoints")
+            .select("id,name,url,event_types,enabled,failure_count,created_at")
+            .eq("organization_id", organizationId)
+            .order("created_at", { ascending: false }),
+          (supabase as any)
+            .from("webhook_deliveries")
+            .select("id,endpoint_id,event_type,status,attempts,created_at")
+            .eq("organization_id", organizationId)
+            .order("created_at", { ascending: false })
+            .limit(25),
+          (supabase as any)
+            .from("locations")
+            .select("id,name")
+            .eq("organization_id", organizationId)
+            .eq("is_active", true)
+            .order("name"),
+          (supabase as any)
+            .from("dokuvera_connections")
+            .select("id,location_id,dokuvera_project_id,project_label,enabled,created_at")
+            .eq("organization_id", organizationId)
+            .order("created_at", { ascending: false }),
+          (supabase as any).rpc("get_my_dishbee_runtime", { p_organization: organizationId }),
+        ]);
+      if (!isCurrent()) return;
+      if (
+        [endpointResult, deliveryResult, locationResult, dokuveraResult].some(
+          (result) => result.error || !Array.isArray(result.data),
+        ) ||
+        dishbeeResult.error ||
+        !dishbeeResult.data ||
+        typeof dishbeeResult.data !== "object" ||
+        Array.isArray(dishbeeResult.data)
+      ) {
+        throw new Error("Integration evidence unavailable");
+      }
+      setEndpoints(endpointResult.data as Endpoint[]);
+      setDeliveries(deliveryResult.data as Delivery[]);
+      setLocations(locationResult.data as Location[]);
+      setDokuveraConnections(dokuveraResult.data as DokuveraConnection[]);
+      setDokuveraLocationId((current) =>
+        locationResult.data.some((row: Location) => row.id === current)
+          ? current
+          : (locationResult.data[0]?.id ?? ""),
+      );
+      const runtime = dishbeeResult.data as DishbeeRuntime;
+      setDishbeeRuntime(runtime.connectionId ? runtime : null);
+      setDishbeeTenantId(runtime.dishbeeTenantId || "");
       setDishbeeMappings(
         Object.fromEntries(
-          runtime.locations.map((row) => [row.haccoraLocationId, row.dishbeeLocationId]),
+          (runtime.locations ?? []).map((row) => [row.haccoraLocationId, row.dishbeeLocationId]),
         ),
       );
+    } catch {
+      if (isCurrent()) {
+        setEndpoints([]);
+        setDeliveries([]);
+        setLocations([]);
+        setDokuveraConnections([]);
+        setDishbeeRuntime(null);
+        setLoadError(true);
+      }
+    } finally {
+      if (isCurrent()) setLoading(false);
     }
-  }, [user?.organizationId]);
+  }, [organizationId]);
   useEffect(() => {
     void load();
+    return () => {
+      requestId.current += 1;
+    };
   }, [load]);
   const create = async () => {
+    if (loading || loadError || busy) return;
     setBusy(true);
     const { data, error } = await supabase.functions.invoke("integration-admin", {
       body: {
@@ -141,17 +197,31 @@ function IntegrationsPage() {
       void load();
     }
   };
-  const test = async (id: string) => {
-    const { error } = await supabase.functions.invoke("integration-admin", {
-      body: { action: "test_endpoint", endpoint_id: id },
-    });
-    if (error) toast.error("Test could not be queued.");
-    else {
-      toast.success("Signed test queued.");
-      void load();
+  const manageEndpoint = async (id: string, action: "test_endpoint" | "disable_endpoint") => {
+    if (endpointAction.current || loading || loadError) return;
+    if (!endpoints.some((endpoint) => endpoint.id === id && endpoint.enabled)) return;
+    if (action === "disable_endpoint" && !confirm("Disable this endpoint?")) return;
+    endpointAction.current = true;
+    setEndpointBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("integration-admin", {
+        body: { action, endpoint_id: id },
+      });
+      if (error || data?.ok !== true) throw new Error("Endpoint operation not confirmed");
+      if (action === "test_endpoint" && !data.event_id) {
+        throw new Error("Test not confirmed");
+      }
+      toast.success(action === "test_endpoint" ? "Signed test queued." : "Endpoint disabled.");
+      await load();
+    } catch {
+      toast.error("Endpoint operation could not be confirmed.");
+    } finally {
+      endpointAction.current = false;
+      setEndpointBusy(false);
     }
   };
   const connectDokuvera = async () => {
+    if (loading || loadError || dokuveraBusy) return;
     setDokuveraBusy(true);
     const { data, error } = await supabase.functions.invoke("dokuvera-admin", {
       body: {
@@ -189,6 +259,7 @@ function IntegrationsPage() {
   };
 
   const configureDishbeeRuntime = async () => {
+    if (loading || loadError || dishbeeBusy) return;
     if (!user?.organizationId || user.role !== "owner") {
       toast.error("Only the organisation owner can connect Dishbee.");
       return;
@@ -244,6 +315,23 @@ function IntegrationsPage() {
     toast.success("Dishbee runtime connected. Copy the token into Dishbee landlord setup now.");
     void load();
   };
+  if (loading || loadError) {
+    return (
+      <div className="space-y-4 p-5 md:p-10">
+        <h1>Connected systems</h1>
+        {loadError ? (
+          <div role="alert" className="surface space-y-3 p-4">
+            <p>Integration status is unavailable. No disconnected state has been assumed.</p>
+            <button type="button" className="btn-secondary min-h-11" onClick={() => void load()}>
+              Retry loading
+            </button>
+          </div>
+        ) : (
+          <p role="status">Loading integration status…</p>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="p-5 md:p-10 space-y-6">
       <div>
@@ -277,7 +365,7 @@ function IntegrationsPage() {
                   : "bg-amber-100 text-amber-900")
               }
             >
-              {dishbeeRuntime?.status === "live" ? "Connected" : "Owner setup"}
+              {dishbeeRuntime?.status === "live" ? "Configured" : "Owner setup"}
             </span>
           </div>
         </div>
@@ -402,7 +490,7 @@ function IntegrationsPage() {
               </div>
             </div>
             <span className="rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-black uppercase text-emerald-900">
-              HMAC verified
+              Signed evidence required
             </span>
           </div>
         </div>
@@ -536,7 +624,8 @@ function IntegrationsPage() {
       <div className="pt-2">
         <h2 className="font-display text-2xl">Outbound signed webhooks</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Idempotent events with HMAC signatures, retry tracking and dead-letter status.
+          Idempotent events with HMAC signatures, retry tracking and dead-letter status. A queued
+          test is not confirmation that the receiver accepted it.
         </p>
       </div>
       {secret && (
@@ -620,20 +709,37 @@ function IntegrationsPage() {
                       · {endpoint.failure_count} {"failures"}
                     </div>
                   </div>
-                  <button
-                    onClick={() => void test(endpoint.id)}
-                    className="min-h-10 rounded-xl border border-border px-3 text-xs font-bold"
-                  >
-                    <Send className="mr-1 inline" size={13} />
-                    {"Test"}
-                  </button>
+                  {endpoint.enabled && (
+                    <div className="flex shrink-0 flex-col gap-2">
+                      <button
+                        type="button"
+                        disabled={endpointBusy}
+                        onClick={() => void manageEndpoint(endpoint.id, "test_endpoint")}
+                        className="min-h-10 rounded-xl border border-border px-3 text-xs font-bold"
+                      >
+                        <Send className="mr-1 inline" size={13} />
+                        Test
+                      </button>
+                      <button
+                        type="button"
+                        disabled={endpointBusy}
+                        onClick={() => void manageEndpoint(endpoint.id, "disable_endpoint")}
+                        className="min-h-10 rounded-xl border border-border px-3 text-xs font-bold"
+                      >
+                        <Ban className="mr-1 inline" size={13} />
+                        Disable
+                      </button>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
           )}
         </section>
         <section className="surface overflow-hidden">
-          <div className="border-b border-border p-5 font-display text-xl">{"Deliveries"}</div>
+          <div className="border-b border-border p-5 font-display text-xl">
+            Recent deliveries (up to 25)
+          </div>
           <ul className="divide-y divide-border">
             {deliveries.map((delivery) => (
               <li key={delivery.id} className="p-4">
