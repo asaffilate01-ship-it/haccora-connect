@@ -131,7 +131,7 @@ function SiteDashboard({ organizationId, locationId, userId }: SiteScope) {
     setPending(null);
     setFailedUploads(0);
     const refresh = () =>
-      getQueueStatus()
+      getQueueStatus(organizationId)
         .then((status) => {
           if (active) {
             setPending(status.pending);
@@ -150,7 +150,7 @@ function SiteDashboard({ organizationId, locationId, userId }: SiteScope) {
       active = false;
       clearInterval(timer);
     };
-  }, [network.isConnected, userId]);
+  }, [network.isConnected, userId, organizationId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -388,7 +388,7 @@ function SiteDashboard({ organizationId, locationId, userId }: SiteScope) {
             {pending === null
               ? "Open the source records to verify saved changes."
               : network.isConnected === false
-                ? `${pending} change${pending === 1 ? "" : "s"} securely queued on this device`
+                ? `${pending} change${pending === 1 ? "" : "s"} queued for this organisation`
                 : pending
                   ? `${pending} queued change${pending === 1 ? "" : "s"} awaiting confirmation`
                   : "No changes queued on this device; check records to verify saving"}
