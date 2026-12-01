@@ -78,9 +78,14 @@ test("reconciliation dashboard shows unknown coverage, page scope, and selected-
   assert.match(ui, /link_dishbee_trace_batch/);
   assert.match(ui, /No automatic lot assignment/);
   assert.match(ui, /A recorded link does not establish/);
-  assert.match(ui, /Lot impact below covers the orders/);
+  const impact = ui.slice(ui.indexOf("function LotImpact("), ui.indexOf("function Statistic("));
+  assert.match(impact, /readEvidencePages<LotLink>/);
+  assert.match(impact, /\.eq\("batch_id", batchId\)/);
+  assert.match(impact, /line:dishbee_trace_order_lines.+order:dishbee_trace_orders/);
+  assert.match(impact, /Incomplete order evidence/);
+  assert.doesNotMatch(impact, /ORDERS_PER_PAGE|visibleLines/);
   assert.match(ui, /No imported orders have been manually linked to this lot/);
-  assert.match(ui, /Exposure remains unknown, not zero/);
+  assert.match(ui.replace(/\s+/g, " "), /Exposure remains unknown, not zero/);
   assert.match(ui, /\.eq\("location_id", locationId\)/);
   assert.match(page, /<DishbeeOrderReconciliation/);
 });
