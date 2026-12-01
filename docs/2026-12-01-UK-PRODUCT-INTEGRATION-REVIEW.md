@@ -13,17 +13,17 @@ Use the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-
 
 ## Implementation and acceptance
 
-| Workstream | Existing connection | Required evidence |
-| --- | --- | --- |
-| Daily operations, roles and UI | Web, native, Supabase RLS, task records | Authenticated mobile, laptop, tablet and large desktop journeys; keyboard and screen reader checks |
-| UK compliance | Safe methods, HACCP, PPDS drafts, training, supplier records | Four-nation/sector specialist review, physical label approval and training renewal history |
-| Evidence | Private documents and imported Dokuvera media | Hosted malware controls, direct capture, full PDF/attachment export, physical cameras and GPS |
-| Traceability | Batch, recall and Dishbee projection code | End-to-end supplier change and controlled withdrawal drill |
-| AI | Omniqora governed reviews and evidence links | Actual configured model/provider verification, evals, authorization snapshots, cost and latency metrics |
-| MCP | Design reference only | Read-only scoped tools and OAuth/transport acceptance before connecting external clients |
-| Devices | Sensor ingestion and QR checks | Physical probe/printer acceptance, duplicate events and outage recovery |
-| Mobile | Secure queue and account recovery | Same-user multi-organisation isolation; physical offline/reconnect and secure storage recovery |
-| Platform | Admin roles, billing, notifications, scheduled jobs | Hosted payment/notification checks, scheduler secrets, release SHA, independent security/backup test |
+| Workstream                     | Existing connection                                          | Required evidence                                                                                       |
+| ------------------------------ | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| Daily operations, roles and UI | Web, native, Supabase RLS, task records                      | Authenticated mobile, laptop, tablet and large desktop journeys; keyboard and screen reader checks      |
+| UK compliance                  | Safe methods, HACCP, PPDS drafts, training, supplier records | Four-nation/sector specialist review, physical label approval and training renewal history              |
+| Evidence                       | Private documents and imported Dokuvera media                | Hosted malware controls, direct capture, full PDF/attachment export, physical cameras and GPS           |
+| Traceability                   | Batch, recall and Dishbee projection code                    | End-to-end supplier change and controlled withdrawal drill                                              |
+| AI                             | Omniqora governed reviews and evidence links                 | Actual configured model/provider verification, evals, authorization snapshots, cost and latency metrics |
+| MCP                            | Design reference only                                        | Read-only scoped tools and OAuth/transport acceptance before connecting external clients                |
+| Devices                        | Sensor ingestion and QR checks                               | Physical probe/printer acceptance, duplicate events and outage recovery                                 |
+| Mobile                         | Secure queue and account recovery                            | Same-user multi-organisation isolation; physical offline/reconnect and secure storage recovery          |
+| Platform                       | Admin roles, billing, notifications, scheduled jobs          | Hosted payment/notification checks, scheduler secrets, release SHA, independent security/backup test    |
 
 GitHub issues #41, #56, #57 and #58 remain open; this review does not close them. The live health endpoint could not be independently verified. Do not claim production readiness from a matching Lovable editor revision. No new model or external service is activated.
 

@@ -370,7 +370,7 @@ function SiteDashboard({ organizationId, locationId, userId }: SiteScope) {
                   ? "Working offline"
                   : pending
                     ? "Changes awaiting sync"
-                    : "Device queue empty"}
+                    : "Organisation queue empty"}
           </Text>
           {failedUploads > 0 && (
             <Text accessibilityRole="alert" style={styles.syncBody}>
@@ -388,10 +388,10 @@ function SiteDashboard({ organizationId, locationId, userId }: SiteScope) {
             {pending === null
               ? "Open the source records to verify saved changes."
               : network.isConnected === false
-                ? `${pending} change${pending === 1 ? "" : "s"} queued for this organisation`
+                ? `${pending} change${pending === 1 ? "" : "s"} securely queued for this organisation`
                 : pending
                   ? `${pending} queued change${pending === 1 ? "" : "s"} awaiting confirmation`
-                  : "No changes queued on this device; check records to verify saving"}
+                  : "No changes queued for this organisation on this device. Check records to verify saving."}
           </Text>
         </View>
       </View>
