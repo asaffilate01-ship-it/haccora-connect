@@ -65,7 +65,9 @@ Deno.serve(async (request) => {
         encrypted_signing_secret: await encryptSecret(secret),
         created_by: user.id,
       }).select("id,name,url,event_types,enabled,created_at").single();
-      if (error || !data?.id) throw error ?? new Error("endpoint_not_confirmed");
+      if (error || !data?.id) {
+        throw error ?? new Error("endpoint_not_confirmed");
+      }
       return json(
         request,
         { ok: true, endpoint: data, signing_secret: secret },
