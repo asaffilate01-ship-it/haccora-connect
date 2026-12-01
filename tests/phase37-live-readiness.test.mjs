@@ -79,3 +79,49 @@ test("deployment readiness requires a clean HTTPS target and full release identi
     (error) => /full 40-character Git commit SHA/.test(error.stderr),
   );
 });
+
+test("public readiness requires every published check and honours additional failed checks", async () => {
+  const names = [
+    "authentication",
+    "marketingOrigin",
+    "applicationOrigin",
+    "legalIdentity",
+    "legalApproval",
+    "support",
+    "statusPage",
+    "browserPush",
+    "payments",
+  ];
+  const complete = Object.fromEntries(names.map((key) => [key, true]));
+  async function check(checks) {
+    const payload = { status: "ready", service: "haccora-web", publicWebReady: true, checks };
+    const stub =
+      "globalThis.fetch = async () => Response.json(" +
+      JSON.stringify(payload) +
+      ", {headers:{'cache-control':'no-store'}});";
+    return run(
+      process.execPath,
+      [
+        "--import",
+        "data:text/javascript," + encodeURIComponent(stub),
+        "scripts/check-deployment-readiness.mjs",
+      ],
+      { env: { PRODUCTION_URL: "https://app.example.test" } },
+    );
+  }
+  await check(complete);
+  for (const checks of [
+    undefined,
+    [],
+    {},
+    { ...complete, payments: "true" },
+    { ...complete, futureCheck: false },
+  ]) {
+    await assert.rejects(check(checks), (error) =>
+      /public runtime is not launch-ready/.test(error.stderr),
+    );
+  }
+  const partial = { ...complete };
+  delete partial.authentication;
+  await assert.rejects(check(partial), (error) => /authentication/.test(error.stderr));
+});

@@ -66,9 +66,26 @@ try {
     }
   }
 
-  const failedChecks = Object.entries(body?.checks ?? {})
+  const requiredChecks = [
+    "authentication",
+    "marketingOrigin",
+    "applicationOrigin",
+    "legalIdentity",
+    "legalApproval",
+    "support",
+    "statusPage",
+    "browserPush",
+    "payments",
+  ];
+  const checks = body?.checks;
+  if (!checks || typeof checks !== "object" || Array.isArray(checks)) {
+    throw new Error("public runtime is not launch-ready (missing readiness checks)");
+  }
+  const missingChecks = requiredChecks.filter((name) => !Object.hasOwn(checks, name));
+  const failedChecks = Object.entries(checks)
     .filter(([, passed]) => passed !== true)
-    .map(([name]) => name);
+    .map(([name]) => name)
+    .concat(missingChecks);
   if (body?.status !== "ready" || body?.publicWebReady !== true || failedChecks.length) {
     throw new Error(
       `public runtime is not launch-ready${failedChecks.length ? ` (${failedChecks.join(", ")})` : ""}`,

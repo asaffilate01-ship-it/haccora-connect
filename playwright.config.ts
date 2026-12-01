@@ -18,11 +18,21 @@ function hostedBaseURL() {
 const hostedURL = hostedBaseURL();
 const baseURL = hostedURL ?? localBaseURL;
 const evidenceFile = (process.env.PLAYWRIGHT_JSON_OUTPUT_FILE ?? "").trim();
-const reporter = evidenceFile
-  ? ([["line"], ["json", { outputFile: evidenceFile }]] as const)
-  : process.env.CI
-    ? ([["line"], ["html", { open: "never" }]] as const)
-    : "list";
+const productionRoles =
+  process.env.HACCORA_AUTHENTICATED_E2E === "true" && process.env.HACCORA_ENV === "production";
+if (productionRoles && hostedURL !== "https://app.haccora.co.uk")
+  throw new Error("Production dashboard tests require the Haccora application origin");
+const reporter =
+  productionRoles && evidenceFile
+    ? ([
+        ["line"],
+        ["./tests/e2e/production-role-reporter.ts", { outputFile: evidenceFile }],
+      ] as const)
+    : evidenceFile
+      ? ([["line"], ["json", { outputFile: evidenceFile }]] as const)
+      : process.env.CI
+        ? ([["line"], ["html", { open: "never" }]] as const)
+        : "list";
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -33,9 +43,9 @@ export default defineConfig({
   reporter,
   use: {
     baseURL,
-    trace: "retain-on-failure",
-    screenshot: "only-on-failure",
-    video: "retain-on-failure",
+    trace: productionRoles ? "off" : "retain-on-failure",
+    screenshot: productionRoles ? "off" : "only-on-failure",
+    video: productionRoles ? "off" : "retain-on-failure",
   },
   projects: [
     {

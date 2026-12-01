@@ -18,7 +18,7 @@ For the supplied production test identities, run **Production test-account persi
 
 ## Production authenticated dashboards
 
-Run **Production authenticated dashboards** after the current release and forward migrations are deployed. It signs into the platform owner, tenant owner, manager, chef, staff, inspector and isolation-owner accounts through the real browser login form on desktop and mobile. The workflow verifies the expected dashboard and tenant label, owner-only billing access, forbidden-route redirects, absence of browser/runtime errors, WCAG A/AA automation and horizontal overflow. Passwords are never written to the Playwright report; only redacted results and failure traces are retained.
+Run **Production authenticated dashboards** after the current release and forward migrations are deployed. It signs into the platform owner, tenant owner, manager, chef, staff, inspector and isolation-owner accounts through the real browser login form on desktop, tablet and phone. The production workflow verifies the application origin’s release against the selected commit before signing in. The workflow verifies the expected dashboard and tenant label, owner-only billing access, forbidden-route redirects, absence of browser/runtime errors, WCAG A/AA automation and horizontal overflow. The production artifact contains the tested revision, project, test title, retry number, duration and outcome. Production role tests disable traces, screenshots and video.
 
 ## Lovable Stripe lifecycle
 
