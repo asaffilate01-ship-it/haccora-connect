@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -11,7 +11,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/haccora-client";
-import { useAuth } from "@/lib/auth";
+import { canAccess, type NavKey, useAuth } from "@/lib/auth";
 import { aiReviewPollDelay } from "@/lib/ai-review-poll-delay";
 import {
   aiReviewNeedsResolution,
@@ -53,6 +53,24 @@ type RunPayload = {
   reviewRequired?: boolean;
 };
 
+const evidenceRegisters = new Map<string, { label: string; to: string; nav: NavKey }>([
+  ["haccora:checks", { label: "Check records", to: "/app/checks", nav: "checks" }],
+  [
+    "haccora:corrective_actions",
+    { label: "Corrective actions", to: "/app/control-centre", nav: "control" },
+  ],
+  [
+    "haccora:temperature_logs",
+    { label: "Temperature logs", to: "/app/temperature", nav: "temperature" },
+  ],
+  ["haccora:incidents", { label: "Incident records", to: "/app/incidents", nav: "incidents" }],
+  ["haccora:training_records", { label: "Training records", to: "/app/training", nav: "training" }],
+  [
+    "haccora:site_safe_methods",
+    { label: "Site safe methods", to: "/app/safe-methods", nav: "haccp" },
+  ],
+]);
+
 function answerText(payload: RunPayload | null) {
   const answer = readableReviewAnswer(payload?.run?.result);
   if (answer) return answer;
@@ -74,6 +92,7 @@ function AiEvidenceAssistant() {
 }
 
 function WorkspaceAssistant() {
+  const { user } = useAuth();
   const [bridge, setBridge] = useState<BridgeStatus | null>(null);
   const [kind, setKind] = useState<AiReviewKind>("compliance_question");
   const [question, setQuestion] = useState("");
@@ -293,9 +312,9 @@ function WorkspaceAssistant() {
         <div className="eyebrow">HACCORA × OMNIQORA</div>
         <h1 className="mt-1">AI evidence assistant</h1>
         <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
-          Evidence-grounded help using your Haccora workspace and enabled Omniqora services. Outputs
-          are drafts for competent human review; they do not certify compliance or issue a hygiene
-          rating.
+          Reviews use organisation-level counts for records your account can access. Open the source
+          registers to verify individual records. Outputs are drafts for competent human review;
+          they do not certify compliance or issue a hygiene rating.
         </p>
       </header>
 
@@ -544,14 +563,29 @@ function WorkspaceAssistant() {
                 relying on any recommendation.
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
-                {sources.map((source) => (
-                  <span
-                    key={source}
-                    className="max-w-full break-all rounded-lg border border-border px-2 py-1 text-xs"
-                  >
-                    {source}
-                  </span>
-                ))}
+                {sources.map((source) => {
+                  const register = evidenceRegisters.get(source);
+                  if (
+                    register &&
+                    user &&
+                    canAccess(user.role, register.nav, user.inspectorScopes)
+                  ) {
+                    return (
+                      <Link
+                        key={source}
+                        to={register.to as never}
+                        className="btn-secondary min-h-11 px-3 text-sm"
+                      >
+                        {register.label}
+                      </Link>
+                    );
+                  }
+                  return (
+                    <span key={source} className="max-w-full break-all px-2 py-1 text-xs">
+                      {source}
+                    </span>
+                  );
+                })}
               </div>
             </div>
           )}

@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
+  Alert,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,7 +15,7 @@ import { supabase } from "@/lib/supabase";
 import { useSession } from "@/lib/session";
 import { operationalDate, operationalDay } from "@/lib/operational-day";
 
-type Priority = { label: string; detail: string; path: string; urgent?: boolean };
+type Priority = { label: string; detail: string; path: string; urgent?: boolean; priority: number };
 
 export default function Coach() {
   const workspace = useSession();
@@ -42,6 +44,7 @@ export default function Coach() {
 }
 
 function SiteCoach({ organizationId, locationId }: { organizationId: string; locationId: string }) {
+  const { role } = useSession();
   const [priorities, setPriorities] = useState<Priority[]>([]);
   const [checks, setChecks] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -83,7 +86,23 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
     setChecks(null);
     setPriorities([]);
     const period = operationalDay(new Date(day + "T12:00:00Z"), "Europe/London");
+    const weekStart = operationalDay(
+      new Date(operationalDate(new Date(day + "T12:00:00Z"), "Europe/London", -6) + "T12:00:00Z"),
+      "Europe/London",
+    ).start;
     const count = { count: "exact" as const, head: true };
+    const loadActions = (critical: boolean) => {
+      const query = supabase
+        .from("corrective_actions")
+        .select("id,description,severity,due_at")
+        .eq("organization_id", organizationId)
+        .eq("location_id", locationId)
+        .in("status", ["open", "in_progress"]);
+      const bucket = critical
+        ? query.eq("severity", "critical")
+        : query.neq("severity", "critical");
+      return bucket.order("due_at", { ascending: true, nullsFirst: false }).order("id").limit(6);
+    };
     void Promise.all([
       supabase
         .from("checks")
@@ -93,22 +112,14 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
         .neq("status", "completed")
         .gte("created_at", period.start)
         .lt("created_at", period.end),
-      supabase
-        .from("corrective_actions")
-        .select("id,description,severity,due_at")
-        .eq("organization_id", organizationId)
-        .eq("location_id", locationId)
-        .not("status", "in", '("verified","closed")')
-        .order("due_at", { ascending: true, nullsFirst: false })
-        .order("id")
-        .limit(6),
+      Promise.all([loadActions(true), loadActions(false)]),
       supabase
         .from("temperature_logs")
         .select("id", count)
         .eq("organization_id", organizationId)
         .eq("location_id", locationId)
         .in("status", ["out_of_range", "alert"])
-        .gte("logged_at", period.start)
+        .gte("logged_at", weekStart)
         .lt("logged_at", period.end),
     ])
       .then(([openChecks, actions, excursions]) => {
@@ -116,38 +127,47 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
         if (
           openChecks.error ||
           openChecks.count === null ||
-          actions.error ||
-          !actions.data ||
+          actions.some((bucket) => bucket.error || !bucket.data) ||
           excursions.error ||
           excursions.count === null
         ) {
           setError(true);
           return;
         }
-        const next: Priority[] = actions.data.map((action) => ({
-          label: action.description,
-          detail: `${action.severity} corrective action`,
-          path: "/actions",
-          urgent:
-            action.severity === "critical" ||
-            Boolean(action.due_at && new Date(action.due_at) < new Date()),
-        }));
+        const next: Priority[] = actions
+          .flatMap((bucket) => bucket.data ?? [])
+          .map((action) => ({
+            label: action.description,
+            detail: `${action.severity} corrective action${action.due_at && Date.parse(action.due_at) < Date.now() ? " · overdue" : ""}`,
+            priority:
+              action.severity === "critical"
+                ? 110
+                : action.due_at && Date.parse(action.due_at) < Date.now()
+                  ? 100
+                  : 70,
+            path: "/actions",
+            urgent:
+              action.severity === "critical" ||
+              Boolean(action.due_at && new Date(action.due_at) < new Date()),
+          }));
         if (excursions.count) {
           next.push({
-            label: `Review ${excursions.count} temperature exception(s)`,
-            detail: "Record the product decision and corrective action",
+            label: `Review ${excursions.count} temperature exception${excursions.count === 1 ? "" : "s"}`,
+            priority: 85,
+            detail: "Review the past seven UK calendar days",
             path: "/temperature",
             urgent: true,
           });
         }
         if (openChecks.count) {
           next.push({
-            label: `Complete ${openChecks.count} open check(s)`,
+            label: `Complete ${openChecks.count} open check${openChecks.count === 1 ? "" : "s"}`,
+            priority: 80,
             detail: "Review records created today",
             path: "/checks",
           });
         }
-        next.sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent));
+        next.sort((a, b) => b.priority - a.priority);
         setChecks(openChecks.count);
         setPriorities(next.slice(0, 5));
         setLoadedDay(day);
@@ -213,6 +233,32 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
       >
         <Text style={styles.cardTitle}>{error ? "Retry loading" : "Refresh evidence"}</Text>
       </Pressable>
+      {(role === "owner" || role === "manager" || role === "chef") && (
+        <Pressable
+          accessibilityRole="link"
+          style={styles.card}
+          onPress={async () => {
+            try {
+              const url = new URL(
+                "/app/ai-assistant",
+                process.env.EXPO_PUBLIC_WEB_APP_URL || "https://app.haccora.co.uk",
+              );
+              if (url.protocol !== "https:" || url.username || url.password) throw Error();
+              await Linking.openURL(url.href);
+            } catch {
+              Alert.alert(
+                "Review unavailable",
+                "Open the AI evidence assistant in your Haccora web workspace.",
+              );
+            }
+          }}
+        >
+          <View style={styles.copy}>
+            <Text style={styles.cardTitle}>Open AI evidence review</Text>
+            <Text style={styles.cardBody}>Continue in your signed-in web workspace.</Text>
+          </View>
+        </Pressable>
+      )}
       <Text style={styles.disclaimer}>
         Haccora organises evidence. Official guidance and competent food-safety judgement remain
         authoritative.

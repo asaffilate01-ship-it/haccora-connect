@@ -33,3 +33,13 @@ test("coach hides priorities and totals when evidence is stale or incomplete", (
   assert.match(source, /No priorities found in this view/);
   assert.doesNotMatch(source, /No urgent evidence gaps found/);
 });
+
+test("web and native coaches retrieve critical actions independently of routine deadlines", async () => {
+  const native = await readFile(new URL("../mobile/app/coach.tsx", import.meta.url), "utf8");
+  for (const route of [source, native]) {
+    assert.match(route, /Promise\.all\(\[loadActions\(true\), loadActions\(false\)\]\)/);
+    assert.match(route, /\.eq\("severity", "critical"\)/);
+    assert.match(route, /\.neq\("severity", "critical"\)/);
+    assert.match(route, /\.in\("status", \["open", "in_progress"\]\)/);
+  }
+});

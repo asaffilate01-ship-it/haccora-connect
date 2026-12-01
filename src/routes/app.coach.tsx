@@ -62,6 +62,7 @@ function ComplianceCoach() {
 }
 
 function SiteCoach({ organizationId, locationId }: { organizationId: string; locationId: string }) {
+  const { user } = useAuth();
   const [data, setData] = useState(emptyData);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -84,6 +85,18 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
     const thirtyDays = operationalDate(now, "Europe/London", 30);
     const count = { count: "exact" as const, head: true };
 
+    const loadActions = (critical: boolean) => {
+      const query = supabase
+        .from("corrective_actions")
+        .select("id,description,severity,due_at")
+        .eq("organization_id", organizationId)
+        .eq("location_id", locationId)
+        .in("status", ["open", "in_progress"]);
+      const bucket = critical
+        ? query.eq("severity", "critical")
+        : query.neq("severity", "critical");
+      return bucket.order("due_at", { ascending: true, nullsFirst: false }).order("id").limit(6);
+    };
     try {
       const [checks, dailyCounts, actions, excursions, incidents, methods, training] =
         await Promise.all([
@@ -107,15 +120,7 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
                 .lt("completed_at", period.end),
             ),
           ),
-          supabase
-            .from("corrective_actions")
-            .select("id,description,severity,due_at")
-            .eq("organization_id", organizationId)
-            .eq("location_id", locationId)
-            .neq("status", "closed")
-            .order("due_at", { ascending: true, nullsFirst: false })
-            .order("id")
-            .limit(6),
+          Promise.all([loadActions(true), loadActions(false)]),
           supabase
             .from("temperature_logs")
             .select("id", count)
@@ -150,7 +155,8 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
       if (counts.some((result) => result.error || result.count === null)) {
         throw new Error("Incomplete coach counts");
       }
-      if (actions.error || !actions.data) throw new Error("Action evidence unavailable");
+      if (actions.some((bucket) => bucket.error || !bucket.data))
+        throw new Error("Action evidence unavailable");
       setData({
         openChecks: checks.count ?? 0,
         week: periods.map((period, index) => ({
@@ -161,7 +167,7 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
           }),
           count: dailyCounts[index].count ?? 0,
         })),
-        openActions: actions.data,
+        openActions: actions.flatMap((bucket) => bucket.data ?? []),
         excursions: excursions.count ?? 0,
         openIncidents: incidents.count ?? 0,
         adoptedMethods: methods.count ?? 0,
@@ -206,9 +212,9 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
       result.push({
         id: action.id,
         label: action.description,
-        detail: overdue ? "Corrective action is overdue" : `${action.severity} corrective action`,
+        detail: `${action.severity} corrective action${overdue ? " · overdue" : ""}`,
         to: "/app/control-centre",
-        priority: overdue ? 100 : action.severity === "critical" ? 90 : 70,
+        priority: action.severity === "critical" ? 110 : overdue ? 100 : 70,
         tone: overdue || action.severity === "critical" ? "urgent" : "attention",
       });
     }
@@ -299,7 +305,8 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
               </h2>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
-              Prioritised from visible records and up to six actions ordered by deadline.
+              Prioritised from visible records and the six earliest deadlines in each of the
+              critical and other open-action groups.
             </p>
           </div>
           <div className="divide-y divide-border">
@@ -326,8 +333,8 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
                   {action.tone === "good" ? <CheckCircle2 size={16} /> : index + 1}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <strong className="block truncate text-sm">{action.label}</strong>
-                  <span className="block truncate text-xs text-muted-foreground">
+                  <strong className="block break-words text-sm">{action.label}</strong>
+                  <span className="block break-words text-xs text-muted-foreground">
                     {action.detail}
                   </span>
                 </span>
@@ -356,7 +363,7 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
                   <div
                     className="w-full rounded-md bg-success transition-all"
                     style={{
-                      height: `${Math.max(day.count ? 12 : 3, (day.count / maxDay) * 100)}%`,
+                      height: `${(day.count / maxDay) * 100}%`,
                     }}
                   />
                 </div>
@@ -381,7 +388,7 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
         <Metric
           icon={<Thermometer size={16} />}
           value={available ? data.excursions : null}
-          label="Temperature exceptions"
+          label="Temperature exceptions in 7 days"
           warn={available && data.excursions > 0}
         />
         <Metric
@@ -400,10 +407,15 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
           <QuickLink to="/app/checks" label="Complete a check" />
           <QuickLink to="/app/temperature" label="Log temperature" />
           <QuickLink to="/app/incidents" label="Report an incident" />
-          <QuickLink to="/app/diary" label="Sign the diary" />
+          <QuickLink to="/app/diary" label="Open daily diary" />
         </div>
       </section>
 
+      {user && ["owner", "manager", "chef"].includes(user.role) && (
+        <Link to="/app/ai-assistant" className="btn-secondary min-h-11 px-4">
+          Open AI evidence review <ArrowRight size={15} />
+        </Link>
+      )}
       <p className="flex gap-2 text-xs text-muted-foreground">
         <AlertTriangle size={14} className="shrink-0" /> This coach organises recorded evidence. It
         does not issue an FHRS/FHIS rating, certify compliance or replace official guidance and
