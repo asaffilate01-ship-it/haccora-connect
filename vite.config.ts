@@ -14,6 +14,9 @@ function resolveReleaseSha() {
     process.env.PUBLIC_RELEASE_SHA,
     process.env.HACCORA_RELEASE_SHA,
     process.env.GITHUB_SHA,
+    process.env.CF_PAGES_COMMIT_SHA,
+    process.env.WORKERS_CI_COMMIT_SHA,
+    process.env.VERCEL_GIT_COMMIT_SHA,
   ]) {
     const value = candidate?.trim() ?? "";
     if (fullCommitSha.test(value)) return value.toLowerCase();

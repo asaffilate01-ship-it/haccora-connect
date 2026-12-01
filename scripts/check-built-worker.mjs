@@ -39,8 +39,11 @@ const env = {
 const fullCommitSha = /^[0-9a-f]{40}$/i;
 const expectedReleaseSha = [
   process.env.PUBLIC_RELEASE_SHA,
-  process.env.GITHUB_SHA,
   process.env.HACCORA_RELEASE_SHA,
+  process.env.GITHUB_SHA,
+  process.env.CF_PAGES_COMMIT_SHA,
+  process.env.WORKERS_CI_COMMIT_SHA,
+  process.env.VERCEL_GIT_COMMIT_SHA,
 ].find((candidate) => fullCommitSha.test(candidate ?? ""));
 const context = {
   waitUntil() {},
