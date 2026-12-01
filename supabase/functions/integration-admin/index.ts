@@ -65,7 +65,9 @@ Deno.serve(async (request) => {
         encrypted_signing_secret: await encryptSecret(secret),
         created_by: user.id,
       }).select("id,name,url,event_types,enabled,created_at").single();
-      if (error) throw error;
+      if (error || !data?.id) {
+        throw error ?? new Error("endpoint_not_confirmed");
+      }
       return json(
         request,
         { ok: true, endpoint: data, signing_secret: secret },
@@ -73,23 +75,33 @@ Deno.serve(async (request) => {
       );
     }
 
-    const { data: endpoint } = await service.from("webhook_endpoints")
-      .select("id").eq("id", input.endpoint_id).eq(
+    const { data: endpoint, error: lookupError } = await service.from(
+      "webhook_endpoints",
+    )
+      .select("id,enabled").eq("id", input.endpoint_id).eq(
         "organization_id",
         organizationId,
       ).maybeSingle();
+    if (lookupError) throw lookupError;
     if (!endpoint) return json(request, { error: "not_found" }, 404);
     if (input.action === "disable_endpoint") {
-      const { error } = await service.from("webhook_endpoints").update({
+      if (!endpoint.enabled) return json(request, { ok: true });
+      const { data, error } = await service.from("webhook_endpoints").update({
         enabled: false,
         disabled_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
-      }).eq("id", input.endpoint_id);
-      if (error) throw error;
+      }).eq("id", input.endpoint_id).eq("organization_id", organizationId)
+        .select("id,enabled").single();
+      if (error || data?.enabled !== false) {
+        throw error ?? new Error("endpoint_disable_not_confirmed");
+      }
       return json(request, { ok: true });
     }
+    if (!endpoint.enabled) {
+      return json(request, { error: "endpoint_disabled" }, 409);
+    }
     const eventId = crypto.randomUUID();
-    const { error } = await service.from("webhook_deliveries").insert({
+    const { data, error } = await service.from("webhook_deliveries").insert({
       organization_id: organizationId,
       endpoint_id: input.endpoint_id,
       event_id: eventId,
@@ -99,8 +111,10 @@ Deno.serve(async (request) => {
         type: "integration.test",
         occurred_at: new Date().toISOString(),
       },
-    });
-    if (error) throw error;
+    }).select("event_id").single();
+    if (error || data?.event_id !== eventId) {
+      throw error ?? new Error("test_not_confirmed");
+    }
     return json(request, { ok: true, event_id: eventId }, 202);
   } catch (error) {
     if (error instanceof RequestBodyError) {
