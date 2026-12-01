@@ -34,7 +34,7 @@ test("production dashboard acceptance covers every supplied role on desktop and 
   assert.match(workflow, /environment: production/);
   assert.match(workflow, /secrets\.ROLE_ACCEPTANCE_PASSWORD/);
   assert.match(packageJson, /"test:e2e:authenticated"/);
-  assert.match(packageJson, /--project=chromium --project=mobile-chromium --workers=1/);
+  assert.match(packageJson, /--project=chromium --project=mobile-chromium --project=tablet-chromium --workers=1/);
   assert.match(appShell, /Account menu for/);
   assert.match(documentation, /Production authenticated dashboards/);
 });

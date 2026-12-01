@@ -80,6 +80,8 @@ const accounts = [
 async function signIn(page: Page, email: string, accountPassword: string) {
   const response = await page.goto("/login");
   expect(response?.status()).toBeLessThan(400);
+  if (process.env.HACCORA_ENV === "production")
+    expect(new URL(page.url()).origin).toBe("https://app.haccora.co.uk");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(accountPassword);
   await page.getByRole("button", { name: "Sign in to Haccora" }).click();
@@ -93,8 +95,14 @@ test.describe("authenticated production role dashboards", () => {
     if (password.length < 16) {
       throw new Error("ROLE_ACCEPTANCE_PASSWORD must contain at least 16 characters.");
     }
+    const seen = new Set<string>();
     for (const account of accounts) {
-      if (!process.env[account.emailKey]) throw new Error(`Missing ${account.emailKey}.`);
+      const email = process.env[account.emailKey]?.trim().toLowerCase();
+      if (!email) throw new Error(`Missing ${account.emailKey}.`);
+      if (process.env.HACCORA_ENV === "production" && !/^[^@\s]+@example\.test$/.test(email))
+        throw new Error(`Use a designated test identity for ${account.emailKey}.`);
+      if (seen.has(email)) throw new Error(`Duplicate role identity for ${account.emailKey}.`);
+      seen.add(email);
     }
   });
 

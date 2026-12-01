@@ -3,11 +3,6 @@ name: Production authenticated dashboards
 on:
   workflow_dispatch:
     inputs:
-      deployment_url:
-        description: Deployed application origin serving the release under test
-        required: true
-        default: https://app.haccora.co.uk
-        type: string
       confirmation:
         description: Confirm the configured identities are designated production test accounts
         required: true
@@ -29,7 +24,8 @@ jobs:
     timeout-minutes: 35
     env:
       HACCORA_AUTHENTICATED_E2E: "true"
-      PLAYWRIGHT_BASE_URL: ${{ inputs.deployment_url }}
+      PLAYWRIGHT_BASE_URL: https://app.haccora.co.uk
+      HACCORA_ENV: production
       PLAYWRIGHT_JSON_OUTPUT_FILE: release-evidence/authenticated-dashboard-results.json
       ROLE_ACCEPTANCE_PASSWORD: ${{ secrets.ROLE_ACCEPTANCE_PASSWORD }}
       ROLE_ACCEPTANCE_PLATFORM_OWNER_EMAIL: ${{ vars.ROLE_ACCEPTANCE_PLATFORM_OWNER_EMAIL }}
@@ -45,6 +41,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Verify the deployed application release before sign-in
+        env:
+          PRODUCTION_URL: https://app.haccora.co.uk
+          EXPECTED_RELEASE_SHA: ${{ github.sha }}
+        run: node scripts/check-deployment-health.mjs
       - run: npm ci
       - name: Verify protected dashboard-test configuration
         run: |
@@ -59,7 +60,7 @@ jobs:
           done
       - name: Install the production browser engine
         run: npx playwright install --with-deps chromium
-      - name: Test every role on desktop and mobile
+      - name: Test every role on desktop, tablet and phone
         run: |
           mkdir -p release-evidence
           npm run test:e2e:authenticated
@@ -68,8 +69,6 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: production-authenticated-dashboards-${{ github.run_id }}
-          path: |
-            release-evidence/authenticated-dashboard-results.json
-            test-results
+          path: release-evidence/authenticated-dashboard-results.json
           if-no-files-found: error
           retention-days: 90
