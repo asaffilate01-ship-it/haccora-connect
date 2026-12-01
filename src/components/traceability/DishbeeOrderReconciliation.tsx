@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/haccora-client";
+
+import { readEvidencePages } from "@/lib/evidence-pages";
+
+const ORDERS_PER_PAGE = 25;
 
 type ImportedOrder = {
   id: string;
@@ -38,12 +42,26 @@ type Props = {
 
 const db = supabase as any;
 
-export function DishbeeOrderReconciliation({
+export function DishbeeOrderReconciliation(props: Props) {
+  const [page, setPage] = useState(0);
+  return (
+    <OrderPage
+      key={JSON.stringify([props.organizationId, props.locationId, page])}
+      {...props}
+      page={page}
+      setPage={setPage}
+    />
+  );
+}
+
+function OrderPage({
   organizationId,
   locationId,
   lots,
   focusBatchId,
-}: Props) {
+  page,
+  setPage,
+}: Props & { page: number; setPage: (page: number) => void }) {
   const [orders, setOrders] = useState<ImportedOrder[]>([]);
   const [lines, setLines] = useState<ImportedLine[]>([]);
   const [links, setLinks] = useState<BatchLink[]>([]);
@@ -55,96 +73,102 @@ export function DishbeeOrderReconciliation({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [windowIncomplete, setWindowIncomplete] = useState(false);
+  const [total, setTotal] = useState(0);
+  const mounted = useRef(false);
+  const request = useRef(0);
 
   const load = useCallback(async () => {
+    if (!mounted.current) return;
+    const generation = ++request.current;
+    const current = () => mounted.current && request.current === generation;
     setLoading(true);
     setReady(false);
-    setWindowIncomplete(false);
-    // Query source orders first. The old parallel queries loaded unrelated
-    // lines/links and could falsely mark recent orders as unlinked.
-    const o = await db
-      .from("dishbee_trace_orders")
-      .select("id,order_reference,occurred_at,received_at", { count: "exact" })
-      .eq("organization_id", organizationId)
-      .eq("location_id", locationId)
-      .order("occurred_at", { ascending: false })
-      .limit(100);
-    if (o.error) {
-      setLoading(false);
-      setError("Dishbee order evidence is unavailable. Exposure must be investigated externally.");
-      setOrders([]);
-      setLines([]);
-      setLinks([]);
-      return;
-    }
-
-    const importedOrders = (o.data ?? []) as ImportedOrder[];
-    const orderIds = importedOrders.map((order) => order.id);
-    const l = orderIds.length
-      ? await db
-          .from("dishbee_trace_order_lines")
-          .select("id,order_id,source_line_id,item_name,quantity", { count: "exact" })
-          .eq("organization_id", organizationId)
-          .eq("location_id", locationId)
-          .in("order_id", orderIds)
-          .order("source_line_id")
-          .limit(500)
-      : { data: [] as ImportedLine[], error: null, count: 0 };
-    if (l.error) {
-      setLoading(false);
-      setError("Imported line evidence could not be loaded. A zero count is not reliable.");
-      setOrders([]);
-      setLines([]);
-      setLinks([]);
-      return;
-    }
-    const importedLines = (l.data ?? []) as ImportedLine[];
-    const lineIds = importedLines.map((line) => line.id);
-    // Bound URL/query lengths. Each lookup uses only the line IDs already
-    // returned for the selected 100-order window.
-    const linkQueries = await Promise.all(
-      Array.from({ length: Math.ceil(lineIds.length / 60) }, (_, index) =>
-        db
-          .from("dishbee_trace_batch_links")
-          .select("id,order_line_id,batch_id,evidence_note,reviewed_at", { count: "exact" })
-          .eq("organization_id", organizationId)
-          .eq("location_id", locationId)
-          .in("order_line_id", lineIds.slice(index * 60, index * 60 + 60))
-          .limit(1000),
-      ),
-    );
-    setLoading(false);
-    if (linkQueries.some((result) => result.error)) {
-      setError("Lot-link evidence is incomplete. Verify batches against source records.");
-      setOrders([]);
-      setLines([]);
-      setLinks([]);
-      return;
-    }
-    const importedLinks = linkQueries.flatMap((result) => (result.data ?? []) as BatchLink[]);
-    setWindowIncomplete(
-      Number(o.count ?? 0) > importedOrders.length ||
-        Number(l.count ?? 0) > importedLines.length ||
-        linkQueries.some((result) => Number(result.count ?? 0) > (result.data ?? []).length),
-    );
-    setOrders(importedOrders);
-    setLines(importedLines);
-    setLinks(importedLinks);
-    setReady(true);
-    setError("");
-  }, [organizationId, locationId]);
-
-  useEffect(() => {
     setSelectedLineId("");
     setSelectedLotId("");
     setReason("");
-    setNotice("");
+    try {
+      const offset = page * ORDERS_PER_PAGE;
+      const o = await db
+        .from("dishbee_trace_orders")
+        .select("id,order_reference,occurred_at,received_at", { count: "exact" })
+        .eq("organization_id", organizationId)
+        .eq("location_id", locationId)
+        .order("occurred_at", { ascending: false })
+        .order("id")
+        .range(offset, offset + ORDERS_PER_PAGE - 1);
+      if (!current()) return;
+      if (
+        o.error ||
+        !Array.isArray(o.data) ||
+        !Number.isSafeInteger(o.count) ||
+        o.count < 0 ||
+        o.data.length !== Math.max(0, Math.min(ORDERS_PER_PAGE, o.count - offset))
+      )
+        throw new Error("Incomplete order page");
+      const importedOrders = o.data as ImportedOrder[];
+      const orderIds = importedOrders.map((order) => order.id);
+      const importedLines = orderIds.length
+        ? await readEvidencePages<ImportedLine>(
+            (from, to) =>
+              db
+                .from("dishbee_trace_order_lines")
+                .select("id,order_id,source_line_id,item_name,quantity", { count: "exact" })
+                .eq("organization_id", organizationId)
+                .eq("location_id", locationId)
+                .in("order_id", orderIds)
+                .order("order_id")
+                .order("source_line_id")
+                .order("id")
+                .range(from, to),
+            (line) => line.id,
+            current,
+          )
+        : [];
+      const lineIds = importedLines.map((line) => line.id);
+      const importedLinks: BatchLink[] = [];
+      for (let start = 0; start < lineIds.length; start += 60) {
+        const chunk = lineIds.slice(start, start + 60);
+        const links = await readEvidencePages<BatchLink>(
+          (from, to) =>
+            db
+              .from("dishbee_trace_batch_links")
+              .select("id,order_line_id,batch_id,evidence_note,reviewed_at", { count: "exact" })
+              .eq("organization_id", organizationId)
+              .eq("location_id", locationId)
+              .in("order_line_id", chunk)
+              .order("id")
+              .range(from, to),
+          (link) => link.id,
+          current,
+        );
+        importedLinks.push(...links);
+      }
+      if (!current()) return;
+      setTotal(o.count);
+      setOrders(importedOrders);
+      setLines(importedLines);
+      setLinks(importedLinks);
+      setError("");
+      setReady(true);
+    } catch {
+      if (current())
+        setError(
+          "Order evidence could not be loaded in full. Refresh to retry before reviewing lot links.",
+        );
+    } finally {
+      if (current()) setLoading(false);
+    }
+  }, [organizationId, locationId, page]);
+
+  useEffect(() => {
+    mounted.current = true;
     void load();
+    return () => {
+      mounted.current = false;
+    };
   }, [load]);
 
   const orderById = useMemo(() => new Map(orders.map((order) => [order.id, order])), [orders]);
-  // Only count lines belonging to orders in the selected 100-order window.
   const visibleLines = useMemo(
     () => lines.filter((line) => orderById.has(line.order_id)),
     [lines, orderById],
@@ -177,21 +201,25 @@ export function DishbeeOrderReconciliation({
       return;
     }
     setBusy(true);
-    const { error: writeError } = await db.rpc("link_dishbee_trace_batch", {
-      p_line_id: selectedLine.id,
-      p_batch_id: selectedLotId,
-      p_evidence_note: reason.trim(),
-    });
-    setBusy(false);
-    if (writeError) {
-      setError("Lot allocation was not saved. Check permissions, site, dates and duplicate links.");
-      return;
+    try {
+      const { error: writeError } = await db.rpc("link_dishbee_trace_batch", {
+        p_line_id: selectedLine.id,
+        p_batch_id: selectedLotId,
+        p_evidence_note: reason.trim(),
+      });
+      if (writeError) throw writeError;
+      if (!mounted.current) return;
+      setNotice("Manager-reviewed lot link recorded; overall order coverage remains unverified.");
+      setSelectedLineId("");
+      setSelectedLotId("");
+      setReason("");
+      await load();
+    } catch {
+      if (mounted.current)
+        setError("Lot link could not be confirmed. Refresh and check the record before retrying.");
+    } finally {
+      if (mounted.current) setBusy(false);
     }
-    setNotice("Manager-reviewed lot link recorded; overall order coverage remains unverified.");
-    setSelectedLineId("");
-    setSelectedLotId("");
-    setReason("");
-    await load();
   };
 
   return (
@@ -238,6 +266,35 @@ export function DishbeeOrderReconciliation({
         </p>
       )}
 
+      <nav aria-label="Imported order pages" className="flex flex-wrap items-center gap-3 text-sm">
+        {page > 0 && (
+          <button
+            type="button"
+            disabled={busy || loading}
+            className="btn-secondary px-3 py-2"
+            onClick={() => setPage(page - 1)}
+          >
+            Newer orders
+          </button>
+        )}
+        {ready && total > 0 && (
+          <span>
+            {orders.length
+              ? `Orders ${page * ORDERS_PER_PAGE + 1}–${page * ORDERS_PER_PAGE + orders.length} of ${total}`
+              : "No orders on this page"}
+          </span>
+        )}
+        {ready && (page + 1) * ORDERS_PER_PAGE < total && (
+          <button
+            type="button"
+            disabled={busy}
+            className="btn-secondary px-3 py-2"
+            onClick={() => setPage(page + 1)}
+          >
+            Older orders
+          </button>
+        )}
+      </nav>
       {ready && (
         <>
           <div className="grid gap-3 sm:grid-cols-3">
@@ -246,18 +303,10 @@ export function DishbeeOrderReconciliation({
             <Statistic label="Lines without recorded lot links" value={unresolved.length} />
           </div>
           <p className="text-xs text-muted-foreground">
-            This view is scoped to the latest 100 orders and up to 500 corresponding lines;
-            batch-link queries are scoped to those lines. A recorded link does not establish that
-            every ingredient was accounted for or that all orders reached the receiver.
+            A recorded link does not establish that every ingredient was accounted for or that all
+            orders reached the receiver. Lot impact below covers the orders on this page.
           </p>
-          {windowIncomplete && (
-            <p role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm">
-              Partial reconciliation window: some orders, lines or batch links could not fit in the
-              query limits. Missing links and zero exposure cannot be determined here. Use source
-              exports and a full premises investigation.
-            </p>
-          )}
-          {orders.length === 0 && (
+          {total === 0 && (
             <p className="rounded-lg border p-3 text-sm">
               No authenticated Dishbee handed-over events have been recorded in this window. Confirm
               the outbound Dishbee webhook is configured before evaluating coverage.
@@ -314,8 +363,10 @@ export function DishbeeOrderReconciliation({
               Order line
               <select
                 className="input mt-1 block w-full"
+                disabled={busy}
                 value={selectedLineId}
                 onChange={(event) => {
+                  setReason("");
                   setSelectedLineId(event.target.value);
                   setSelectedLotId("");
                   setError("");
@@ -333,8 +384,12 @@ export function DishbeeOrderReconciliation({
               Supplier lot (received before this order)
               <select
                 className="input mt-1 block w-full"
+                disabled={busy}
                 value={selectedLotId}
-                onChange={(event) => setSelectedLotId(event.target.value)}
+                onChange={(event) => {
+                  setReason("");
+                  setSelectedLotId(event.target.value);
+                }}
               >
                 <option value="">Select a traceable ingredient lot</option>
                 {eligibleLots.map((lot) => (
@@ -349,6 +404,7 @@ export function DishbeeOrderReconciliation({
               <textarea
                 className="input mt-1 w-full min-h-20"
                 maxLength={1000}
+                disabled={busy}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
                 placeholder="Explain the dated kitchen production log proving this lot was used"
