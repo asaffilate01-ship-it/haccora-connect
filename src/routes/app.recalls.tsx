@@ -127,7 +127,6 @@ function SiteRecalls() {
     void load();
     return () => {
       mounted.current = false;
-      request.current++;
     };
   }, [load]);
 
