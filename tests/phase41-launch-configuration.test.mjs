@@ -171,3 +171,20 @@ test("Phase 41 bootstrap refuses to write secrets into a tracked file", async (t
   }
   await assert.rejects(bootstrapLaunchConfiguration({ root: directory }), /is tracked by Git/);
 });
+
+test("public contact and legal controls reject unusable production settings", async () => {
+  const environment = {
+    ...completeEnvironment(),
+    VITE_SUPPORT_URL: "https://account:password@support.haccora.co.uk/",
+    VITE_STATUS_URL: "https://status.localhost/",
+    VITE_LEGAL_EMAIL: "missing-domain",
+    VITE_LEGAL_ADDRESS_LINE_1: "TBC",
+  };
+  const report = await evaluateLaunchReadiness({ environment, root });
+  assert.deepEqual(report.issues.map((issue) => issue.name).sort(), [
+    "VITE_LEGAL_ADDRESS_LINE_1",
+    "VITE_LEGAL_EMAIL",
+    "VITE_STATUS_URL",
+    "VITE_SUPPORT_URL",
+  ]);
+});

@@ -1,20 +1,13 @@
+import { publicContactUrl, publicLegalValue } from "./public-launch-values";
 import { VAPID_PUBLIC_KEY } from "@/lib/web-push";
 
 const clientEnv = import.meta.env as Record<string, string | boolean | undefined>;
 const value = (name: string) => {
   const raw = clientEnv[name];
-  return typeof raw === "string" && raw.trim() ? raw.trim() : null;
+  const text = typeof raw === "string" && raw.trim() ? raw.trim() : null;
+  return name.startsWith("VITE_LEGAL_") ? publicLegalValue(name, text) : text;
 };
-const httpsUrl = (name: string) => {
-  const raw = value(name);
-  if (!raw) return null;
-  try {
-    const parsed = new URL(raw);
-    return parsed.protocol === "https:" ? parsed.toString() : null;
-  } catch {
-    return null;
-  }
-};
+const httpsUrl = (name: string) => publicContactUrl(value(name));
 
 // Committed non-secret defaults for the confirmed UK trading identity. Any value
 // can still be overridden per environment; outstanding statutory details (registered
@@ -54,7 +47,15 @@ const requiredLegalIdentity = [
   PUBLIC_CONFIG.legal.phone,
 ];
 
-export const legalIdentityComplete = requiredLegalIdentity.every(Boolean);
+// Defaults cover omitted identity settings. A supplied invalid override still
+// needs correction before the public legal pages can be marked approved.
+const validIdentityOverrides = [
+  "VITE_LEGAL_COMPANY_NAME",
+  "VITE_LEGAL_REGISTERED_IN",
+  "VITE_LEGAL_EMAIL",
+].every((name) => !String(clientEnv[name] ?? "").trim() || Boolean(value(name)));
+
+export const legalIdentityComplete = requiredLegalIdentity.every(Boolean) && validIdentityOverrides;
 export const legalPublishReady =
   legalIdentityComplete && value("VITE_LEGAL_CONTENT_APPROVED") === "true";
 
