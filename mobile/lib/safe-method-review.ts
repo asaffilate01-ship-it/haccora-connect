@@ -3,6 +3,7 @@ type ReviewProfile = { jurisdiction: string; business_type: string };
 export type ReviewControls = {
   answers?: Record<string, string>;
   templateVersion?: string;
+  reviewedPrompts?: string[];
   jurisdiction?: string;
   businessType?: string;
   reviewedAt?: string;
@@ -37,6 +38,18 @@ export function safeMethodNextReview(day: string): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** Legacy reviews identify the prompt set by version. New reviews retain the exact wording. */
+export function safeMethodPromptsMatch(method: ReviewMethod, controls?: ReviewControls | null) {
+  if (!controls || controls.templateVersion !== method.version) return false;
+  const prompts = controls.reviewedPrompts;
+  return (
+    prompts === undefined ||
+    (Array.isArray(prompts) &&
+      prompts.length === method.prompts.length &&
+      method.prompts.every((prompt, index) => prompt === prompts[index]))
+  );
+}
+
 /** A recorded review is not current if any required attestation has drifted. */
 export function safeMethodReviewCurrent(
   method: ReviewMethod,
@@ -49,7 +62,7 @@ export function safeMethodReviewCurrent(
   if (
     !controls ||
     controls.managementConfirmed !== true ||
-    controls.templateVersion !== method.version ||
+    !safeMethodPromptsMatch(method, controls) ||
     controls.jurisdiction !== profile.jurisdiction ||
     controls.businessType !== profile.business_type ||
     typeof controls.reviewedBy !== "string" ||

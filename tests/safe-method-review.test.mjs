@@ -80,3 +80,26 @@ test("safe-method form rechecks sources and confirms the returned save", async (
   assert.match(route, /data\.adopted_by !== user\.id/);
   assert.match(route, /safeMethodNextReview\(operationalDate\(reviewedAt, "Europe\/London"\)\)/);
 });
+
+test("recorded prompt wording and order must still match for current procedures", () => {
+  const prompts = ["Who monitors this control?", "Who reviews the record?"];
+  const reviewed = {
+    ...adoption,
+    controls: {
+      ...adoption.controls,
+      reviewedPrompts: prompts,
+      answers: { 0: "Shift lead checks each morning.", 1: "Site manager checks each evening." },
+    },
+  };
+  for (const candidate of [
+    prompts,
+    [...prompts].reverse(),
+    prompts.slice(1),
+    ["Changed wording", prompts[1]],
+  ]) {
+    assert.equal(
+      safeMethodReviewCurrent({ ...method, prompts: candidate }, profile, reviewed, "2026-11-27"),
+      candidate === prompts,
+    );
+  }
+});

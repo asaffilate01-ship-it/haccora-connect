@@ -1,6 +1,6 @@
 import { Redirect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, Text } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { ComplianceCard, CompliancePage, complianceStyles } from "@/components/compliance-list";
 import { operationalDate } from "@/lib/operational-day";
 import { safeMethodReviewCurrent, type ReviewControls } from "@/lib/safe-method-review";
@@ -116,6 +116,7 @@ function SiteMethods({
     };
   }, [organizationId, locationId]);
 
+  const [expandedMethod, setExpandedMethod] = useState<string | null>(null);
   const evidence = useFocusedEvidence(load);
   const { data, status, refresh } = evidence;
   const available = status === "ready" && data !== null;
@@ -160,6 +161,30 @@ function SiteMethods({
                   ? `Recorded review due: ${adoption.review_due_at}`
                   : "No review date recorded"}
               </Text>
+              {reviewed && (
+                <View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Site procedure for ${method.title}`}
+                    accessibilityState={{ expanded: expandedMethod === method.id }}
+                    onPress={() =>
+                      setExpandedMethod((current) => (current === method.id ? null : method.id))
+                    }
+                    style={{ minHeight: 48, justifyContent: "center" }}
+                  >
+                    <Text style={{ fontWeight: "700" }}>
+                      {expandedMethod === method.id ? "Hide site procedure" : "View site procedure"}
+                    </Text>
+                  </Pressable>
+                  {expandedMethod === method.id &&
+                    method.prompts.map((prompt, index) => (
+                      <View key={index} style={{ marginBottom: 12 }}>
+                        <Text style={{ fontWeight: "700" }}>{prompt}</Text>
+                        <Text selectable>{adoption?.controls?.answers?.[String(index)]}</Text>
+                      </View>
+                    ))}
+                </View>
+              )}
             </ComplianceCard>
           );
         })
