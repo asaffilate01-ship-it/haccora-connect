@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
-import { useI18n } from "@/lib/i18n";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { readEvidencePages } from "@/lib/evidence-pages";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import {
@@ -36,10 +36,18 @@ interface RecallDecision {
 }
 
 function RecallsPage() {
-  const { lang } = useI18n();
+  const { user } = useAuth();
+  if (!user?.organizationId || !user.locationId)
+    return <p className="p-6">Choose an active organisation and premises to view recalls.</p>;
+  return (
+    <SiteRecalls key={JSON.stringify([user.id, user.organizationId, user.locationId, user.role])} />
+  );
+}
+
+function SiteRecalls() {
   const { user } = useAuth();
   const role = user?.role;
-  const t = (_legacy: string, english: string) => english;
+
   const canEdit = role === "owner" || role === "manager" || role === "chef";
   const canDecide = role === "owner" || role === "manager";
 
@@ -55,43 +63,72 @@ function RecallsPage() {
   );
   const [transitionBusy, setTransitionBusy] = useState(false);
 
+  const [loadError, setLoadError] = useState(false);
+  const [visible, setVisible] = useState(25);
+  const mounted = useRef(false);
+  const request = useRef(0);
+  const writing = useRef(false);
   const load = useCallback(async () => {
+    if (!mounted.current || !user?.organizationId || !user.locationId) return;
+    const generation = ++request.current;
+    const current = () => mounted.current && generation === request.current;
     setLoading(true);
-    if (!user?.organizationId || !user.locationId) {
-      setErr("Choose an active organisation and premises to view recalls.");
+    setLoadError(false);
+    setDraft(null);
+    try {
+      const [records, events] = await Promise.all([
+        readEvidencePages<Recall>(
+          (from, to) =>
+            supabase
+              .from("recalls")
+              .select(
+                "id,product,batch,reason,severity,status,initiated_at,organization_id,location_id",
+                { count: "exact" },
+              )
+              .eq("organization_id", user.organizationId!)
+              .or(`location_id.eq.${user.locationId},location_id.is.null`)
+              .order("initiated_at", { ascending: false })
+              .order("id")
+              .range(from, to),
+          (row) => row.id,
+          current,
+        ),
+        readEvidencePages<RecallDecision>(
+          (from, to) =>
+            (supabase as any)
+              .from("recall_status_events")
+              .select("id,recall_id,previous_status,next_status,decision_note,decided_at", {
+                count: "exact",
+              })
+              .eq("organization_id", user.organizationId)
+              .eq("location_id", user.locationId)
+              .order("decided_at", { ascending: false })
+              .order("id")
+              .range(from, to),
+          (row) => row.id,
+          current,
+        ),
+      ]);
+      if (!current()) return;
+      setRows(records);
+      setDecisions(events);
+    } catch {
+      if (!current()) return;
       setRows([]);
       setDecisions([]);
-      setLoading(false);
-      return;
+      setLoadError(true);
+    } finally {
+      if (current()) setLoading(false);
     }
-    const { data, error } = await supabase
-      .from("recalls")
-      .select("*")
-      .eq("organization_id", user.organizationId)
-      .or(`location_id.eq.${user.locationId},location_id.is.null`)
-      .order("initiated_at", { ascending: false })
-      .limit(50);
-    if (error) {
-      setErr("Recall records could not be loaded. Refresh and try again.");
-      setRows([]);
-      setDecisions([]);
-    } else {
-      const nextRows = (data ?? []) as Recall[];
-      setRows(nextRows);
-      const { data: decisionData } = await (supabase as any)
-        .from("recall_status_events")
-        .select("id,recall_id,previous_status,next_status,decision_note,decided_at")
-        .eq("organization_id", user.organizationId)
-        .eq("location_id", user.locationId)
-        .order("decided_at", { ascending: false })
-        .limit(200);
-      setDecisions((decisionData ?? []) as RecallDecision[]);
-      setErr(null);
-    }
-    setLoading(false);
   }, [user?.organizationId, user?.locationId]);
+
   useEffect(() => {
-    load();
+    mounted.current = true;
+    void load();
+    return () => {
+      mounted.current = false;
+      request.current++;
+    };
   }, [load]);
 
   const submit = async () => {
@@ -99,46 +136,59 @@ function RecallsPage() {
       setErr("Product and reason are required.");
       return;
     }
+    if (!canEdit || writing.current || !user?.organizationId || !user.locationId) return;
+    writing.current = true;
     setBusy(true);
     setErr(null);
-    const { error } = await supabase.from("recalls").insert({
-      product: form.product,
-      batch: form.batch || null,
-      reason: form.reason,
-      severity: form.severity,
-      status: "open",
-      initiated_by: user?.id ?? null,
-      organization_id: user?.organizationId,
-      location_id: user?.locationId,
-    });
-    setBusy(false);
-    if (error) {
-      setErr("Recall could not be reported. Check the details and try again.");
-      return;
+    try {
+      const { error } = await supabase.from("recalls").insert({
+        product: form.product,
+        batch: form.batch || null,
+        reason: form.reason,
+        severity: form.severity,
+        status: "open",
+        initiated_by: user?.id ?? null,
+        organization_id: user?.organizationId,
+        location_id: user?.locationId,
+      });
+      if (error) throw error;
+      if (!mounted.current) return;
+      setForm({ product: "", batch: "", reason: "", severity: "high" });
+      setOpen(false);
+      await load();
+    } catch {
+      if (mounted.current) {
+        setErr("Recall could not be reported. Check the details and try again.");
+      }
+    } finally {
+      writing.current = false;
+      if (mounted.current) setBusy(false);
     }
-    setForm({ product: "", batch: "", reason: "", severity: "high" });
-    setOpen(false);
-    load();
   };
 
   const updateStatus = async () => {
-    if (!draft) return;
-    setTransitionBusy(true);
-    setErr(null);
-    const recall = rows.find((row) => row.id === draft.id);
-    const { error } = await (supabase as any).rpc("transition_recall_status", {
-      p_recall_id: draft.id,
-      p_expected_status: recall?.status,
-      p_next_status: draft.nextStatus,
-      p_reason: draft.reason,
-    });
-    setTransitionBusy(false);
-    if (error) {
-      setErr("Recall decision was not saved. Refresh the record and try again.");
-      return;
+    if (!draft || !canDecide || writing.current || loading || loadError) return;
+    writing.current = true;
+    try {
+      setTransitionBusy(true);
+      setErr(null);
+      const recall = rows.find((row) => row.id === draft.id);
+      const { error } = await (supabase as any).rpc("transition_recall_status", {
+        p_recall_id: draft.id,
+        p_expected_status: recall?.status,
+        p_next_status: draft.nextStatus,
+        p_reason: draft.reason,
+      });
+      if (error) throw error;
+      await load();
+    } catch {
+      if (mounted.current) {
+        setErr("Recall decision was not saved. Refresh the record and try again.");
+      }
+    } finally {
+      writing.current = false;
+      if (mounted.current) setTransitionBusy(false);
     }
-    setDraft(null);
-    await load();
   };
 
   const active = rows.filter((r) => r.status === "open").length;
@@ -167,26 +217,38 @@ function RecallsPage() {
       <Link to="/app/traceability" className="inline-flex text-sm underline font-semibold">
         Investigate batch-to-sale traceability
       </Link>
-      <div className="grid md:grid-cols-3 gap-4">
-        <Kpi
-          label={"Open recalls"}
-          value={String(active)}
-          tone={active > 0 ? "destructive" : undefined}
-          icon={AlertTriangle}
-        />
-        <Kpi
-          label={"Quarantined"}
-          value={String(quarantined)}
-          tone={quarantined > 0 ? "warning" : undefined}
-          icon={ShieldAlert}
-        />
-        <Kpi
-          label={"Closed"}
-          value={String(rows.filter((r) => r.status === "closed").length)}
-          tone="success"
-          icon={CheckCircle2}
-        />
-      </div>
+      <button
+        className="btn-secondary text-sm"
+        disabled={loading || busy || transitionBusy}
+        onClick={() => {
+          setErr(null);
+          void load();
+        }}
+      >
+        Refresh recalls
+      </button>
+      {!loading && !loadError && (
+        <div className="grid md:grid-cols-3 gap-4">
+          <Kpi
+            label={"Open recalls"}
+            value={String(active)}
+            tone={active > 0 ? "destructive" : undefined}
+            icon={AlertTriangle}
+          />
+          <Kpi
+            label={"Quarantined"}
+            value={String(quarantined)}
+            tone={quarantined > 0 ? "warning" : undefined}
+            icon={ShieldAlert}
+          />
+          <Kpi
+            label={"Closed"}
+            value={String(rows.filter((r) => r.status === "closed").length)}
+            tone="success"
+            icon={CheckCircle2}
+          />
+        </div>
+      )}
 
       {open && canEdit && (
         <div className="surface p-5 grid md:grid-cols-4 gap-3">
@@ -245,13 +307,18 @@ function RecallsPage() {
             <Loader2 size={16} className="inline animate-spin mr-2" />
             {"Loading…"}
           </div>
+        ) : loadError ? (
+          <p role="alert" className="p-6 text-sm">
+            Recall records or decision history could not be loaded in full. Refresh recalls to try
+            again.
+          </p>
         ) : rows.length === 0 ? (
           <div className="p-10 text-center text-sm text-muted-foreground">
             {"No recalls recorded."}
           </div>
         ) : (
           <ul className="divide-y divide-border">
-            {rows.map((r) => (
+            {rows.slice(0, visible).map((r) => (
               <li
                 key={r.id}
                 className="grid grid-cols-1 md:grid-cols-12 items-start px-5 py-3 text-sm gap-2"
@@ -358,6 +425,11 @@ function RecallsPage() {
           </ul>
         )}
       </div>
+      {!loading && !loadError && visible < rows.length && (
+        <button className="btn-secondary text-sm" onClick={() => setVisible((n) => n + 25)}>
+          Show more recalls ({rows.length - visible} remaining)
+        </button>
+      )}
     </div>
   );
 }
