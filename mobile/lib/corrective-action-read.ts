@@ -1,5 +1,7 @@
 export type CorrectiveActionRecord = {
   id: string;
+  owner_id: string | null;
+  location_id: string | null;
   description: string;
   severity: string;
   status: string;
@@ -24,6 +26,8 @@ export function classifyCorrectiveActionRead(data: unknown, error: unknown): Cor
     if (
       typeof row.id !== "string" ||
       !row.id.trim() ||
+      (row.owner_id !== null && typeof row.owner_id !== "string") ||
+      (row.location_id !== null && typeof row.location_id !== "string") ||
       typeof row.description !== "string" ||
       typeof row.severity !== "string" ||
       typeof row.status !== "string" ||
@@ -33,6 +37,8 @@ export function classifyCorrectiveActionRead(data: unknown, error: unknown): Cor
       return { kind: "unavailable", actions: [] };
     actions.push({
       id: row.id,
+      owner_id: row.owner_id,
+      location_id: row.location_id,
       description: row.description,
       severity: row.severity,
       status: row.status,
@@ -45,4 +51,16 @@ export function classifyCorrectiveActionRead(data: unknown, error: unknown): Cor
 
 export function canChangeCorrectiveAction(role: string | null): boolean {
   return role === "owner" || role === "manager" || role === "chef" || role === "staff";
+}
+
+export function canWorkOnAction(
+  role: string | null,
+  userId: string,
+  action: CorrectiveActionRecord,
+) {
+  return (
+    (action.status === "open" || action.status === "in_progress") &&
+    canChangeCorrectiveAction(role) &&
+    (role === "owner" || role === "manager" || action.owner_id === userId)
+  );
 }

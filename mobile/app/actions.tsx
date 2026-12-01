@@ -9,16 +9,9 @@ import { supabase } from "@/lib/supabase";
 import {
   canChangeCorrectiveAction,
   classifyCorrectiveActionRead,
+  canWorkOnAction,
+  type CorrectiveActionRecord as Action,
 } from "@/lib/corrective-action-read";
-
-type Action = {
-  id: string;
-  description: string;
-  severity: string;
-  status: string;
-  due_at: string | null;
-  evidence: Array<{ document_id?: string; storage_path?: string }>;
-};
 
 export default function Actions() {
   const workspace = useSession();
@@ -83,10 +76,11 @@ function ActionList({
     async (isCurrent: () => boolean): Promise<Action[]> => {
       let query = supabase
         .from("corrective_actions")
-        .select("id,description,severity,status,due_at,evidence")
+        .select("id,owner_id,location_id,description,severity,status,due_at,evidence")
         .eq("organization_id", organizationId)
         .in("status", ["open", "in_progress", "verified"])
-        .order("due_at", { ascending: true });
+        .order("due_at", { ascending: true, nullsFirst: false })
+        .order("id");
       if (locationId) query = query.eq("location_id", locationId);
       const { data, error } = await query;
       if (!isCurrent()) throw new Error("Corrective action request expired");
@@ -104,17 +98,18 @@ function ActionList({
     evidence: unknown[] = [],
     showFailure = true,
   ): Promise<boolean> => {
-    if (!canEdit || busyRef.current) return false;
+    if (!canWorkOnAction(role, userId, action) || busyRef.current) return false;
     busyRef.current = true;
     setBusy(action.id);
     try {
-      const { error } = await (supabase as any).rpc("transition_corrective_action", {
+      const { data, error } = await (supabase as any).rpc("transition_corrective_action", {
         p_action_id: action.id,
         p_status: nextStatus,
         p_note: "Updated from native app",
         p_evidence: evidence,
       });
-      if (error) throw error;
+      if (error || data?.id !== action.id || data.status !== nextStatus)
+        throw new Error("Transition unconfirmed");
       refresh();
       return true;
     } catch {
@@ -132,7 +127,7 @@ function ActionList({
   };
 
   const addPhoto = async (action: Action) => {
-    if (!canEdit || busyRef.current) return;
+    if (!canWorkOnAction(role, userId, action) || busyRef.current) return;
     busyRef.current = true;
     setBusy(action.id);
     let uploaded = false;
@@ -151,7 +146,7 @@ function ActionList({
         fileName: asset.fileName ?? "evidence.jpg",
         mimeType: asset.mimeType ?? "image/jpeg",
         organizationId,
-        locationId,
+        locationId: action.location_id,
         userId,
         title: `Corrective action ${action.id}`,
         category: "corrective_action",
@@ -199,7 +194,7 @@ function ActionList({
       <Text style={styles.title}>Corrective actions</Text>
       <Text style={styles.intro}>
         {canEdit
-          ? "Review outstanding work, attach evidence and keep each transition traceable."
+          ? "Review outstanding work. Available controls depend on your role and the action’s assignee."
           : "Your access is read-only. Review the records without changing them."}
       </Text>
       {status === "loading" && (
@@ -234,11 +229,20 @@ function ActionList({
               <Text style={styles.status}>{action.status.replace("_", " ")}</Text>
             </View>
             <Text style={styles.cardTitle}>{action.description}</Text>
+            <Text style={styles.meta}>
+              {action.owner_id === userId
+                ? "Assigned to you"
+                : action.owner_id
+                  ? "Assigned to another team member"
+                  : "Unassigned"}
+            </Text>
             {action.due_at && (
-              <Text style={styles.meta}>Due {new Date(action.due_at).toLocaleString("en-GB")}</Text>
+              <Text style={styles.meta}>
+                Due {new Date(action.due_at).toLocaleString("en-GB", { timeZone: "Europe/London" })}
+              </Text>
             )}
             <Text style={styles.meta}>{action.evidence.length} evidence item(s)</Text>
-            {canEdit && (
+            {canWorkOnAction(role, userId, action) && (
               <View style={styles.actions}>
                 {action.status === "open" && (
                   <Pressable

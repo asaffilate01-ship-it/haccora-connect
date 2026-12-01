@@ -24,6 +24,8 @@ vm.runInNewContext(output.outputText, { exports });
 const { classifyCorrectiveActionRead, canChangeCorrectiveAction } = exports;
 const action = {
   id: "a1",
+  owner_id: "assigned",
+  location_id: "site",
   description: "Review cold storage exception",
   severity: "critical",
   status: "open",
@@ -69,7 +71,22 @@ test("native page scopes, retires stale reads, exposes retry and avoids a false 
   assert.match(page, /status === "ready" && rows\.length === 0/);
   assert.match(page, /No safety clearance can be inferred/);
   assert.match(page, /onPress=\{refresh\}/);
-  assert.match(page, /\{canEdit && \(/);
+  assert.match(page, /\{canWorkOnAction\(role, userId, action\) && \(/);
   assert.match(page, /Photo uploaded; action not updated/);
   assert.doesNotMatch(page, /All clear/);
+});
+
+test("only assigned contributors and managers can work on outstanding actions", () => {
+  for (const role of ["staff", "chef", "manager", "owner", "inspector", null]) {
+    for (const owner_id of [null, "assigned", "other"]) {
+      for (const status of ["open", "in_progress", "verified", "closed"]) {
+        assert.equal(
+          exports.canWorkOnAction(role, "assigned", { ...action, owner_id, status }),
+          ["open", "in_progress"].includes(status) &&
+            (["manager", "owner"].includes(role) ||
+              (["staff", "chef"].includes(role) && owner_id === "assigned")),
+        );
+      }
+    }
+  }
 });

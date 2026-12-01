@@ -284,13 +284,14 @@ function ControlCentre({
     try {
       const action = actionFor(item);
       if (action?.status === "open") {
-        const { error } = await supabase.rpc("transition_corrective_action", {
+        const { data: updated, error } = await supabase.rpc("transition_corrective_action", {
           p_action_id: action.id,
           p_status: "in_progress",
           p_note: "Started in control centre",
           p_evidence: [],
         });
-        if (error) throw error;
+        if (error || updated?.id !== action.id || updated.status !== "in_progress")
+          throw new Error("Action start unconfirmed");
         started = true;
       }
       const { data, error } = await supabase
