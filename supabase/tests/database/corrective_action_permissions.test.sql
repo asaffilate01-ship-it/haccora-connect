@@ -11,6 +11,8 @@ insert into auth.users (id, email, aud, role) values
   ('10000000-0000-0000-0000-000000000002','actions-staff@example.test','authenticated','authenticated');
 insert into public.organizations (id,name,slug,created_by,access_approved_at,access_approval_type)
 values ('a0000000-0000-0000-0000-000000000001','Action tests','action-tests','10000000-0000-0000-0000-000000000001',now(),'paid');
+insert into public.subscriptions (organization_id,plan,status,seats,currency)
+values ('a0000000-0000-0000-0000-000000000001','complete','active',5,'gbp');
 insert into public.organization_memberships (organization_id,user_id,role,status,accepted_at) values
  ('a0000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','owner','active',now()),
  ('a0000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','staff','active',now());
