@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/haccora-client";
 import { operationalDate } from "@/lib/operational-day";
 import {
   safeMethodNextReview,
+  safeMethodPromptsMatch,
   safeMethodReviewCurrent,
   type ReviewControls,
 } from "@/lib/safe-method-review";
@@ -183,7 +184,9 @@ function SiteSafeMethods() {
     if (!available || saving || !canManage) return;
     const current = adoptedFor(method.id);
     setSelectedId(method.id);
-    const recorded = current?.controls?.answers;
+    const recorded = safeMethodPromptsMatch(method, current?.controls)
+      ? current?.controls?.answers
+      : undefined;
     setAnswers(
       Object.fromEntries(
         method.prompts.map((_, index) => {
@@ -262,6 +265,7 @@ function SiteSafeMethods() {
                 selected.prompts.map((_, index) => [String(index), answers[String(index)].trim()]),
               ),
               templateVersion: selected.version,
+              reviewedPrompts: selected.prompts,
               jurisdiction: profile.jurisdiction,
               businessType: profile.business_type,
               reviewedAt: reviewedAt.toISOString(),
@@ -430,6 +434,23 @@ function SiteSafeMethods() {
                   Template {method.version} ·{" "}
                   {current?.review_due_at ? `Next review ${current.review_due_at}` : "Not adopted"}
                 </div>
+                {!attention && (
+                  <details>
+                    <summary className="cursor-pointer py-3 text-sm font-semibold">
+                      View site procedure
+                    </summary>
+                    <dl className="space-y-3">
+                      {method.prompts.map((prompt, index) => (
+                        <div key={index}>
+                          <dt className="text-sm font-semibold">{prompt}</dt>
+                          <dd className="mt-1 whitespace-pre-wrap break-words text-sm">
+                            {current?.controls?.answers?.[String(index)]}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </details>
+                )}
                 <div className="flex items-center gap-3">
                   {canManage && (
                     <button
