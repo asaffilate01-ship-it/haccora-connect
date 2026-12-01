@@ -10,6 +10,15 @@ export function calibrationResult(referenceText: string, measuredText: string) {
   const reference = parseReading(referenceText);
   const measured = parseReading(measuredText);
   if (reference === null || measured === null) return null;
-  const deviation = measured - reference;
-  return { reference, measured, deviation, passed: Math.abs(deviation) <= 1 };
+  // Compare the entered decimals exactly at the inclusive one-degree boundary.
+  const [ref, actual] = [referenceText.trim(), measuredText.trim()];
+  const places = Math.max(ref.split(".")[1]?.length ?? 0, actual.split(".")[1]?.length ?? 0);
+  const scaled = (value: string) => {
+    const [whole, fraction = ""] = value.split(".");
+    return BigInt(whole + fraction.padEnd(places, "0"));
+  };
+  const difference = scaled(actual) - scaled(ref);
+  const unit = 10n ** BigInt(places);
+  const deviation = Number(`${difference}e-${places}`);
+  return { reference, measured, deviation, passed: difference >= -unit && difference <= unit };
 }
