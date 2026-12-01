@@ -26,7 +26,7 @@ test("webhook administration rejects disabled tests and confirms scoped mutation
 
 test("integration UI isolates workspace state and distinguishes failures from empty records", async () => {
   const source = await read("src/routes/app.integrations.tsx");
-  assert.match(source, /IntegrationWorkspace key=/);
+  assert.match(source, /IntegrationWorkspace\s+key=/);
   assert.match(source, /request === requestId.current/);
   assert.match(source, /No disconnected state has been assumed/);
   assert.match(source, /manageEndpoint\(endpoint.id, "disable_endpoint"\)/);
