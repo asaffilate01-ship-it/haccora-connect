@@ -51,45 +51,48 @@ function SiteCleaning() {
   const [queued, setQueued] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const lock = useRef(false);
-  const load = useCallback(async (isCurrent: () => boolean) => {
-    if (!organizationId || !locationId) throw new Error("Workspace required");
-    const period = operationalDay(new Date(), "Europe/London");
-    const [tasks, completions] = await Promise.all([
-      readEvidencePages<Task>(
-        (from, to) =>
-          supabase
-            .from("cleaning_tasks")
-            .select("id,area,instruction,chemical,contact_minutes,frequency,colour_code", {
-              count: "exact",
-            })
-            .eq("organization_id", organizationId)
-            .or(`location_id.eq.${locationId},location_id.is.null`)
-            .eq("active", true)
-            .order("area")
-            .order("id")
-            .range(from, to),
-        (row) => row.id,
-        isCurrent,
-      ),
-      readEvidencePages<CleaningCompletion>(
-        (from, to) =>
-          supabase
-            .from("cleaning_completions")
-            .select("id,task_id,completed_at,result,notes,idempotency_key", { count: "exact" })
-            .eq("organization_id", organizationId)
-            .eq("location_id", locationId)
-            .gte("completed_at", period.start)
-            .lt("completed_at", period.end)
-            .order("completed_at", { ascending: false })
-            .order("id")
-            .range(from, to),
-        (row) => row.id,
-        isCurrent,
-      ),
-    ]);
-    latestCleaningCompletions(completions);
-    return { tasks, completions, day: period.date };
-  }, [organizationId, locationId]);
+  const load = useCallback(
+    async (isCurrent: () => boolean) => {
+      if (!organizationId || !locationId) throw new Error("Workspace required");
+      const period = operationalDay(new Date(), "Europe/London");
+      const [tasks, completions] = await Promise.all([
+        readEvidencePages<Task>(
+          (from, to) =>
+            supabase
+              .from("cleaning_tasks")
+              .select("id,area,instruction,chemical,contact_minutes,frequency,colour_code", {
+                count: "exact",
+              })
+              .eq("organization_id", organizationId)
+              .or(`location_id.eq.${locationId},location_id.is.null`)
+              .eq("active", true)
+              .order("area")
+              .order("id")
+              .range(from, to),
+          (row) => row.id,
+          isCurrent,
+        ),
+        readEvidencePages<CleaningCompletion>(
+          (from, to) =>
+            supabase
+              .from("cleaning_completions")
+              .select("id,task_id,completed_at,result,notes,idempotency_key", { count: "exact" })
+              .eq("organization_id", organizationId)
+              .eq("location_id", locationId)
+              .gte("completed_at", period.start)
+              .lt("completed_at", period.end)
+              .order("completed_at", { ascending: false })
+              .order("id")
+              .range(from, to),
+          (row) => row.id,
+          isCurrent,
+        ),
+      ]);
+      latestCleaningCompletions(completions);
+      return { tasks, completions, day: period.date };
+    },
+    [organizationId, locationId],
+  );
   const { data, status, refresh } = useFocusedEvidence(load);
   const tasks = data?.tasks ?? [];
   const latest = useMemo(() => latestCleaningCompletions(data?.completions ?? []), [data]);
@@ -151,9 +154,7 @@ function SiteCleaning() {
         Follow the business instruction, chemical directions and contact time. Record problems
         rather than marking an incomplete task as done.
       </Text>
-      {data && (
-        <Text style={styles.intro}>{data.day} (UK date) · Selected kitchen</Text>
-      )}
+      {data && <Text style={styles.intro}>{data.day} (UK date) · Selected kitchen</Text>}
       {status === "error" && (
         <Text accessibilityRole="alert" style={styles.intro}>
           Cleaning evidence is unavailable. Pull to refresh; no empty schedule has been assumed.
@@ -188,7 +189,9 @@ function SiteCleaning() {
             </Text>
             {last?.notes && <Text style={styles.meta}>{last.notes}</Text>}
             {pending(task.id) && (
-              <Text style={styles.meta}>Queued — server confirmation pending. Refresh after sync.</Text>
+              <Text style={styles.meta}>
+                Queued — server confirmation pending. Refresh after sync.
+              </Text>
             )}
             <TextInput
               accessibilityLabel="Actual cleaning outcome or corrective action"
