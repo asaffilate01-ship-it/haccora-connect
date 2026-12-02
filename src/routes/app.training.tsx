@@ -1,4 +1,5 @@
 import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
+import { FoodHygieneRegister } from "@/components/FoodHygieneRegister";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
@@ -282,6 +283,10 @@ function TrainingWorkspace() {
         <h1 className="mt-1 text-3xl md:text-4xl">{t("training.title")}</h1>
         <p className="text-muted-foreground mt-1">{t("training.sub")}</p>
       </div>
+
+      {user && user.role !== "inspector" && (
+        <FoodHygieneRegister key={`${user.id}:${user.organizationId}:${user.role}`} />
+      )}
 
       <div className="inline-flex flex-wrap rounded-full border border-border bg-card p-1 text-sm">
         <TabBtn
