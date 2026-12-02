@@ -793,6 +793,7 @@ Deno.serve(async (request) => {
         const { error: alertError } = await supabase.from("alerts").upsert(
           {
             organization_id: job.organization_id,
+            location_id: null,
             user_id: job.recipient_id,
             kind: job.template,
             severity: payload.severity ?? "info",

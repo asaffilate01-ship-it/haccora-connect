@@ -41,8 +41,8 @@ select is(public.queue_food_hygiene_reminders(),0,'same UK day retries create no
 select ok(not exists(select 1 from public.notification_outbox where template='food_hygiene_review'
   and (payload ? 'members' or payload ? 'certificate_reference' or payload ? 'document_id')),'no certificate or staff details in notifications');
 -- Exercise the dispatcher's actual in-app conflict target with a retry.
-insert into public.alerts(organization_id,user_id,kind,severity,title,message,idempotency_key)
-select organization_id,recipient_id,template,payload->>'severity',payload->>'title',payload->>'message','outbox:'||id
+insert into public.alerts(organization_id,location_id,user_id,kind,severity,title,message,idempotency_key)
+select organization_id,null,recipient_id,template,payload->>'severity',payload->>'title',payload->>'message','outbox:'||id
 from public.notification_outbox cross join generate_series(1,2)
 where template='food_hygiene_review' and channel='in_app'
 on conflict(organization_id,idempotency_key) do nothing;
@@ -53,6 +53,36 @@ update public.notification_preferences set push_enabled=false
 where organization_id='bb000000-0000-0000-0000-000000000001' and user_id='ba000000-0000-0000-0000-000000000002';
 set local role service_role;
 select ok(not public.food_hygiene_reminder_needed('bb000000-0000-0000-0000-000000000001','ba000000-0000-0000-0000-000000000002','push'),'preference revocation suppresses queued delivery');
+reset role;
+-- Provision one reviewed source for the member who already has a queued reminder.
+insert into public.documents(id,organization_id,user_id,subject_user_id,title,category,storage_path,sha256)
+values ('bd000000-0000-0000-0000-000000000002','bb000000-0000-0000-0000-000000000001',
+  'ba000000-0000-0000-0000-000000000001','ba000000-0000-0000-0000-000000000002',
+  'Reviewed training fixture','training','training/renewal-fixture.pdf',repeat('a',64));
+update public.file_scan_jobs set status='clean' where document_id='bd000000-0000-0000-0000-000000000002';
+insert into public.food_hygiene_qualifications(organization_id,membership_id,subject_user_id,document_id,
+  source_sha256,qualification_level,qualification_title,provider,certificate_reference,completed_on,renewal_due_on,verified_by)
+select m.organization_id,m.id,m.user_id,'bd000000-0000-0000-0000-000000000002',repeat('a',64),2,
+  'Food hygiene','Test provider','RENEW-2',current_date-30,current_date+365,'ba000000-0000-0000-0000-000000000001'
+from public.organization_memberships m where m.organization_id='bb000000-0000-0000-0000-000000000001'
+  and m.user_id='ba000000-0000-0000-0000-000000000002';
+
+set local role service_role;
+select ok(not public.food_hygiene_reminder_needed('bb000000-0000-0000-0000-000000000001','ba000000-0000-0000-0000-000000000002','in_app'),
+  'renewal suppresses the staff reminder even while another member has missing evidence');
+update public.food_hygiene_qualifications set provider_expires_on=(now() at time zone 'Europe/London')::date+30
+where document_id='bd000000-0000-0000-0000-000000000002';
+select ok(public.food_hygiene_reminder_needed('bb000000-0000-0000-0000-000000000001','ba000000-0000-0000-0000-000000000002','in_app'),
+  'provider expiry at 30 UK days prompts review ahead of the business refresher');
+update public.food_hygiene_qualifications set provider_expires_on=(now() at time zone 'Europe/London')::date+31
+where document_id='bd000000-0000-0000-0000-000000000002';
+select ok(not public.food_hygiene_reminder_needed('bb000000-0000-0000-0000-000000000001','ba000000-0000-0000-0000-000000000002','in_app'),
+  'provider expiry at 31 UK days is outside the reminder window');
+reset role;
+update public.file_scan_jobs set status='failed' where document_id='bd000000-0000-0000-0000-000000000002';
+set local role service_role;
+select ok(public.food_hygiene_reminder_needed('bb000000-0000-0000-0000-000000000001','ba000000-0000-0000-0000-000000000002','in_app'),
+  'a source losing its clean scan requires review even with current dates');
 reset role;
 select * from finish();
 rollback;
