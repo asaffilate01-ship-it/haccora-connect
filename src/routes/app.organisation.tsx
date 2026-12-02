@@ -1,4 +1,5 @@
 import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
+import { BusinessNetworkPanel } from "@/components/BusinessNetworkPanel";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -306,6 +307,8 @@ function OrganisationPage() {
         />
       </section>
 
+      {user.role === "owner" && <BusinessNetworkPanel key={user.organizationId} />}
+
       <div className="grid gap-6 xl:grid-cols-[1.35fr_0.65fr]">
         <section className="surface overflow-hidden">
           <div className="border-b border-border p-5">
@@ -412,7 +415,7 @@ function OrganisationPage() {
         <section className="surface p-5">
           <div className="flex items-center gap-2">
             <Building2 size={19} />
-            <h2 className="font-display text-xl">Premises</h2>
+            <h2 className="font-display text-xl">Premises, branches & kitchens</h2>
           </div>
           <div className="mt-4 space-y-2">
             {locations.map((location) => (
@@ -453,7 +456,7 @@ function OrganisationPage() {
                 className="field"
                 value={newLocation}
                 onChange={(event) => setNewLocation(event.target.value)}
-                placeholder="Premises name"
+                placeholder="Branch or kitchen name"
               />
               <input
                 className="field"

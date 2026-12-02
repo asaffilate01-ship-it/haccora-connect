@@ -4,6 +4,7 @@ import { useI18n } from "@/lib/i18n";
 import { useAlertPreview } from "@/lib/use-alert-preview";
 import { BrandLogoImage } from "@/components/BrandLogo";
 import { ExperienceController } from "@/components/ExperienceController";
+import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
 import {
   Command as CommandMenu,
   CommandEmpty,
@@ -499,6 +500,7 @@ function AppShell() {
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <WorkspaceSwitcher key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`} />
             <Link
               to="/login"
               onClick={() => signOut()}
