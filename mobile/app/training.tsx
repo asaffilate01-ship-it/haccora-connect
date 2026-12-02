@@ -1,5 +1,5 @@
 import { Redirect, router } from "expo-router";
-import { useCallback, useEffect, useMemo, useState, type ComponentProps } from "react";
+import { useCallback, useRef, useState, type ComponentProps } from "react";
 import {
   Alert,
   Pressable,
@@ -12,6 +12,15 @@ import {
 } from "react-native";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
+import { useFocusedEvidence } from "@/lib/use-focused-evidence";
+import { readEvidencePages } from "@/lib/evidence-pages";
+import { operationalDate } from "@/lib/operational-day";
+import { trainingCertificateState } from "@/lib/training-evidence";
+import {
+  parseHygieneRegister,
+  qualificationLabels,
+  validTrainingDate,
+} from "@/lib/food-hygiene-register";
 
 type Person = { id: string; full_name: string | null };
 type Course = { id: string; title_en: string; required: boolean };
@@ -25,19 +34,25 @@ type RecordRow = {
   completed_at: string | null;
   certificate_valid_to: string | null;
   verified_at: string | null;
+  verified_by: string | null;
 };
 
-const validDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
-const daysUntil = (date: string | null) =>
-  date ? Math.ceil((new Date(`${date}T23:59:59`).getTime() - Date.now()) / 86_400_000) : null;
-
 export default function Training() {
-  const { session, role, organizationId, locationId, loading } = useSession();
-  const manager = role === "owner" || role === "manager";
-  const [people, setPeople] = useState<Person[]>([]);
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [records, setRecords] = useState<RecordRow[]>([]);
-  const [refreshing, setRefreshing] = useState(false);
+  const { session, role, organizationId, locationId, loading, workspaceReady, serviceStatus } =
+    useSession();
+  if (loading) return null;
+  if (!session) return <Redirect href="/login" />;
+  if (!workspaceReady || !organizationId) return <Redirect href="/onboarding" />;
+  if (serviceStatus !== "active") return <Redirect href="/account-status" />;
+  if (role === "inspector") return <Redirect href="/inspection-readiness" />;
+  return <TrainingWorkspace key={`${session.user.id}:${organizationId}:${locationId}:${role}`} />;
+}
+
+function TrainingWorkspace() {
+  const { session, role, organizationId, locationId, actionPermissions } = useSession();
+  const manager =
+    (role === "owner" || role === "manager") && actionPermissions.includes("records.signOff");
+  const writeLock = useRef(false);
   const [saving, setSaving] = useState(false);
   const [personId, setPersonId] = useState("");
   const [courseId, setCourseId] = useState("");
@@ -46,89 +61,182 @@ export default function Training() {
   const [reference, setReference] = useState("");
   const [completedOn, setCompletedOn] = useState("");
   const [validTo, setValidTo] = useState("");
-  const load = useCallback(async () => {
-    setRefreshing(true);
-    const [profileResult, courseResult, recordResult] = await Promise.all([
-      supabase.from("profiles").select("id,full_name").order("full_name"),
-      supabase
-        .from("training_courses")
-        .select("id,title_en,required")
-        .order("required", { ascending: false }),
-      supabase
-        .from("training_records")
-        .select(
-          "id,user_id,course_id,course_name,provider,certificate_reference,completed_at,certificate_valid_to,verified_at",
-        )
-        .order("completed_at", { ascending: false }),
+  const userId = session?.user.id;
+  const load = useCallback(async (isCurrent: () => boolean) => {
+    if (!organizationId || !userId) throw new Error("Workspace required");
+    const [qualification, courses, records, members] = await Promise.all([
+      supabase.rpc("get_my_food_hygiene_register"),
+      readEvidencePages<Course>(
+        (from, to) =>
+          supabase
+            .from("training_courses")
+            .select("id,title_en,required", { count: "exact" })
+            .order("required", { ascending: false })
+            .order("id")
+            .range(from, to),
+        (row) => row.id,
+        isCurrent,
+      ),
+      readEvidencePages<RecordRow>(
+        (from, to) => {
+          const query = supabase
+            .from("training_records")
+            .select(
+              "id,user_id,course_id,course_name,provider,certificate_reference,completed_at,certificate_valid_to,verified_at,verified_by",
+              { count: "exact" },
+            )
+            .eq("organization_id", organizationId);
+          return (manager ? query : query.eq("user_id", userId))
+            .order("completed_at", { ascending: false })
+            .order("id")
+            .range(from, to);
+        },
+        (row) => row.id,
+        isCurrent,
+      ),
+      readEvidencePages<{ id: string; user_id: string }>(
+        (from, to) => {
+          const query = supabase
+            .from("organization_memberships")
+            .select("id,user_id", { count: "exact" })
+            .eq("organization_id", organizationId)
+            .eq("status", "active")
+            .in("role", ["owner", "manager", "chef", "staff"]);
+          return (manager ? query : query.eq("user_id", userId))
+            .order("id")
+            .range(from, to);
+        },
+        (row) => row.id,
+        isCurrent,
+      ),
     ]);
-    setPeople((profileResult.data ?? []) as Person[]);
-    setCourses((courseResult.data ?? []) as Course[]);
-    setRecords((recordResult.data ?? []) as RecordRow[]);
-    setRefreshing(false);
-  }, []);
-  useEffect(() => {
-    if (session) void load();
-  }, [load, session]);
-  const visibleRecords = useMemo(
-    () => (manager ? records : records.filter((record) => record.user_id === session?.user.id)),
-    [manager, records, session?.user.id],
-  );
-  if (loading) return null;
-  if (!session) return <Redirect href="/login" />;
+    if (qualification.error) throw qualification.error;
+    const register = parseHygieneRegister(qualification.data, organizationId);
+    if (!isCurrent()) throw new Error("Training request superseded");
+    const people: Person[] = [];
+    const ids = [...new Set(members.map((member) => member.user_id))];
+    for (let offset = 0; offset < ids.length; offset += 100) {
+      if (!isCurrent()) throw new Error("Training request superseded");
+      const result = await supabase
+        .from("profiles")
+        .select("id,full_name")
+        .in("id", ids.slice(offset, offset + 100));
+      if (result.error || !Array.isArray(result.data)) throw new Error("Staff directory unavailable");
+      people.push(...(result.data as Person[]));
+    }
+    return { register, courses, records, people, ids };
+  }, [organizationId, userId, manager]);
+  const { data, status, refresh } = useFocusedEvidence(load);
+  const people = data?.people ?? [];
+  const courses = data?.courses ?? [];
+  const visibleRecords = data?.records ?? [];
+  const register = data?.register;
+  const canRecord = Boolean(manager && register?.canVerify && locationId);
+  const today = operationalDate(new Date(), "Europe/London");
+  const horizon = operationalDate(new Date(), "Europe/London", 30);
 
   const save = async () => {
-    const selectedPerson = personId || session.user.id;
-    if (!selectedPerson || (!courseId && courseName.trim().length < 2) || !provider.trim()) {
-      Alert.alert(
-        "Add required details",
-        "Choose a course or enter a title, and add the provider.",
-      );
+    if (!userId || !organizationId || !locationId || !canRecord || !data || writeLock.current) {
       return;
     }
-    if (!validDate(completedOn) || (validTo && !validDate(validTo))) {
-      Alert.alert("Check the dates", "Use YYYY-MM-DD, for example 2026-08-06.");
+    const selectedPerson = personId || userId;
+    if (
+      !data.ids.includes(selectedPerson) ||
+      (courseId ? !courses.some((course) => course.id === courseId) : courseName.trim().length < 2) ||
+      !provider.trim()
+    ) {
+      Alert.alert("Add required details", "Choose an active member, course and provider.");
       return;
     }
+    if (
+      !validTrainingDate(completedOn) ||
+      completedOn > today ||
+      (validTo && (!validTrainingDate(validTo) || validTo < completedOn))
+    ) {
+      Alert.alert("Check the dates", "Use actual completion and expiry dates in YYYY-MM-DD format.");
+      return;
+    }
+    writeLock.current = true;
     setSaving(true);
-    const { error } = await supabase.from("training_records").insert({
-      user_id: selectedPerson,
-      organization_id: organizationId,
-      location_id: locationId,
-      course_id: courseId || null,
-      course_name: courseId ? null : courseName.trim(),
-      provider: provider.trim(),
-      certificate_reference: reference.trim() || null,
-      progress: 100,
-      completed_at: `${completedOn}T12:00:00.000Z`,
-      certificate_valid_to: validTo || null,
-      verified_at: manager ? new Date().toISOString() : null,
-      verified_by: manager ? session.user.id : null,
-      verification_note: manager ? "Certificate details entered by an organisation manager" : null,
-    });
-    setSaving(false);
-    if (error) return Alert.alert("Could not save training", error.message);
-    setCourseId("");
-    setCourseName("");
-    setProvider("");
-    setReference("");
-    setCompletedOn("");
-    setValidTo("");
-    await load();
+    try {
+      const result = await supabase
+        .from("training_records")
+        .insert({
+          user_id: selectedPerson,
+          organization_id: organizationId,
+          location_id: locationId,
+          course_id: courseId || null,
+          course_name: courseId ? null : courseName.trim(),
+          provider: provider.trim(),
+          certificate_reference: reference.trim() || null,
+          progress: 100,
+          completed_at: `${completedOn}T12:00:00.000Z`,
+          certificate_valid_to: validTo || null,
+        })
+        .select("id")
+        .single();
+      if (result.error || !result.data?.id) throw new Error("Training not confirmed");
+      setCourseId("");
+      setCourseName("");
+      setProvider("");
+      setReference("");
+      setCompletedOn("");
+      setValidTo("");
+      Alert.alert("Record saved", "Awaiting review. This is not verified Level 2+ evidence.");
+      refresh();
+    } catch {
+      Alert.alert("Could not confirm training", "Refresh evidence before trying again.");
+    } finally {
+      writeLock.current = false;
+      setSaving(false);
+    }
   };
 
   return (
     <ScrollView
       contentContainerStyle={styles.page}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load()} />}
+      refreshControl={<RefreshControl refreshing={status === "loading"} onRefresh={refresh} />}
     >
       <Text style={styles.eyebrow}>PEOPLE & EVIDENCE</Text>
       <Text style={styles.title}>Training & certificates</Text>
       <Text style={styles.intro}>
         Record completed UK food-safety training and keep renewal evidence inspection ready.
       </Text>
-      {manager && (
+      {status === "error" && (
+        <Text accessibilityRole="alert" style={styles.intro}>
+          Training evidence is unavailable. Pull to refresh before making qualification decisions.
+        </Text>
+      )}
+      {status === "loading" && <Text style={styles.intro}>Loading training evidence…</Text>}
+      {register && (
         <View style={styles.form}>
-          <Text style={styles.formTitle}>Add completed training</Text>
+          <Text style={styles.formTitle}>Level 2+ food hygiene evidence</Text>
+          <Text style={styles.intro}>
+            {register.canVerify ? "Company register" : "My qualification"} · {register.day} (UK date)
+          </Text>
+          <Text style={styles.detail}>
+            This is the business standard, not a universal legal certificate requirement. Verify
+            qualifications and record renewals in the web training register.
+          </Text>
+          {register.members.map((member) => (
+            <View key={member.id} style={styles.card}>
+              <Text style={styles.cardTitle}>{member.name}</Text>
+              <Text style={styles.detail}>{qualificationLabels[member.status]}</Text>
+              {member.qualification && (
+                <>
+                  <Text style={styles.detail}>Level {member.qualification.level} · {member.qualification.title}</Text>
+                  <Text style={styles.meta}>Provider expiry: {member.qualification.provider_expires_on ?? "Not specified"}</Text>
+                  <Text style={styles.meta}>Refresher due: {member.qualification.renewal_due_on}</Text>
+                </>
+              )}
+            </View>
+          ))}
+          {register.members.length === 0 && <Text style={styles.detail}>No visible active members.</Text>}
+        </View>
+      )}
+      {canRecord && (
+        <View style={styles.form}>
+          <Text style={styles.formTitle}>Add training record for review</Text>
           <Text style={styles.hint}>Staff member</Text>
           <View style={styles.chips}>
             {people.map((person) => (
@@ -183,7 +291,7 @@ export default function Training() {
             />
           </View>
           <Pressable disabled={saving} style={styles.primary} onPress={() => void save()}>
-            <Text style={styles.primaryText}>{saving ? "Saving…" : "Save verified training"}</Text>
+            <Text style={styles.primaryText}>{saving ? "Saving…" : "Save for review"}</Text>
           </Pressable>
         </View>
       )}
@@ -196,21 +304,9 @@ export default function Training() {
       {visibleRecords.map((record) => {
         const course = courses.find((item) => item.id === record.course_id);
         const person = people.find((item) => item.id === record.user_id);
-        const days = daysUntil(record.certificate_valid_to);
-        const status =
-          days === null
-            ? "No renewal date"
-            : days < 0
-              ? `Expired ${Math.abs(days)}d ago`
-              : days <= 30
-                ? `Due in ${days}d`
-                : "Current";
+        const recordStatus = trainingCertificateState(record, today, horizon);
         const statusStyle =
-          days !== null && days < 0
-            ? styles.red
-            : days !== null && days <= 30
-              ? styles.amber
-              : styles.green;
+          recordStatus === "Recorded expiry beyond 30 days" ? styles.green : styles.amber;
         return (
           <View key={record.id} style={styles.card}>
             <View style={styles.cardHeader}>
@@ -222,7 +318,7 @@ export default function Training() {
                   <Text style={styles.meta}>{person?.full_name || "Unnamed staff member"}</Text>
                 )}
               </View>
-              <Text style={[styles.badge, statusStyle]}>{status}</Text>
+              <Text style={[styles.badge, statusStyle]}>{recordStatus}</Text>
             </View>
             <Text style={styles.detail}>
               {record.provider || "Provider not recorded"}
@@ -231,14 +327,14 @@ export default function Training() {
             <Text style={styles.meta}>
               Completed{" "}
               {record.completed_at
-                ? new Date(record.completed_at).toLocaleDateString("en-GB")
+                ? new Date(record.completed_at).toLocaleDateString("en-GB", { timeZone: "Europe/London" })
                 : "not recorded"}{" "}
-              · {record.verified_at ? "manager verified" : "awaiting verification"}
+              · {record.verified_at && record.verified_by ? "manager verified" : "awaiting verification"}
             </Text>
           </View>
         );
       })}
-      {!refreshing && visibleRecords.length === 0 && (
+      {status === "ready" && visibleRecords.length === 0 && (
         <Text style={styles.empty}>No training records yet.</Text>
       )}
       <Text style={styles.disclaimer}>
