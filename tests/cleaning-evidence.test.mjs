@@ -8,14 +8,26 @@ const source = await read("src/lib/cleaning-evidence.ts");
 const code = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { latestCleaningCompletions, cleaningContactMinutes, validCleaningNote, cleaningResultLabel } =
-  await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
+const {
+  latestCleaningCompletions,
+  cleaningContactMinutes,
+  validCleaningNote,
+  cleaningResultLabel,
+} = await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
 
 test("newest cleaning outcome wins, including a later issue after a satisfactory result", () => {
   const base = { task_id: "task", notes: null, idempotency_key: null };
   const older = { ...base, id: "a", completed_at: "2026-12-02T09:00:00Z", result: "satisfactory" };
-  const newer = { ...base, id: "b", completed_at: "2026-12-02T12:00:00Z", result: "issue_reported" };
-  for (const rows of [[older, newer], [newer, older]]) {
+  const newer = {
+    ...base,
+    id: "b",
+    completed_at: "2026-12-02T12:00:00Z",
+    result: "issue_reported",
+  };
+  for (const rows of [
+    [older, newer],
+    [newer, older],
+  ]) {
     assert.equal(latestCleaningCompletions(rows).get("task"), newer);
   }
   assert.equal(cleaningResultLabel(newer.result), "Issue reported");

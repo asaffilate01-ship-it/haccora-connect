@@ -220,7 +220,11 @@ function SiteCleaning() {
         .single();
       if (error || !data?.id) throw new Error("Cleaning evidence not confirmed");
       setNotes((previous) => ({ ...previous, [task.id]: "" }));
-      setMessage(result === "issue_reported" ? "Issue saved. Follow the corrective procedure." : "Cleaning evidence saved.");
+      setMessage(
+        result === "issue_reported"
+          ? "Issue saved. Follow the corrective procedure."
+          : "Cleaning evidence saved.",
+      );
     });
   };
 
@@ -250,12 +254,19 @@ function SiteCleaning() {
       </header>
       <section className="surface flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
         <div>
-          <p className="font-semibold">{user?.location} · {day} (UK date)</p>
+          <p className="font-semibold">
+            {user?.location} · {day} (UK date)
+          </p>
           <p className="text-xs text-muted-foreground">
             Shared methods apply to this kitchen; completion records are for this site only.
           </p>
         </div>
-        <button type="button" disabled={!!busy || loading} className="btn-secondary min-h-11" onClick={() => void load()}>
+        <button
+          type="button"
+          disabled={!!busy || loading}
+          className="btn-secondary min-h-11"
+          onClick={() => void load()}
+        >
           Refresh evidence
         </button>
       </section>
@@ -324,7 +335,9 @@ function SiteCleaning() {
         </section>
       )}
       {message && (
-        <p role="status" className="surface p-3 text-sm">{message}</p>
+        <p role="status" className="surface p-3 text-sm">
+          {message}
+        </p>
       )}
       {loadError && (
         <p role="alert" className="surface p-4 text-sm">
@@ -397,19 +410,38 @@ function SiteCleaning() {
                       />
                     </label>
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" disabled={!!busy} onClick={() => void complete(task, "satisfactory")} className="btn-secondary min-h-11">
+                      <button
+                        type="button"
+                        disabled={!!busy}
+                        onClick={() => void complete(task, "satisfactory")}
+                        className="btn-secondary min-h-11"
+                      >
                         <CheckCircle2 size={14} /> Satisfactory
                       </button>
-                      <button type="button" disabled={!!busy} onClick={() => void complete(task, "recleaned")} className="btn-secondary min-h-11">
+                      <button
+                        type="button"
+                        disabled={!!busy}
+                        onClick={() => void complete(task, "recleaned")}
+                        className="btn-secondary min-h-11"
+                      >
                         Recleaned
                       </button>
-                      <button type="button" disabled={!!busy} onClick={() => void complete(task, "issue_reported")} className="btn-secondary min-h-11">
+                      <button
+                        type="button"
+                        disabled={!!busy}
+                        onClick={() => void complete(task, "issue_reported")}
+                        className="btn-secondary min-h-11"
+                      >
                         Report issue
                       </button>
                     </div>
                     <p className="text-xs text-muted-foreground">
                       Follow the approved method and contact time. Recleaning and issue reports
-                      require a note; use <Link to="/app/control-centre" className="underline">corrective actions</Link> to review unresolved risks.
+                      require a note; use{" "}
+                      <Link to="/app/control-centre" className="underline">
+                        corrective actions
+                      </Link>{" "}
+                      to review unresolved risks.
                     </p>
                   </div>
                 )}
