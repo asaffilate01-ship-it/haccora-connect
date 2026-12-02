@@ -24,7 +24,8 @@ export const routineSteps: RoutineStep[] = [
     id: "probe",
     phase: "open",
     label: "Probe and calibration",
-    guidance: "Check that the probe is suitable, working, clean and within its calibration schedule.",
+    guidance:
+      "Check that the probe is suitable, working, clean and within its calibration schedule.",
     to: "/app/calibration",
     nav: "calibration",
   },
@@ -76,7 +77,8 @@ export const routineSteps: RoutineStep[] = [
     id: "food",
     phase: "service",
     label: "Food temperature controls",
-    guidance: "Review cooking, reheating, cooling and holding evidence against the approved method.",
+    guidance:
+      "Review cooking, reheating, cooling and holding evidence against the approved method.",
     to: "/app/temperature",
     nav: "temperature",
   },

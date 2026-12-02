@@ -90,21 +90,40 @@ function SiteTemperature() {
   }, [organizationId, locationId]);
   useEffect(() => {
     void load();
-    return () => { generation.current += 1; };
+    return () => {
+      generation.current += 1;
+    };
   }, [load]);
 
   const submit = async () => {
-    if (!user || !canWrite || !organizationId || !locationId || saving.current || loading || loadError) return;
+    if (
+      !user ||
+      !canWrite ||
+      !organizationId ||
+      !locationId ||
+      saving.current ||
+      loading ||
+      loadError
+    )
+      return;
     const v = readNumber(value);
     if (v === null) {
       setErr("Enter an actual decimal reading between -100 and 300 °C.");
       return;
     }
-    if (!subject.trim() || (custom && (!min.trim() && !max.trim() || min.trim() && lower === null || max.trim() && upper === null)) || (lower !== null && upper !== null && lower > upper)) {
+    if (
+      !subject.trim() ||
+      (custom &&
+        ((!min.trim() && !max.trim()) ||
+          (min.trim() && lower === null) ||
+          (max.trim() && upper === null))) ||
+      (lower !== null && upper !== null && lower > upper)
+    ) {
       setErr("Enter the food, batch or equipment and valid site-approved limits.");
       return;
     }
-    const status = (lower !== null && v < lower) || (upper !== null && v > upper) ? "out_of_range" : "in_range";
+    const status =
+      (lower !== null && v < lower) || (upper !== null && v > upper) ? "out_of_range" : "in_range";
     if ((custom || status === "out_of_range") && note.trim().length < 12) {
       setErr("Record the approved method, time evidence or corrective action in the note.");
       return;
@@ -113,18 +132,22 @@ function SiteTemperature() {
     setBusy(true);
     setErr(null);
     try {
-      const { data, error } = await supabase.from("temperature_logs").insert({
-        user_id: user.id,
-        organization_id: organizationId,
-        location_id: locationId,
-        location: `${preset.name}: ${subject.trim()}`,
-        reading: v,
-        target_min: lower,
-        target_max: upper,
-        status,
-        note: note.trim() || null,
-        logged_at: new Date().toISOString(),
-      }).select("id").single();
+      const { data, error } = await supabase
+        .from("temperature_logs")
+        .insert({
+          user_id: user.id,
+          organization_id: organizationId,
+          location_id: locationId,
+          location: `${preset.name}: ${subject.trim()}`,
+          reading: v,
+          target_min: lower,
+          target_max: upper,
+          status,
+          note: note.trim() || null,
+          logged_at: new Date().toISOString(),
+        })
+        .select("id")
+        .single();
       if (error || !data?.id) throw new Error("Not confirmed");
       setValue("");
       setNote("");
@@ -172,8 +195,20 @@ function SiteTemperature() {
           />
           {custom && (
             <>
-              <input aria-label="Site-approved minimum Celsius" value={min} onChange={(e) => setMin(e.target.value)} placeholder="Minimum °C (if applicable)" className="field" />
-              <input aria-label="Site-approved maximum Celsius" value={max} onChange={(e) => setMax(e.target.value)} placeholder="Maximum °C (if applicable)" className="field" />
+              <input
+                aria-label="Site-approved minimum Celsius"
+                value={min}
+                onChange={(e) => setMin(e.target.value)}
+                placeholder="Minimum °C (if applicable)"
+                className="field"
+              />
+              <input
+                aria-label="Site-approved maximum Celsius"
+                value={max}
+                onChange={(e) => setMax(e.target.value)}
+                placeholder="Maximum °C (if applicable)"
+                className="field"
+              />
             </>
           )}
           <input
@@ -215,15 +250,23 @@ function SiteTemperature() {
       )}
 
       <p className="text-xs text-muted-foreground">
-        {custom ? "Use the limits and time criteria validated for this product and process." : `Recorded target: ${lower ?? "no minimum"} to ${upper ?? "no maximum"} °C. Confirm suitability for this site.`}
+        {custom
+          ? "Use the limits and time criteria validated for this product and process."
+          : `Recorded target: ${lower ?? "no minimum"} to ${upper ?? "no maximum"} °C. Confirm suitability for this site.`}
       </p>
       {loadError && (
         <div role="alert" className="surface space-y-2 p-4 text-sm">
           <p>Temperature records could not be loaded.</p>
-          <button type="button" onClick={() => void load()} className="btn-secondary min-h-11">Retry loading</button>
+          <button type="button" onClick={() => void load()} className="btn-secondary min-h-11">
+            Retry loading
+          </button>
         </div>
       )}
-      {!loading && !loadError && <p className="text-xs text-muted-foreground">Showing {rows.length} of {total} visible readings.</p>}
+      {!loading && !loadError && (
+        <p className="text-xs text-muted-foreground">
+          Showing {rows.length} of {total} visible readings.
+        </p>
+      )}
       {err && (
         <div className="rounded-lg bg-destructive/10 text-destructive text-sm px-3 py-2">{err}</div>
       )}

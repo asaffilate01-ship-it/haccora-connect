@@ -15,9 +15,18 @@ const { routineSteps, routineTitle, routineKey } = await import(
 test("routine reviews have stable, distinct site and day identities", () => {
   assert.equal(new Set(routineSteps.map(routineTitle)).size, routineSteps.length);
   const step = routineSteps[0];
-  assert.notEqual(routineKey("site-a", "2026-12-02", step), routineKey("site-b", "2026-12-02", step));
-  assert.notEqual(routineKey("site-a", "2026-12-02", step), routineKey("site-a", "2026-12-03", step));
-  assert.deepEqual([...new Set(routineSteps.map((step) => step.phase))], ["open", "service", "close"]);
+  assert.notEqual(
+    routineKey("site-a", "2026-12-02", step),
+    routineKey("site-b", "2026-12-02", step),
+  );
+  assert.notEqual(
+    routineKey("site-a", "2026-12-02", step),
+    routineKey("site-a", "2026-12-03", step),
+  );
+  assert.deepEqual(
+    [...new Set(routineSteps.map((step) => step.phase))],
+    ["open", "service", "close"],
+  );
 });
 
 test("daily reviews require scoped persisted evidence, not optimistic check toggles", async () => {

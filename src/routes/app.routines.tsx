@@ -3,7 +3,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { canAccess, useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { operationalDate, operationalDay } from "@/lib/operational-day";
-import { routineKey, routineSteps, routineTitle, type RoutinePhase, type RoutineStep } from "@/lib/kitchen-routines";
+import {
+  routineKey,
+  routineSteps,
+  routineTitle,
+  type RoutinePhase,
+  type RoutineStep,
+} from "@/lib/kitchen-routines";
 
 export const Route = createFileRoute("/app/routines")({ component: RoutinesPage });
 
@@ -19,9 +25,7 @@ function RoutinesPage() {
   if (!user?.organizationId || !user.locationId) {
     return <p className="p-5 text-sm">Select a kitchen to review its daily routine.</p>;
   }
-  return (
-    <SiteRoutine key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`} />
-  );
+  return <SiteRoutine key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`} />;
 }
 
 function SiteRoutine() {
@@ -70,14 +74,17 @@ function SiteRoutine() {
       setReviews(result.data);
       setLoadedDay(day);
     } catch {
-      if (request === requestId.current) setError("Routine records unavailable. Refresh before recording.");
+      if (request === requestId.current)
+        setError("Routine records unavailable. Refresh before recording.");
     } finally {
       if (request === requestId.current) setLoading(false);
     }
   }, [organizationId, locationId, day]);
   useEffect(() => {
     void load();
-    return () => { requestId.current += 1; };
+    return () => {
+      requestId.current += 1;
+    };
   }, [load]);
   useEffect(() => {
     const checkDay = () => setDay(operationalDate(new Date(), "Europe/London"));
@@ -92,9 +99,17 @@ function SiteRoutine() {
     reviews.find((item) => item.title === routineTitle(step) && item.note?.trim());
   const record = async () => {
     if (
-      !user || !organizationId || !locationId || user.role === "inspector" ||
-      !ready || !selected || lock.current || note.trim().length < 12 || reviewFor(selected)
-    ) return;
+      !user ||
+      !organizationId ||
+      !locationId ||
+      user.role === "inspector" ||
+      !ready ||
+      !selected ||
+      lock.current ||
+      note.trim().length < 12 ||
+      reviewFor(selected)
+    )
+      return;
     if (day !== operationalDate(new Date(), "Europe/London")) {
       setError("The UK operating date changed. Refresh before saving.");
       return;
@@ -143,23 +158,38 @@ function SiteRoutine() {
             {user.location} · {day} (UK date). Confirm only controls you have actually reviewed.
           </p>
         </div>
-        <button type="button" disabled={busy || loading} onClick={() => void load()} className="btn-secondary min-h-11">
+        <button
+          type="button"
+          disabled={busy || loading}
+          onClick={() => void load()}
+          className="btn-secondary min-h-11"
+        >
           Refresh evidence
         </button>
       </header>
       <section className="surface space-y-2 p-4">
         <p className="font-semibold">
-          {ready ? `${routineSteps.filter(reviewFor).length} of ${routineSteps.length} reviews recorded` : "Review evidence unavailable"}
+          {ready
+            ? `${routineSteps.filter(reviewFor).length} of ${routineSteps.length} reviews recorded`
+            : "Review evidence unavailable"}
         </p>
         <p className="text-xs text-muted-foreground">
-          These are review attestations, not proof that every task or critical limit has passed.
-          Use actual readings, cleaning completions and site-approved methods in the linked registers.
+          These are review attestations, not proof that every task or critical limit has passed. Use
+          actual readings, cleaning completions and site-approved methods in the linked registers.
           Where a control is not applicable, document the reason against the approved site method.
           Previous one-tap routine records are retained separately.
         </p>
       </section>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {message && <p role="status" className="text-sm">{message}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {message && (
+        <p role="status" className="text-sm">
+          {message}
+        </p>
+      )}
       <div className="grid grid-cols-3 gap-2">
         {phases.map((item) => (
           <button
@@ -167,7 +197,11 @@ function SiteRoutine() {
             key={item.id}
             aria-pressed={phase === item.id}
             disabled={busy}
-            onClick={() => { setPhase(item.id); setSelected(null); setNote(""); }}
+            onClick={() => {
+              setPhase(item.id);
+              setSelected(null);
+              setNote("");
+            }}
             className={`min-h-12 rounded-xl border p-3 text-sm font-semibold ${phase === item.id ? "border-primary bg-primary/10" : "border-border"}`}
           >
             {item.label}
@@ -175,45 +209,70 @@ function SiteRoutine() {
         ))}
       </div>
       <div className="space-y-3">
-        {routineSteps.filter((step) => step.phase === phase).map((step) => {
-          const saved = ready ? reviewFor(step) : undefined;
-          const linked = step.to && step.nav && canAccess(user.role, step.nav, user.inspectorScopes);
-          return (
-            <article key={step.id} className="surface space-y-3 p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <h2 className="font-semibold">{step.label}</h2>
-                <span className="text-xs font-semibold">
-                  {!ready ? "Unavailable" : saved ? "Review recorded" : "Needs review"}
-                </span>
-              </div>
-              <p className="text-sm text-muted-foreground">{step.guidance}</p>
-              {saved && <p className="break-words text-sm">{saved.note}</p>}
-              <div className="flex flex-wrap gap-2">
-                {linked && <Link to={step.to as never} className="btn-secondary min-h-11">Open source register</Link>}
-                {user.role !== "inspector" && !saved && (
-                  <button type="button" disabled={!ready || busy} className="btn-secondary min-h-11" onClick={() => { setSelected(step); setNote(""); }}>
-                    Record review
-                  </button>
-                )}
-              </div>
-              {selected?.id === step.id && !saved && (
-                <div className="space-y-2 rounded-lg border border-border p-3">
-                  <label className="block text-sm">
-                    Actual evidence reviewed, result and any action or not-applicable reason
-                    <textarea className="field mt-1 w-full" value={note} maxLength={2000} onChange={(event) => setNote(event.target.value)} />
-                  </label>
-                  <p className="text-xs text-muted-foreground">
-                    If unsafe, do not treat this review as permission to continue service. Record
-                    the exception in the source register and follow your corrective procedure.
-                  </p>
-                  <button type="button" disabled={busy || !ready || note.trim().length < 12} className="btn-primary min-h-11" onClick={() => void record()}>
-                    {busy ? "Saving…" : "Confirm review"}
-                  </button>
+        {routineSteps
+          .filter((step) => step.phase === phase)
+          .map((step) => {
+            const saved = ready ? reviewFor(step) : undefined;
+            const linked =
+              step.to && step.nav && canAccess(user.role, step.nav, user.inspectorScopes);
+            return (
+              <article key={step.id} className="surface space-y-3 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h2 className="font-semibold">{step.label}</h2>
+                  <span className="text-xs font-semibold">
+                    {!ready ? "Unavailable" : saved ? "Review recorded" : "Needs review"}
+                  </span>
                 </div>
-              )}
-            </article>
-          );
-        })}
+                <p className="text-sm text-muted-foreground">{step.guidance}</p>
+                {saved && <p className="break-words text-sm">{saved.note}</p>}
+                <div className="flex flex-wrap gap-2">
+                  {linked && (
+                    <Link to={step.to as never} className="btn-secondary min-h-11">
+                      Open source register
+                    </Link>
+                  )}
+                  {user.role !== "inspector" && !saved && (
+                    <button
+                      type="button"
+                      disabled={!ready || busy}
+                      className="btn-secondary min-h-11"
+                      onClick={() => {
+                        setSelected(step);
+                        setNote("");
+                      }}
+                    >
+                      Record review
+                    </button>
+                  )}
+                </div>
+                {selected?.id === step.id && !saved && (
+                  <div className="space-y-2 rounded-lg border border-border p-3">
+                    <label className="block text-sm">
+                      Actual evidence reviewed, result and any action or not-applicable reason
+                      <textarea
+                        className="field mt-1 w-full"
+                        value={note}
+                        maxLength={2000}
+                        onChange={(event) => setNote(event.target.value)}
+                      />
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      If unsafe, do not treat this review as permission to continue service. Record
+                      the exception in the source register and follow your corrective procedure.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={busy || !ready || note.trim().length < 12}
+                      className="btn-primary min-h-11"
+                      onClick={() => void record()}
+                    >
+                      {busy ? "Saving…" : "Confirm review"}
+                    </button>
+                  </div>
+                )}
+              </article>
+            );
+          })}
       </div>
     </div>
   );
