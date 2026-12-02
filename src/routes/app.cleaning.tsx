@@ -1,8 +1,18 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Loader2, Plus, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { useAuth } from "@/lib/auth";
+import { readEvidencePages } from "@/lib/evidence-pages";
+import { operationalDate, operationalDay } from "@/lib/operational-day";
+import {
+  cleaningContactMinutes,
+  cleaningResultLabel,
+  latestCleaningCompletions,
+  validCleaningNote,
+  type CleaningCompletion,
+  type CleaningResult,
+} from "@/lib/cleaning-evidence";
 
 export const Route = createFileRoute("/app/cleaning")({ component: CleaningPage });
 type Task = {
@@ -15,19 +25,31 @@ type Task = {
   colour_code: string | null;
   active: boolean;
 };
-type Completion = {
-  task_id: string | null;
-  completed_at: string;
-  result: string;
-  notes: string | null;
-};
 const frequencies = ["each_shift", "daily", "weekly", "monthly", "as_needed"];
 
 function CleaningPage() {
   const { user } = useAuth();
+  if (!user?.organizationId || !user.locationId) {
+    return <p className="p-5 text-sm">Select a kitchen to review its cleaning schedule.</p>;
+  }
+  return <SiteCleaning key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`} />;
+}
+
+function SiteCleaning() {
+  const { user } = useAuth();
+  const organizationId = user?.organizationId;
+  const locationId = user?.locationId;
   const manager = user?.role === "owner" || user?.role === "manager";
+  const canRecord = user?.role !== "inspector" && user?.serviceStatus === "active";
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [completions, setCompletions] = useState<Completion[]>([]);
+  const [completions, setCompletions] = useState<CleaningCompletion[]>([]);
+  const [day, setDay] = useState(() => operationalDate(new Date(), "Europe/London"));
+  const [loadedDay, setLoadedDay] = useState("");
+  const [loadError, setLoadError] = useState(false);
+  const [message, setMessage] = useState("");
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const requestId = useRef(0);
+  const writeLock = useRef(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -40,72 +62,166 @@ function CleaningPage() {
     frequency: "daily",
     colour: "",
   });
+  const ready = !loading && !loadError && loadedDay === day;
   const load = useCallback(async () => {
+    const request = ++requestId.current;
+    const isCurrent = () => request === requestId.current;
     setLoading(true);
-    const [taskResult, completionResult] = await Promise.all([
-      supabase.from("cleaning_tasks").select("*").eq("active", true).order("area"),
-      supabase
-        .from("cleaning_completions")
-        .select("task_id,completed_at,result,notes")
-        .order("completed_at", { ascending: false })
-        .limit(200),
-    ]);
-    setTasks((taskResult.data ?? []) as Task[]);
-    setCompletions((completionResult.data ?? []) as Completion[]);
-    setError(taskResult.error?.message ?? completionResult.error?.message ?? null);
-    setLoading(false);
-  }, []);
+    setLoadError(false);
+    setLoadedDay("");
+    setTasks([]);
+    setCompletions([]);
+    try {
+      if (!organizationId || !locationId) throw new Error("Workspace required");
+      const period = operationalDay(new Date(day + "T12:00:00Z"), "Europe/London");
+      const [taskRows, completionRows] = await Promise.all([
+        readEvidencePages<Task>(
+          (from, to) =>
+            supabase
+              .from("cleaning_tasks")
+              .select("*", { count: "exact" })
+              .eq("organization_id", organizationId)
+              .or(`location_id.eq.${locationId},location_id.is.null`)
+              .eq("active", true)
+              .order("area")
+              .order("id")
+              .range(from, to),
+          (row) => row.id,
+          isCurrent,
+        ),
+        readEvidencePages<CleaningCompletion>(
+          (from, to) =>
+            supabase
+              .from("cleaning_completions")
+              .select("id,task_id,completed_at,result,notes,idempotency_key", { count: "exact" })
+              .eq("organization_id", organizationId)
+              .eq("location_id", locationId)
+              .gte("completed_at", period.start)
+              .lt("completed_at", period.end)
+              .order("completed_at", { ascending: false })
+              .order("id")
+              .range(from, to),
+          (row) => row.id,
+          isCurrent,
+        ),
+      ]);
+      if (!isCurrent()) return;
+      latestCleaningCompletions(completionRows);
+      setTasks(taskRows);
+      setCompletions(completionRows);
+      setLoadedDay(day);
+    } catch {
+      if (isCurrent()) setLoadError(true);
+    } finally {
+      if (isCurrent()) setLoading(false);
+    }
+  }, [organizationId, locationId, day]);
   useEffect(() => {
     void load();
+    return () => {
+      requestId.current += 1;
+    };
   }, [load]);
-  const latest = useMemo(
-    () => new Map(completions.map((row) => [row.task_id, row])),
-    [completions],
-  );
+  useEffect(() => {
+    const checkDay = () => setDay(operationalDate(new Date(), "Europe/London"));
+    const timer = window.setInterval(checkDay, 60_000);
+    window.addEventListener("focus", checkDay);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", checkDay);
+    };
+  }, []);
+  const latest = useMemo(() => latestCleaningCompletions(completions), [completions]);
+
+  const write = async (id: string, task: () => Promise<void>) => {
+    if (!ready || writeLock.current || !canRecord) return;
+    if (day !== operationalDate(new Date(), "Europe/London")) {
+      setError("The UK operating day changed. Refresh before recording.");
+      return;
+    }
+    writeLock.current = true;
+    setBusy(id);
+    setError(null);
+    setMessage("");
+    try {
+      await task();
+      await load();
+    } catch {
+      await load();
+      setError("The change was not confirmed. Check refreshed evidence before retrying.");
+    } finally {
+      writeLock.current = false;
+      setBusy(null);
+    }
+  };
 
   const addTask = async () => {
-    if (!user?.organizationId || form.area.trim().length < 2 || form.instruction.trim().length < 3)
-      return setError("Area and cleaning instruction are required.");
-    setBusy("new");
-    const contact = form.contact ? Number(form.contact) : null;
-    const { error: saveError } = await supabase.from("cleaning_tasks").insert({
-      organization_id: user.organizationId,
-      location_id: user.locationId,
-      area: form.area.trim(),
-      instruction: form.instruction.trim(),
-      chemical: form.chemical.trim() || null,
-      contact_minutes: contact,
-      frequency: form.frequency,
-      colour_code: form.colour.trim() || null,
-      created_by: user.id,
+    if (!user || !organizationId || !locationId || !manager) return;
+    if (form.area.trim().length < 2 || form.instruction.trim().length < 3) {
+      setError("Area and cleaning instruction are required.");
+      return;
+    }
+    const contact = form.contact.trim() ? cleaningContactMinutes(form.contact) : null;
+    if (form.contact.trim() && contact === null) {
+      setError("Contact time must be a whole number from 0 to 1440 minutes.");
+      return;
+    }
+    await write("new", async () => {
+      const { data, error } = await supabase
+        .from("cleaning_tasks")
+        .insert({
+          organization_id: organizationId,
+          location_id: locationId,
+          area: form.area.trim(),
+          instruction: form.instruction.trim(),
+          chemical: form.chemical.trim() || null,
+          contact_minutes: contact,
+          frequency: form.frequency,
+          colour_code: form.colour.trim() || null,
+          created_by: user.id,
+        })
+        .select("id")
+        .single();
+      if (error || !data?.id) throw new Error("Task not confirmed");
+      setForm({
+        area: "",
+        instruction: "",
+        chemical: "",
+        contact: "",
+        frequency: "daily",
+        colour: "",
+      });
+      setOpen(false);
+      setMessage("Cleaning method saved to this kitchen.");
     });
-    setBusy(null);
-    if (saveError) return setError(saveError.message);
-    setForm({
-      area: "",
-      instruction: "",
-      chemical: "",
-      contact: "",
-      frequency: "daily",
-      colour: "",
-    });
-    setOpen(false);
-    await load();
   };
-  const complete = async (task: Task) => {
-    if (!user?.organizationId) return;
-    setBusy(task.id);
-    const { error: saveError } = await supabase.from("cleaning_completions").insert({
-      organization_id: user.organizationId,
-      location_id: user.locationId,
-      task_id: task.id,
-      task_area_snapshot: task.area,
-      completed_by: user.id,
-      result: "satisfactory",
+  const complete = async (task: Task, result: CleaningResult) => {
+    if (!user || !organizationId || !locationId || !tasks.some((row) => row.id === task.id)) return;
+    const note = notes[task.id] ?? "";
+    if (!validCleaningNote(result, note)) {
+      setError("Describe the issue or recleaning action in at least 10 characters.");
+      return;
+    }
+    await write(task.id, async () => {
+      const { data, error } = await supabase
+        .from("cleaning_completions")
+        .insert({
+          organization_id: organizationId,
+          location_id: locationId,
+          task_id: task.id,
+          task_area_snapshot: task.area,
+          completed_by: user.id,
+          completed_at: new Date().toISOString(),
+          idempotency_key: crypto.randomUUID(),
+          result,
+          notes: note.trim() || null,
+        })
+        .select("id")
+        .single();
+      if (error || !data?.id) throw new Error("Cleaning evidence not confirmed");
+      setNotes((previous) => ({ ...previous, [task.id]: "" }));
+      setMessage(result === "issue_reported" ? "Issue saved. Follow the corrective procedure." : "Cleaning evidence saved.");
     });
-    setBusy(null);
-    if (saveError) return setError(saveError.message);
-    await load();
   };
 
   return (
@@ -121,8 +237,9 @@ function CleaningPage() {
             completion evidence.
           </p>
         </div>
-        {manager && (
+        {manager && canRecord && (
           <button
+            disabled={!ready || !!busy}
             onClick={() => setOpen((value) => !value)}
             className="rounded-lg bg-slate-950 px-4 py-2 text-xs font-extrabold text-white"
           >
@@ -131,36 +248,56 @@ function CleaningPage() {
           </button>
         )}
       </header>
-      {open && (
+      <section className="surface flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
+        <div>
+          <p className="font-semibold">{user?.location} · {day} (UK date)</p>
+          <p className="text-xs text-muted-foreground">
+            Shared methods apply to this kitchen; completion records are for this site only.
+          </p>
+        </div>
+        <button type="button" disabled={!!busy || loading} className="btn-secondary min-h-11" onClick={() => void load()}>
+          Refresh evidence
+        </button>
+      </section>
+      {open && manager && canRecord && (
         <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-3">
           <input
             className="rounded-lg border px-3 py-2 text-xs"
             value={form.area}
             onChange={(e) => setForm({ ...form, area: e.target.value })}
+            aria-label="Area or equipment"
+            maxLength={160}
             placeholder="Area or equipment"
           />
           <input
             className="rounded-lg border px-3 py-2 text-xs md:col-span-2"
             value={form.instruction}
             onChange={(e) => setForm({ ...form, instruction: e.target.value })}
+            aria-label="Approved cleaning method"
+            maxLength={2000}
             placeholder="Approved cleaning method"
           />
           <input
             className="rounded-lg border px-3 py-2 text-xs"
             value={form.chemical}
             onChange={(e) => setForm({ ...form, chemical: e.target.value })}
+            aria-label="Approved chemical"
             placeholder="Approved chemical (optional)"
           />
           <input
             className="rounded-lg border px-3 py-2 text-xs"
             type="number"
             min="0"
+            max="1440"
+            step="1"
+            aria-label="Chemical contact minutes"
             value={form.contact}
             onChange={(e) => setForm({ ...form, contact: e.target.value })}
             placeholder="Contact minutes"
           />
           <select
             className="rounded-lg border px-3 py-2 text-xs"
+            aria-label="Cleaning frequency"
             value={form.frequency}
             onChange={(e) => setForm({ ...form, frequency: e.target.value })}
           >
@@ -174,10 +311,11 @@ function CleaningPage() {
             className="rounded-lg border px-3 py-2 text-xs"
             value={form.colour}
             onChange={(e) => setForm({ ...form, colour: e.target.value })}
+            aria-label="Colour code"
             placeholder="Colour code (optional)"
           />
           <button
-            disabled={busy === "new"}
+            disabled={!!busy || !ready}
             onClick={() => void addTask()}
             className="rounded-lg bg-red-700 px-4 py-2 text-xs font-extrabold text-white md:col-span-2"
           >
@@ -185,17 +323,29 @@ function CleaningPage() {
           </button>
         </section>
       )}
+      {message && (
+        <p role="status" className="surface p-3 text-sm">{message}</p>
+      )}
+      {loadError && (
+        <p role="alert" className="surface p-4 text-sm">
+          Cleaning evidence is unavailable or incomplete. Refresh before recording results.
+        </p>
+      )}
       {error && (
         <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs font-bold text-red-800">
           {error}
         </p>
       )}
+      <p className="text-xs text-muted-foreground">
+        Today’s records do not determine weekly, monthly or per-shift due status. A recorded result
+        is not automatic sign-off of the cleaning schedule.
+      </p>
       {loading ? (
         <div className="p-10 text-center text-xs text-slate-500">
           <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />
           Loading schedule…
         </div>
-      ) : (
+      ) : !ready ? null : (
         <section className="grid gap-3 md:grid-cols-2">
           {tasks.map((task) => {
             const last = latest.get(task.id);
@@ -216,8 +366,8 @@ function CleaningPage() {
                   </div>
                   <p className="max-w-32 text-right text-[9px] leading-4 text-slate-500">
                     {last
-                      ? `Last: ${new Date(last.completed_at).toLocaleString("en-GB")}`
-                      : "Not completed"}
+                      ? `Today: ${new Date(last.completed_at).toLocaleTimeString("en-GB", { timeZone: "Europe/London" })}`
+                      : "No result today"}
                   </p>
                 </div>
                 <p className="mt-3 text-xs leading-5 text-slate-700">{task.instruction}</p>
@@ -228,14 +378,41 @@ function CleaningPage() {
                     : ""}
                   {task.colour_code ? ` · ${task.colour_code}` : ""}
                 </p>
-                <button
-                  disabled={busy === task.id}
-                  onClick={() => void complete(task)}
-                  className="mt-3 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-extrabold text-white"
-                >
-                  <CheckCircle2 className="mr-1 inline h-4 w-4" />
-                  {busy === task.id ? "Saving…" : "Complete task"}
-                </button>
+                <p className="mt-3 text-sm font-semibold">
+                  {last ? cleaningResultLabel(last.result) : "No evidence recorded today"}
+                </p>
+                {last?.notes && <p className="mt-1 break-words text-xs">{last.notes}</p>}
+                {canRecord && (
+                  <div className="mt-3 space-y-2">
+                    <label className="block text-sm">
+                      Actual outcome or corrective action
+                      <textarea
+                        className="field mt-1 w-full"
+                        value={notes[task.id] ?? ""}
+                        maxLength={2000}
+                        disabled={!!busy}
+                        onChange={(event) =>
+                          setNotes((previous) => ({ ...previous, [task.id]: event.target.value }))
+                        }
+                      />
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" disabled={!!busy} onClick={() => void complete(task, "satisfactory")} className="btn-secondary min-h-11">
+                        <CheckCircle2 size={14} /> Satisfactory
+                      </button>
+                      <button type="button" disabled={!!busy} onClick={() => void complete(task, "recleaned")} className="btn-secondary min-h-11">
+                        Recleaned
+                      </button>
+                      <button type="button" disabled={!!busy} onClick={() => void complete(task, "issue_reported")} className="btn-secondary min-h-11">
+                        Report issue
+                      </button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Follow the approved method and contact time. Recleaning and issue reports
+                      require a note; use <Link to="/app/control-centre" className="underline">corrective actions</Link> to review unresolved risks.
+                    </p>
+                  </div>
+                )}
               </article>
             );
           })}

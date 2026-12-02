@@ -1,5 +1,5 @@
 import { Redirect } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Pressable,
@@ -13,6 +13,16 @@ import {
 import { enqueue } from "@/lib/offline-queue";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
+import { useFocusedEvidence } from "@/lib/use-focused-evidence";
+import { readEvidencePages } from "@/lib/evidence-pages";
+import { operationalDay, operationalDate } from "@/lib/operational-day";
+import {
+  cleaningResultLabel,
+  latestCleaningCompletions,
+  validCleaningNote,
+  type CleaningCompletion,
+  type CleaningResult,
+} from "@/lib/cleaning-evidence";
 
 type Task = {
   id: string;
@@ -23,51 +33,85 @@ type Task = {
   frequency: string;
   colour_code: string | null;
 };
-type Completion = { task_id: string | null; completed_at: string; result: string };
 
 export default function Cleaning() {
-  const { session, organizationId, locationId, loading, role } = useSession();
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [completions, setCompletions] = useState<Completion[]>([]);
-  const [notes, setNotes] = useState<Record<string, string>>({});
-  const [refreshing, setRefreshing] = useState(false);
-  const [busy, setBusy] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    setRefreshing(true);
-    const [taskResult, completionResult] = await Promise.all([
-      supabase
-        .from("cleaning_tasks")
-        .select("id,area,instruction,chemical,contact_minutes,frequency,colour_code")
-        .eq("active", true)
-        .order("area"),
-      supabase
-        .from("cleaning_completions")
-        .select("task_id,completed_at,result")
-        .order("completed_at", { ascending: false })
-        .limit(100),
-    ]);
-    setTasks((taskResult.data ?? []) as Task[]);
-    setCompletions((completionResult.data ?? []) as Completion[]);
-    setRefreshing(false);
-  }, []);
-  useEffect(() => {
-    if (session) void load();
-  }, [load, session]);
-  const latest = useMemo(
-    () => new Map(completions.map((row) => [row.task_id, row])),
-    [completions],
-  );
+  const { session, organizationId, locationId, loading, role, workspaceReady, serviceStatus } =
+    useSession();
   if (loading) return null;
   if (!session) return <Redirect href="/login" />;
+  if (!workspaceReady || !organizationId || !locationId) return <Redirect href="/onboarding" />;
+  if (serviceStatus !== "active") return <Redirect href="/account-status" />;
   if (role === "inspector") return <Redirect href="/inspection-readiness" />;
+  return <SiteCleaning key={`${session.user.id}:${organizationId}:${locationId}:${role}`} />;
+}
 
-  const complete = async (task: Task, result: "satisfactory" | "recleaned" | "issue_reported") => {
-    if (!organizationId) return;
-    if (result === "issue_reported" && (notes[task.id] || "").trim().length < 3)
-      return Alert.alert("Describe the issue", "Record the problem and immediate action.");
+function SiteCleaning() {
+  const { session, organizationId, locationId } = useSession();
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [queued, setQueued] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const lock = useRef(false);
+  const load = useCallback(async (isCurrent: () => boolean) => {
+    if (!organizationId || !locationId) throw new Error("Workspace required");
+    const period = operationalDay(new Date(), "Europe/London");
+    const [tasks, completions] = await Promise.all([
+      readEvidencePages<Task>(
+        (from, to) =>
+          supabase
+            .from("cleaning_tasks")
+            .select("id,area,instruction,chemical,contact_minutes,frequency,colour_code", {
+              count: "exact",
+            })
+            .eq("organization_id", organizationId)
+            .or(`location_id.eq.${locationId},location_id.is.null`)
+            .eq("active", true)
+            .order("area")
+            .order("id")
+            .range(from, to),
+        (row) => row.id,
+        isCurrent,
+      ),
+      readEvidencePages<CleaningCompletion>(
+        (from, to) =>
+          supabase
+            .from("cleaning_completions")
+            .select("id,task_id,completed_at,result,notes,idempotency_key", { count: "exact" })
+            .eq("organization_id", organizationId)
+            .eq("location_id", locationId)
+            .gte("completed_at", period.start)
+            .lt("completed_at", period.end)
+            .order("completed_at", { ascending: false })
+            .order("id")
+            .range(from, to),
+        (row) => row.id,
+        isCurrent,
+      ),
+    ]);
+    latestCleaningCompletions(completions);
+    return { tasks, completions, day: period.date };
+  }, [organizationId, locationId]);
+  const { data, status, refresh } = useFocusedEvidence(load);
+  const tasks = data?.tasks ?? [];
+  const latest = useMemo(() => latestCleaningCompletions(data?.completions ?? []), [data]);
+  const pending = (id: string) =>
+    Boolean(queued[id] && !data?.completions.some((row) => row.idempotency_key === queued[id]));
+
+  const complete = async (task: Task, result: CleaningResult) => {
+    if (!session || !organizationId || !locationId || !data || lock.current || pending(task.id)) return;
+    if (data.day !== operationalDate(new Date(), "Europe/London")) {
+      refresh();
+      Alert.alert("Operating day changed", "Refresh today's kitchen evidence before recording.");
+      return;
+    }
+    const note = notes[task.id] ?? "";
+    if (!validCleaningNote(result, note)) {
+      Alert.alert("Describe the result", "Record the problem or recleaning action in at least 10 characters.");
+      return;
+    }
+    lock.current = true;
     setBusy(task.id);
     try {
-      await enqueue("cleaning_completions", {
+      const id = await enqueue("cleaning_completions", {
         organization_id: organizationId,
         location_id: locationId,
         task_id: task.id,
@@ -75,14 +119,16 @@ export default function Cleaning() {
         completed_by: session.user.id,
         completed_at: new Date().toISOString(),
         result,
-        notes: (notes[task.id] || "").trim() || null,
+        notes: note.trim() || null,
       });
+      setQueued((current) => ({ ...current, [task.id]: id }));
       setNotes((current) => ({ ...current, [task.id]: "" }));
-      Alert.alert("Cleaning evidence saved", "The record is saved or securely queued for sync.");
-      await load();
+      Alert.alert("Cleaning evidence queued", "Saved securely on this device. Refresh to confirm server sync.");
+      refresh();
     } catch {
       Alert.alert("Not saved", "Encrypted app storage was unavailable. Please try again.");
     } finally {
+      lock.current = false;
       setBusy(null);
     }
   };
@@ -90,7 +136,7 @@ export default function Cleaning() {
   return (
     <ScrollView
       contentContainerStyle={styles.page}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load()} />}
+      refreshControl={<RefreshControl refreshing={status === "loading"} onRefresh={refresh} />}
     >
       <Text style={styles.eyebrow}>CLEANING SCHEDULE</Text>
       <Text style={styles.title}>Clean safely</Text>
@@ -98,6 +144,13 @@ export default function Cleaning() {
         Follow the business instruction, chemical directions and contact time. Record problems
         rather than marking an incomplete task as done.
       </Text>
+      {data && <Text style={styles.intro}>{data.day} (UK date) · Selected kitchen</Text>}
+      {status === "error" && (
+        <Text accessibilityRole="alert" style={styles.intro}>
+          Cleaning evidence is unavailable. Pull to refresh; no empty schedule has been assumed.
+        </Text>
+      )}
+      {status === "loading" && <Text style={styles.intro}>Loading cleaning evidence…</Text>}
       {tasks.map((task) => {
         const last = latest.get(task.id);
         return (
@@ -108,7 +161,7 @@ export default function Cleaning() {
                 <Text style={styles.frequency}>{task.frequency.replace("_", " ")}</Text>
               </View>
               <Text style={styles.last}>
-                {last ? new Date(last.completed_at).toLocaleString("en-GB") : "Not completed"}
+                {last ? new Date(last.completed_at).toLocaleTimeString("en-GB", { timeZone: "Europe/London" }) : "No result today"}
               </Text>
             </View>
             <Text style={styles.instruction}>{task.instruction}</Text>
@@ -117,22 +170,37 @@ export default function Cleaning() {
               {task.contact_minutes !== null ? ` · ${task.contact_minutes} min contact time` : ""}
               {task.colour_code ? ` · ${task.colour_code}` : ""}
             </Text>
+            <Text style={styles.meta}>
+              {last ? cleaningResultLabel(last.result) : "No evidence recorded today"}
+            </Text>
+            {last?.notes && <Text style={styles.meta}>{last.notes}</Text>}
+            {pending(task.id) && <Text style={styles.meta}>Queued — server confirmation pending. Refresh after sync.</Text>}
             <TextInput
+              accessibilityLabel="Actual cleaning outcome or corrective action"
+              maxLength={2000}
+              editable={!busy && !pending(task.id)}
               style={styles.input}
               value={notes[task.id] || ""}
               onChangeText={(value) => setNotes((current) => ({ ...current, [task.id]: value }))}
-              placeholder="Note or corrective action (optional)"
+              placeholder="Note or corrective action"
             />
             <View style={styles.actions}>
               <Pressable
-                disabled={busy === task.id}
+                disabled={!!busy || pending(task.id) || status !== "ready"}
                 style={styles.done}
                 onPress={() => void complete(task, "satisfactory")}
               >
-                <Text style={styles.doneText}>{busy === task.id ? "Saving…" : "Complete"}</Text>
+                <Text style={styles.doneText}>{busy === task.id ? "Saving…" : "Satisfactory"}</Text>
               </Pressable>
               <Pressable
-                disabled={busy === task.id}
+                disabled={!!busy || pending(task.id) || status !== "ready"}
+                style={styles.issue}
+                onPress={() => void complete(task, "recleaned")}
+              >
+                <Text style={styles.issueText}>Recleaned</Text>
+              </Pressable>
+              <Pressable
+                disabled={!!busy || pending(task.id) || status !== "ready"}
                 style={styles.issue}
                 onPress={() => void complete(task, "issue_reported")}
               >
@@ -142,7 +210,7 @@ export default function Cleaning() {
           </View>
         );
       })}
-      {!refreshing && tasks.length === 0 && (
+      {status === "ready" && tasks.length === 0 && (
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>No cleaning schedule yet</Text>
           <Text style={styles.emptyText}>
@@ -188,8 +256,8 @@ const styles = StyleSheet.create({
     fontSize: 11,
     padding: 10,
   },
-  actions: { flexDirection: "row", gap: 8 },
-  done: { alignItems: "center", backgroundColor: "#176b3a", borderRadius: 9, flex: 1, padding: 10 },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  done: { alignItems: "center", backgroundColor: "#176b3a", borderRadius: 9, flex: 1, minHeight: 48, padding: 10 },
   doneText: { color: "#fff", fontSize: 11, fontWeight: "900" },
   issue: {
     alignItems: "center",
@@ -197,6 +265,7 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     borderWidth: 1,
     flex: 1,
+    minHeight: 48,
     padding: 10,
   },
   issueText: { color: "#b42318", fontSize: 11, fontWeight: "900" },
