@@ -62,70 +62,72 @@ function TrainingWorkspace() {
   const [completedOn, setCompletedOn] = useState("");
   const [validTo, setValidTo] = useState("");
   const userId = session?.user.id;
-  const load = useCallback(async (isCurrent: () => boolean) => {
-    if (!organizationId || !userId) throw new Error("Workspace required");
-    const [qualification, courses, records, members] = await Promise.all([
-      supabase.rpc("get_my_food_hygiene_register"),
-      readEvidencePages<Course>(
-        (from, to) =>
-          supabase
-            .from("training_courses")
-            .select("id,title_en,required", { count: "exact" })
-            .order("required", { ascending: false })
-            .order("id")
-            .range(from, to),
-        (row) => row.id,
-        isCurrent,
-      ),
-      readEvidencePages<RecordRow>(
-        (from, to) => {
-          const query = supabase
-            .from("training_records")
-            .select(
-              "id,user_id,course_id,course_name,provider,certificate_reference,completed_at,certificate_valid_to,verified_at,verified_by",
-              { count: "exact" },
-            )
-            .eq("organization_id", organizationId);
-          return (manager ? query : query.eq("user_id", userId))
-            .order("completed_at", { ascending: false })
-            .order("id")
-            .range(from, to);
-        },
-        (row) => row.id,
-        isCurrent,
-      ),
-      readEvidencePages<{ id: string; user_id: string }>(
-        (from, to) => {
-          const query = supabase
-            .from("organization_memberships")
-            .select("id,user_id", { count: "exact" })
-            .eq("organization_id", organizationId)
-            .eq("status", "active")
-            .in("role", ["owner", "manager", "chef", "staff"]);
-          return (manager ? query : query.eq("user_id", userId))
-            .order("id")
-            .range(from, to);
-        },
-        (row) => row.id,
-        isCurrent,
-      ),
-    ]);
-    if (qualification.error) throw qualification.error;
-    const register = parseHygieneRegister(qualification.data, organizationId);
-    if (!isCurrent()) throw new Error("Training request superseded");
-    const people: Person[] = [];
-    const ids = [...new Set(members.map((member) => member.user_id))];
-    for (let offset = 0; offset < ids.length; offset += 100) {
+  const load = useCallback(
+    async (isCurrent: () => boolean) => {
+      if (!organizationId || !userId) throw new Error("Workspace required");
+      const [qualification, courses, records, members] = await Promise.all([
+        supabase.rpc("get_my_food_hygiene_register"),
+        readEvidencePages<Course>(
+          (from, to) =>
+            supabase
+              .from("training_courses")
+              .select("id,title_en,required", { count: "exact" })
+              .order("required", { ascending: false })
+              .order("id")
+              .range(from, to),
+          (row) => row.id,
+          isCurrent,
+        ),
+        readEvidencePages<RecordRow>(
+          (from, to) => {
+            const query = supabase
+              .from("training_records")
+              .select(
+                "id,user_id,course_id,course_name,provider,certificate_reference,completed_at,certificate_valid_to,verified_at,verified_by",
+                { count: "exact" },
+              )
+              .eq("organization_id", organizationId);
+            return (manager ? query : query.eq("user_id", userId))
+              .order("completed_at", { ascending: false })
+              .order("id")
+              .range(from, to);
+          },
+          (row) => row.id,
+          isCurrent,
+        ),
+        readEvidencePages<{ id: string; user_id: string }>(
+          (from, to) => {
+            const query = supabase
+              .from("organization_memberships")
+              .select("id,user_id", { count: "exact" })
+              .eq("organization_id", organizationId)
+              .eq("status", "active")
+              .in("role", ["owner", "manager", "chef", "staff"]);
+            return (manager ? query : query.eq("user_id", userId)).order("id").range(from, to);
+          },
+          (row) => row.id,
+          isCurrent,
+        ),
+      ]);
+      if (qualification.error) throw qualification.error;
+      const register = parseHygieneRegister(qualification.data, organizationId);
       if (!isCurrent()) throw new Error("Training request superseded");
-      const result = await supabase
-        .from("profiles")
-        .select("id,full_name")
-        .in("id", ids.slice(offset, offset + 100));
-      if (result.error || !Array.isArray(result.data)) throw new Error("Staff directory unavailable");
-      people.push(...(result.data as Person[]));
-    }
-    return { register, courses, records, people, ids };
-  }, [organizationId, userId, manager]);
+      const people: Person[] = [];
+      const ids = [...new Set(members.map((member) => member.user_id))];
+      for (let offset = 0; offset < ids.length; offset += 100) {
+        if (!isCurrent()) throw new Error("Training request superseded");
+        const result = await supabase
+          .from("profiles")
+          .select("id,full_name")
+          .in("id", ids.slice(offset, offset + 100));
+        if (result.error || !Array.isArray(result.data))
+          throw new Error("Staff directory unavailable");
+        people.push(...(result.data as Person[]));
+      }
+      return { register, courses, records, people, ids };
+    },
+    [organizationId, userId, manager],
+  );
   const { data, status, refresh } = useFocusedEvidence(load);
   const people = data?.people ?? [];
   const courses = data?.courses ?? [];
@@ -142,7 +144,9 @@ function TrainingWorkspace() {
     const selectedPerson = personId || userId;
     if (
       !data.ids.includes(selectedPerson) ||
-      (courseId ? !courses.some((course) => course.id === courseId) : courseName.trim().length < 2) ||
+      (courseId
+        ? !courses.some((course) => course.id === courseId)
+        : courseName.trim().length < 2) ||
       !provider.trim()
     ) {
       Alert.alert("Add required details", "Choose an active member, course and provider.");
@@ -153,7 +157,10 @@ function TrainingWorkspace() {
       completedOn > today ||
       (validTo && (!validTrainingDate(validTo) || validTo < completedOn))
     ) {
-      Alert.alert("Check the dates", "Use actual completion and expiry dates in YYYY-MM-DD format.");
+      Alert.alert(
+        "Check the dates",
+        "Use actual completion and expiry dates in YYYY-MM-DD format.",
+      );
       return;
     }
     writeLock.current = true;
@@ -212,7 +219,8 @@ function TrainingWorkspace() {
         <View style={styles.form}>
           <Text style={styles.formTitle}>Level 2+ food hygiene evidence</Text>
           <Text style={styles.intro}>
-            {register.canVerify ? "Company register" : "My qualification"} · {register.day} (UK date)
+            {register.canVerify ? "Company register" : "My qualification"} · {register.day} (UK
+            date)
           </Text>
           <Text style={styles.detail}>
             This is the business standard, not a universal legal certificate requirement. Verify
@@ -224,14 +232,22 @@ function TrainingWorkspace() {
               <Text style={styles.detail}>{qualificationLabels[member.status]}</Text>
               {member.qualification && (
                 <>
-                  <Text style={styles.detail}>Level {member.qualification.level} · {member.qualification.title}</Text>
-                  <Text style={styles.meta}>Provider expiry: {member.qualification.provider_expires_on ?? "Not specified"}</Text>
-                  <Text style={styles.meta}>Refresher due: {member.qualification.renewal_due_on}</Text>
+                  <Text style={styles.detail}>
+                    Level {member.qualification.level} · {member.qualification.title}
+                  </Text>
+                  <Text style={styles.meta}>
+                    Provider expiry: {member.qualification.provider_expires_on ?? "Not specified"}
+                  </Text>
+                  <Text style={styles.meta}>
+                    Refresher due: {member.qualification.renewal_due_on}
+                  </Text>
                 </>
               )}
             </View>
           ))}
-          {register.members.length === 0 && <Text style={styles.detail}>No visible active members.</Text>}
+          {register.members.length === 0 && (
+            <Text style={styles.detail}>No visible active members.</Text>
+          )}
         </View>
       )}
       {canRecord && (
@@ -327,9 +343,14 @@ function TrainingWorkspace() {
             <Text style={styles.meta}>
               Completed{" "}
               {record.completed_at
-                ? new Date(record.completed_at).toLocaleDateString("en-GB", { timeZone: "Europe/London" })
+                ? new Date(record.completed_at).toLocaleDateString("en-GB", {
+                    timeZone: "Europe/London",
+                  })
                 : "not recorded"}{" "}
-              · {record.verified_at && record.verified_by ? "manager verified" : "awaiting verification"}
+              ·{" "}
+              {record.verified_at && record.verified_by
+                ? "manager verified"
+                : "awaiting verification"}
             </Text>
           </View>
         );

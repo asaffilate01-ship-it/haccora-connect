@@ -45,12 +45,6 @@ jobs:
       - run: npm test
       - run: npm run lint:check
       - run: npm run format:check
-        id: format_check
-      - name: Show native training formatter diagnostics
-        if: ${{ failure() && steps.format_check.outcome == 'failure' }}
-        run: |
-          npx --no-install prettier mobile/app/training.tsx > /tmp/haccora-training-formatted.tsx
-          diff -u mobile/app/training.tsx /tmp/haccora-training-formatted.tsx || true
       - run: npm run build
       - run: npm run audit:production
         env:
