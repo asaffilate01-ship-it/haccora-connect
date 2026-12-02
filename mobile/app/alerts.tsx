@@ -1,6 +1,8 @@
 import { Redirect, router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import {
+  Alert,
+  Linking,
   AppState,
   Pressable,
   RefreshControl,
@@ -30,8 +32,24 @@ const routes: Record<string, string> = {
   incident: "/incidents",
   expiry: "/documents",
   audit: "/inspection-readiness",
-  recall: "/actions",
 };
+
+async function openAlertSource(kind: string) {
+  if (kind !== "recall") {
+    router.push((routes[kind] || "/actions") as never);
+    return;
+  }
+  try {
+    const url = new URL(
+      "/app/recalls",
+      process.env.EXPO_PUBLIC_WEB_APP_URL || "https://app.haccora.co.uk",
+    );
+    if (url.protocol !== "https:" || url.username || url.password) throw new Error();
+    await Linking.openURL(url.href);
+  } catch {
+    Alert.alert("Recall register unavailable", "Open Recalls in your Haccora web workspace.");
+  }
+}
 
 export default function Alerts() {
   const workspace = useSession();
@@ -303,7 +321,7 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Open ${row.severity} alert: ${row.title}`}
-                onPress={() => router.push((routes[row.kind] || "/actions") as never)}
+                onPress={() => void openAlertSource(row.kind)}
               >
                 <View style={styles.cardHeader}>
                   <Text style={styles.kind}>{row.kind.replaceAll("_", " ")}</Text>
@@ -312,6 +330,9 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
                 <Text style={styles.cardTitle}>{row.title}</Text>
                 {row.message && <Text style={styles.message}>{row.message}</Text>}
                 <Text style={styles.date}>{alertDate(row.created_at)}</Text>
+                {row.kind === "recall" && (
+                  <Text style={styles.date}>Open recall register in web workspace</Text>
+                )}
               </Pressable>
               {!row.read_at && (
                 <Pressable

@@ -46,6 +46,29 @@ test("recall totals and decisions require complete, premises-scoped evidence", a
   assert.match(source, /location_id\.eq\.\$\{user\.locationId\},location_id\.is\.null/);
   assert.match(source, /\.eq\("location_id", user\.locationId\)/);
   assert.match(source, /!loading && !loadError &&/);
-  assert.match(source, /rows\.slice\(0, visible\)/);
+  assert.match(source, /matching\.slice\(0, visible\)/);
   assert.doesNotMatch(source, /\.limit\((50|200)\)/);
+});
+
+test("recall search combines status and search terms across all records before pagination", async () => {
+  const { filterRecalls } = await import("../src/lib/recall-search.ts");
+  const archived = Array.from({ length: 30 }, (_, i) => ({
+    product: "Flour",
+    batch: null,
+    reason: "Packaging",
+    status: "closed",
+    id: i,
+  }));
+  const target = {
+    product: "Rye Flour",
+    batch: "B-012",
+    reason: "Label change",
+    status: "open",
+    id: 31,
+  };
+  const rows = [...archived, target];
+  assert.deepEqual(filterRecalls(rows, " B-012   RYE label ", "open"), [target]);
+  assert.deepEqual(filterRecalls(rows, "rye", "closed"), []);
+  assert.equal(filterRecalls(rows, "flour", "").length, 31);
+  assert.deepEqual(filterRecalls(rows, "", ""), rows);
 });

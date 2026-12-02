@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { filterRecalls } from "@/lib/recall-search";
 import { readEvidencePages } from "@/lib/evidence-pages";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/haccora-client";
@@ -64,6 +65,18 @@ function SiteRecalls() {
   const [transitionBusy, setTransitionBusy] = useState(false);
 
   const [loadError, setLoadError] = useState(false);
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("");
+  const matching = useMemo(() => filterRecalls(rows, query, status), [rows, query, status]);
+  const historyByRecall = useMemo(() => {
+    const history = new Map<string, RecallDecision[]>();
+    for (const decision of decisions) {
+      const entries = history.get(decision.recall_id);
+      if (entries) entries.push(decision);
+      else history.set(decision.recall_id, [decision]);
+    }
+    return history;
+  }, [decisions]);
   const [visible, setVisible] = useState(25);
   const mounted = useRef(false);
   const request = useRef(0);
@@ -293,12 +306,65 @@ function SiteRecalls() {
         <div className="rounded-lg bg-destructive/10 text-destructive text-sm px-3 py-2">{err}</div>
       )}
 
+      {!loading && !loadError && rows.length > 0 && (
+        <section
+          aria-label="Filter recalls"
+          className="surface grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end"
+        >
+          <label className="text-sm font-semibold">
+            Search recalls
+            <input
+              type="search"
+              className="input mt-1 min-h-11 w-full"
+              placeholder="Product, lot number or reason"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setVisible(25);
+              }}
+            />
+          </label>
+          <label className="text-sm font-semibold">
+            Status
+            <select
+              className="input mt-1 min-h-11 w-full"
+              aria-label="Status"
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value);
+                setVisible(25);
+              }}
+            >
+              <option value="">All statuses</option>
+              <option value="open">Open</option>
+              <option value="quarantined">Quarantined</option>
+              <option value="closed">Closed</option>
+            </select>
+          </label>
+          {(query || status) && (
+            <button
+              type="button"
+              className="btn-secondary min-h-11 px-3"
+              onClick={() => {
+                setQuery("");
+                setStatus("");
+                setVisible(25);
+              }}
+            >
+              Clear filters
+            </button>
+          )}
+          <span role="status" className="text-xs text-muted-foreground sm:col-span-full">
+            {matching.length} of {rows.length} recalls
+          </span>
+        </section>
+      )}
       <div className="surface overflow-hidden">
-        <div className="hidden md:grid grid-cols-12 text-xs uppercase tracking-widest text-muted-foreground bg-secondary/60 px-5 py-3">
+        <div className="hidden xl:grid grid-cols-12 text-xs uppercase tracking-widest text-muted-foreground bg-secondary/60 px-5 py-3">
           <div className="col-span-3">{"Product"}</div>
           <div className="col-span-2">{"Lot"}</div>
           <div className="col-span-4">{"Reason"}</div>
-          <div className="col-span-1 text-right">{"Sev"}</div>
+          <div className="col-span-1 text-right">{"Severity"}</div>
           <div className="col-span-2 text-right">{"Status"}</div>
         </div>
         {loading ? (
@@ -311,18 +377,18 @@ function SiteRecalls() {
             Recall records or decision history could not be loaded in full. Refresh recalls to try
             again.
           </p>
-        ) : rows.length === 0 ? (
+        ) : matching.length === 0 ? (
           <div className="p-10 text-center text-sm text-muted-foreground">
-            {"No recalls recorded."}
+            {rows.length ? "No recalls match these filters." : "No recalls recorded."}
           </div>
         ) : (
           <ul className="divide-y divide-border">
-            {rows.slice(0, visible).map((r) => (
+            {matching.slice(0, visible).map((r) => (
               <li
                 key={r.id}
-                className="grid grid-cols-1 md:grid-cols-12 items-start px-5 py-3 text-sm gap-2"
+                className="grid grid-cols-1 xl:grid-cols-12 items-start px-5 py-3 text-sm gap-2"
               >
-                <div className="md:col-span-3 flex items-start gap-2">
+                <div className="xl:col-span-3 flex items-start gap-2">
                   <PackageX
                     size={14}
                     className={`mt-0.5 ${r.severity === "high" ? "text-destructive" : r.severity === "medium" ? "text-warning-foreground" : "text-muted-foreground"}`}
@@ -334,16 +400,19 @@ function SiteRecalls() {
                     </div>
                   </div>
                 </div>
-                <div className="md:col-span-2 font-mono text-xs">{r.batch || "–"}</div>
-                <div className="md:col-span-4 text-xs">{r.reason}</div>
-                <div className="md:col-span-1 text-right">
+                <div className="xl:col-span-2 font-mono text-xs">
+                  <span className="xl:hidden">Lot · </span>
+                  {r.batch || "–"}
+                </div>
+                <div className="xl:col-span-4 text-xs">{r.reason}</div>
+                <div className="xl:col-span-1 xl:text-right">
                   <span
                     className={`text-[10px] font-bold uppercase ${r.severity === "high" ? "text-destructive" : r.severity === "medium" ? "text-warning-foreground" : "text-muted-foreground"}`}
                   >
                     {r.severity}
                   </span>
                 </div>
-                <div className="md:col-span-2 md:text-right">
+                <div className="xl:col-span-2 xl:text-right">
                   <span
                     className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded ${r.status === "closed" ? "bg-success/15 text-success" : r.status === "quarantined" ? "bg-warning/15 text-warning-foreground" : "bg-destructive/10 text-destructive"}`}
                   >
@@ -352,8 +421,9 @@ function SiteRecalls() {
                   {canDecide && r.status !== "closed" && (
                     <div className="mt-2">
                       {draft?.id === r.id ? (
-                        <div className="space-y-2 md:min-w-56">
+                        <div className="space-y-2">
                           <select
+                            aria-label="New recall status"
                             value={draft.nextStatus}
                             onChange={(e) => setDraft({ ...draft, nextStatus: e.target.value })}
                             className="w-full rounded border border-border bg-card px-2 py-1 text-xs"
@@ -363,6 +433,7 @@ function SiteRecalls() {
                             <option value="closed">Close recall</option>
                           </select>
                           <textarea
+                            aria-label="Reason for status change"
                             value={draft.reason}
                             onChange={(e) => setDraft({ ...draft, reason: e.target.value })}
                             minLength={12}
@@ -371,7 +442,7 @@ function SiteRecalls() {
                             className="w-full rounded border border-border bg-card px-2 py-1 text-xs"
                             rows={2}
                           />
-                          <div className="flex justify-end gap-2">
+                          <div className="flex flex-wrap justify-end gap-2">
                             <button onClick={() => setDraft(null)} className="text-xs underline">
                               Cancel
                             </button>
@@ -404,29 +475,27 @@ function SiteRecalls() {
                       )}
                     </div>
                   )}
-                  {decisions
-                    .filter((decision) => decision.recall_id === r.id)
-                    .map((decision) => (
-                      <div
-                        key={decision.id}
-                        className="mt-2 text-left text-[11px] text-muted-foreground"
-                      >
-                        <span className="font-semibold">
-                          {decision.previous_status} → {decision.next_status}
-                        </span>
-                        <span> · {new Date(decision.decided_at).toLocaleString("en-GB")}</span>
-                        <p>{decision.decision_note}</p>
-                      </div>
-                    ))}
+                  {(historyByRecall.get(r.id) ?? []).map((decision) => (
+                    <div
+                      key={decision.id}
+                      className="mt-2 text-left text-[11px] text-muted-foreground"
+                    >
+                      <span className="font-semibold">
+                        {decision.previous_status} → {decision.next_status}
+                      </span>
+                      <span> · {new Date(decision.decided_at).toLocaleString("en-GB")}</span>
+                      <p>{decision.decision_note}</p>
+                    </div>
+                  ))}
                 </div>
               </li>
             ))}
           </ul>
         )}
       </div>
-      {!loading && !loadError && visible < rows.length && (
+      {!loading && !loadError && visible < matching.length && (
         <button className="btn-secondary text-sm" onClick={() => setVisible((n) => n + 25)}>
-          Show more recalls ({rows.length - visible} remaining)
+          Show more recalls ({matching.length - visible} remaining)
         </button>
       )}
     </div>
