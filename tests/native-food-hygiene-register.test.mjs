@@ -12,8 +12,20 @@ const { parseHygieneRegister, validTrainingDate } = await import(
   "data:text/javascript;base64," + Buffer.from(code).toString("base64")
 );
 
-const member = { id: "member-a", name: "Test staff", role: "staff", status: "missing", qualification: null };
-const payload = { organization_id: "org-a", day: "2026-12-02", can_verify: false, members: [member], sources: [{ id: "private-source" }] };
+const member = {
+  id: "member-a",
+  name: "Test staff",
+  role: "staff",
+  status: "missing",
+  qualification: null,
+};
+const payload = {
+  organization_id: "org-a",
+  day: "2026-12-02",
+  can_verify: false,
+  members: [member],
+  sources: [{ id: "private-source" }],
+};
 
 test("native register rejects other companies, invalid states and unexpected team disclosure", () => {
   assert.equal(parseHygieneRegister(payload, "org-a").members[0].status, "missing");
@@ -30,7 +42,16 @@ test("native register rejects other companies, invalid states and unexpected tea
 });
 
 test("qualification projection preserves separate expiry and renewal dates", () => {
-  const current = { ...member, status: "due_soon", qualification: { level: 2, title: "Food safety", provider_expires_on: null, renewal_due_on: "2026-12-15" } };
+  const current = {
+    ...member,
+    status: "due_soon",
+    qualification: {
+      level: 2,
+      title: "Food safety",
+      provider_expires_on: null,
+      renewal_due_on: "2026-12-15",
+    },
+  };
   const register = parseHygieneRegister({ ...payload, members: [current] }, "org-a");
   assert.equal(register.members[0].qualification.provider_expires_on, null);
   assert.equal(register.members[0].qualification.renewal_due_on, "2026-12-15");
@@ -45,5 +66,8 @@ test("native training uses authorised qualification RPC and does not self-verify
   assert.match(page, /actionPermissions.includes\("records.signOff"\)/);
   assert.match(page, /Awaiting review/);
   assert.doesNotMatch(page, /verified_at: manager/);
-  assert.equal(await read("mobile/lib/training-evidence.ts"), await read("src/lib/training-evidence.ts"));
+  assert.equal(
+    await read("mobile/lib/training-evidence.ts"),
+    await read("src/lib/training-evidence.ts"),
+  );
 });
