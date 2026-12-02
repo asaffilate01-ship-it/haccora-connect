@@ -77,9 +77,7 @@ function evidenceScore(counts: DashCounts, tasks: Task[]): number | null {
 function DashboardRoute() {
   const { user } = useAuth();
   if (!user?.organizationId) return null;
-  return (
-    <Dashboard key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`} />
-  );
+  return <Dashboard key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`} />;
 }
 
 function Dashboard() {
