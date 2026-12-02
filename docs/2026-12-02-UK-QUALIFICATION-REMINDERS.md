@@ -1,0 +1,7 @@
+# Food hygiene renewal notifications
+
+Connect the protected Level 2+ qualification ledger to the existing scheduled notification dispatcher. Eligibility includes active company and member status, the expiry-alert preference and enabled delivery channels, with critical-only users excluded from these warning reminders. Authorised owner and manager recipients may be prompted about company evidence; other recipients are assessed only against their own evidence.
+
+The latest non-revoked qualification is checked for missing or changed source records, invalidated file scans and the earliest provider expiry or business renewal date. Queue one generic reminder per recipient, organisation, UK day and enabled channel. Re-evaluate eligibility immediately before delivery so completed renewals and changed access or preferences can suppress a queued reminder. The payload never includes names, certificates or private document details.
+
+No provider credentials, live schedule or real emails/push notifications are changed by this development patch. The migration must be applied before deploying the updated dispatcher. Existing scheduler, service credentials, email/push configuration and hosted acceptance remain prerequisites. The new test exercises missing evidence, recipient isolation, channel preferences and idempotency; complete certificate lifecycle and provider delivery require further acceptance.
