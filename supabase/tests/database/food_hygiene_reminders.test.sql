@@ -40,6 +40,14 @@ select is((select count(*) from public.notification_outbox where organization_id
 select is(public.queue_food_hygiene_reminders(),0,'same UK day retries create no duplicates');
 select ok(not exists(select 1 from public.notification_outbox where template='food_hygiene_review'
   and (payload ? 'members' or payload ? 'certificate_reference' or payload ? 'document_id')),'no certificate or staff details in notifications');
+-- Exercise the dispatcher's actual in-app conflict target with a retry.
+insert into public.alerts(organization_id,user_id,kind,severity,title,message,idempotency_key)
+select organization_id,recipient_id,template,payload->>'severity',payload->>'title',payload->>'message','outbox:'||id
+from public.notification_outbox cross join generate_series(1,2)
+where template='food_hygiene_review' and channel='in_app'
+on conflict(organization_id,idempotency_key) do nothing;
+select is((select count(*) from public.alerts where kind='food_hygiene_review'
+  and organization_id='bb000000-0000-0000-0000-000000000001'),2::bigint,'retry creates one in-app alert per eligible user');
 reset role;
 update public.notification_preferences set push_enabled=false
 where organization_id='bb000000-0000-0000-0000-000000000001' and user_id='ba000000-0000-0000-0000-000000000002';

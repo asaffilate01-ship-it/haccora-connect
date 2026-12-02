@@ -6,6 +6,26 @@ begin;
 grant select(document_id,organization_id,storage_path,status)
   on public.file_scan_jobs to service_role;
 
+-- The service client uses invoker RPCs and PostgREST. BYPASSRLS alone does
+-- not grant the relation privileges needed to generate, claim and deliver jobs.
+grant select(organization_id,user_id,email_enabled,push_enabled,critical_only,weekly_digest,
+  start_of_day_enabled,issue_alerts_enabled,expiry_alerts_enabled,start_of_day_local_time)
+  on public.notification_preferences to service_role;
+grant select(id,organization_id,user_id,role,status,default_location_id,role_profile_id)
+  on public.organization_memberships to service_role;
+grant select(id,timezone,service_status,archived_at) on public.organizations to service_role;
+grant select on public.notification_outbox to service_role;
+grant insert(organization_id,recipient_id,channel,template,payload,idempotency_key),
+  update(status,attempts,next_attempt_at,processing_at,sent_at,last_error)
+  on public.notification_outbox to service_role;
+grant select(token,platform,user_id,organization_id,enabled), update(enabled,updated_at)
+  on public.device_push_tokens to service_role;
+
+-- PostgREST supplies the conflict columns without an index predicate. A
+-- regular unique index still permits multiple legacy NULL keys in PostgreSQL.
+create unique index uq_alerts_delivery_idempotency on public.alerts(organization_id,idempotency_key);
+drop index public.uq_alerts_org_idempotency;
+
 create function public.food_hygiene_reminder_needed(
   p_organization uuid,p_recipient uuid,p_channel text
 ) returns boolean language sql stable security invoker set search_path=public,pg_temp as $$
