@@ -1,289 +1,278 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { canAccess, useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/haccora-client";
+import { operationalDate, operationalDay } from "@/lib/operational-day";
 import {
-  CheckCircle2,
-  Circle,
-  Sun,
-  ChefHat,
-  Moon,
-  ThermometerSnowflake,
-  Sparkles,
-  ClipboardCheck,
-  ArrowRight,
-  Loader2,
-} from "lucide-react";
+  routineKey,
+  routineSteps,
+  routineTitle,
+  type RoutinePhase,
+  type RoutineStep,
+} from "@/lib/kitchen-routines";
 
 export const Route = createFileRoute("/app/routines")({ component: RoutinesPage });
 
-type Step = {
-  id: string;
-  label: string;
-  type: "check" | "temp" | "clean";
-  expect?: string;
-};
-type Phase = {
-  id: "open" | "service" | "close";
-  icon: typeof Sun;
-  title: string;
-  steps: Step[];
-};
-
-const PHASES: Phase[] = [
-  {
-    id: "open",
-    icon: Sun,
-    title: "Opening",
-    steps: [
-      {
-        id: "o1",
-        label: "Check walk-in fridge temp",
-        type: "temp",
-        expect: "≤ 4 °C",
-      },
-      {
-        id: "o2",
-        label: "Handwash stations stocked",
-        type: "check",
-      },
-      { id: "o3", label: "Surfaces sanitised", type: "clean" },
-      {
-        id: "o4",
-        label: "Team health check (Food-handler fitness-to-work)",
-        type: "check",
-      },
-      { id: "o5", label: "Delivery area clear", type: "check" },
-    ],
-  },
-  {
-    id: "service",
-    icon: ChefHat,
-    title: "Service",
-    steps: [
-      {
-        id: "s1",
-        label: "Hot hold ≥ 63 °C",
-        type: "temp",
-        expect: "≥ 63 °C",
-      },
-      {
-        id: "s2",
-        label: "Chilled display target ≤ 5 °C",
-        type: "temp",
-        expect: "≤ 5 °C",
-      },
-      { id: "s3", label: "Allergen menu visible", type: "check" },
-      { id: "s4", label: "Fryer oil visual check", type: "check" },
-    ],
-  },
-  {
-    id: "close",
-    icon: Moon,
-    title: "Closing",
-    steps: [
-      {
-        id: "c1",
-        label: "Label & cool leftovers",
-        type: "clean",
-      },
-      {
-        id: "c2",
-        label: "Cleaning schedule signed off",
-        type: "clean",
-      },
-      { id: "c3", label: "Fridge end-of-day temps", type: "temp" },
-      { id: "c4", label: "Grease trap emptied", type: "check" },
-      { id: "c5", label: "Alarm system armed", type: "check" },
-    ],
-  },
+type SavedReview = { id: string; title: string; note: string | null; completed_at: string | null };
+const phases: { id: RoutinePhase; label: string }[] = [
+  { id: "open", label: "1. Opening" },
+  { id: "service", label: "2. Service" },
+  { id: "close", label: "3. Closing" },
 ];
 
 function RoutinesPage() {
-  const [activePhase, setActivePhase] = useState<Phase["id"]>("open");
-  const [done, setDone] = useState<Record<string, boolean>>({});
+  const { user } = useAuth();
+  if (!user?.organizationId || !user.locationId) {
+    return <p className="p-5 text-sm">Select a kitchen to review its daily routine.</p>;
+  }
+  return <SiteRoutine key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`} />;
+}
+
+function SiteRoutine() {
+  const { user } = useAuth();
+  const organizationId = user?.organizationId;
+  const locationId = user?.locationId;
+  const [day, setDay] = useState(() => operationalDate(new Date(), "Europe/London"));
+  const [phase, setPhase] = useState<RoutinePhase>("open");
+  const [reviews, setReviews] = useState<SavedReview[]>([]);
+  const [loadedDay, setLoadedDay] = useState("");
   const [loading, setLoading] = useState(true);
-
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [selected, setSelected] = useState<RoutineStep | null>(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const requestId = useRef(0);
+  const lock = useRef(false);
+  const ready = !loading && loadedDay === day;
   const load = useCallback(async () => {
+    const request = ++requestId.current;
+    setLoadedDay("");
     setLoading(true);
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-    const { data } = await supabase
-      .from("checks")
-      .select("id,title,status,completed_at")
-      .eq("kind", "routine")
-      .gte("completed_at", startOfDay.toISOString());
-    const map: Record<string, boolean> = {};
-    (data ?? []).forEach((c: any) => {
-      if (c.status === "completed" && c.title?.startsWith("routine:")) {
-        const parts = c.title.split(":");
-        if (parts[2]) map[parts[2]] = true;
-      }
-    });
-    setDone(map);
-    setLoading(false);
-  }, []);
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const toggle = async (phaseId: string, s: Step) => {
-    const isDone = !!done[s.id];
-    setDone((d) => ({ ...d, [s.id]: !isDone }));
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return;
-    const title = `routine:${phaseId}:${s.id}`;
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-    if (isDone) {
-      await supabase
+    setError("");
+    setReviews([]);
+    try {
+      if (!organizationId || !locationId) throw new Error("Workspace required");
+      const period = operationalDay(new Date(day + "T12:00:00Z"), "Europe/London");
+      const result = await supabase
         .from("checks")
-        .update({ status: "voided", note: "User reopened this routine step" })
-        .eq("title", title)
-        .eq("user_id", user.id)
+        .select("id,title,note,completed_at", { count: "exact" })
+        .eq("organization_id", organizationId)
+        .eq("location_id", locationId)
+        .eq("kind", "routine")
         .eq("status", "completed")
-        .gte("completed_at", startOfDay.toISOString());
-    } else {
-      await supabase.from("checks").insert({
-        title,
-        kind: "routine",
-        status: "completed",
-        completed_at: new Date().toISOString(),
-        user_id: user.id,
-      });
+        .in("title", routineSteps.map(routineTitle))
+        .gte("completed_at", period.start)
+        .lt("completed_at", period.end)
+        .order("completed_at", { ascending: false })
+        .order("id")
+        .limit(1000);
+      if (request !== requestId.current) return;
+      if (result.error || !result.data || result.count !== result.data.length) {
+        throw new Error("Routine evidence unavailable");
+      }
+      setReviews(result.data);
+      setLoadedDay(day);
+    } catch {
+      if (request === requestId.current)
+        setError("Routine records unavailable. Refresh before recording.");
+    } finally {
+      if (request === requestId.current) setLoading(false);
+    }
+  }, [organizationId, locationId, day]);
+  useEffect(() => {
+    void load();
+    return () => {
+      requestId.current += 1;
+    };
+  }, [load]);
+  useEffect(() => {
+    const checkDay = () => setDay(operationalDate(new Date(), "Europe/London"));
+    const timer = window.setInterval(checkDay, 60000);
+    window.addEventListener("focus", checkDay);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", checkDay);
+    };
+  }, []);
+  const reviewFor = (step: RoutineStep) =>
+    reviews.find((item) => item.title === routineTitle(step) && item.note?.trim());
+  const record = async () => {
+    if (
+      !user ||
+      !organizationId ||
+      !locationId ||
+      user.role === "inspector" ||
+      !ready ||
+      !selected ||
+      lock.current ||
+      note.trim().length < 12 ||
+      reviewFor(selected)
+    )
+      return;
+    if (day !== operationalDate(new Date(), "Europe/London")) {
+      setError("The UK operating date changed. Refresh before saving.");
+      return;
+    }
+    lock.current = true;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const { data, error } = await supabase
+        .from("checks")
+        .insert({
+          organization_id: organizationId,
+          location_id: locationId,
+          user_id: user.id,
+          title: routineTitle(selected),
+          kind: "routine",
+          status: "completed",
+          completed_at: new Date().toISOString(),
+          note: note.trim(),
+          idempotency_key: routineKey(locationId, day, selected),
+        })
+        .select("id")
+        .single();
+      if (error || !data?.id) throw new Error("Routine review not confirmed");
+      setSelected(null);
+      setNote("");
+      setMessage("Review saved to this kitchen.");
+      await load();
+    } catch {
+      await load();
+      setError("Review not confirmed. Check the saved records before retrying.");
+    } finally {
+      lock.current = false;
+      setBusy(false);
     }
   };
-
-  const phase = PHASES.find((p) => p.id === activePhase)!;
-  const totalDone = Object.values(done).filter(Boolean).length;
-  const totalSteps = PHASES.reduce((n, p) => n + p.steps.length, 0);
-  const pct = totalSteps ? Math.round((totalDone / totalSteps) * 100) : 0;
-
+  if (!user) return null;
   return (
-    <div className="p-6 md:p-10 space-y-8">
-      <div>
-        <div className="eyebrow">{"Operations"}</div>
-        <h1 className="mt-1 text-3xl md:text-4xl">{"Open · Service · Close"}</h1>
-        <p className="text-muted-foreground mt-1">
-          {"A guided flow — temperatures, checks and cleaning in one routine."}
+    <div className="space-y-5 p-4 md:p-8">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="eyebrow">Daily kitchen controls</div>
+          <h1 className="mt-1 text-3xl">Open · Service · Close</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {user.location} · {day} (UK date). Confirm only controls you have actually reviewed.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={busy || loading}
+          onClick={() => void load()}
+          className="btn-secondary min-h-11"
+        >
+          Refresh evidence
+        </button>
+      </header>
+      <section className="surface space-y-2 p-4">
+        <p className="font-semibold">
+          {ready
+            ? `${routineSteps.filter(reviewFor).length} of ${routineSteps.length} reviews recorded`
+            : "Review evidence unavailable"}
         </p>
+        <p className="text-xs text-muted-foreground">
+          These are review attestations, not proof that every task or critical limit has passed. Use
+          actual readings, cleaning completions and site-approved methods in the linked registers.
+          Where a control is not applicable, document the reason against the approved site method.
+          Previous one-tap routine records are retained separately.
+        </p>
+      </section>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {message && (
+        <p role="status" className="text-sm">
+          {message}
+        </p>
+      )}
+      <div className="grid grid-cols-3 gap-2">
+        {phases.map((item) => (
+          <button
+            type="button"
+            key={item.id}
+            aria-pressed={phase === item.id}
+            disabled={busy}
+            onClick={() => {
+              setPhase(item.id);
+              setSelected(null);
+              setNote("");
+            }}
+            className={`min-h-12 rounded-xl border p-3 text-sm font-semibold ${phase === item.id ? "border-primary bg-primary/10" : "border-border"}`}
+          >
+            {item.label}
+          </button>
+        ))}
       </div>
-
-      <div className="surface p-5 flex items-center gap-5">
-        <div className="relative h-16 w-16 shrink-0">
-          <svg viewBox="0 0 36 36" className="h-16 w-16 -rotate-90">
-            <circle
-              cx="18"
-              cy="18"
-              r="15.9"
-              fill="none"
-              stroke="currentColor"
-              className="text-secondary"
-              strokeWidth="3.5"
-            />
-            <circle
-              cx="18"
-              cy="18"
-              r="15.9"
-              fill="none"
-              stroke="currentColor"
-              className="text-primary"
-              strokeWidth="3.5"
-              strokeDasharray={`${pct} 100`}
-              strokeLinecap="round"
-            />
-          </svg>
-          <div className="absolute inset-0 grid place-items-center text-sm font-bold">{pct}%</div>
-        </div>
-        <div className="flex-1">
-          <div className="font-display text-lg">{"Today's routine"}</div>
-          <div className="text-xs text-muted-foreground">
-            {loading ? (
-              <>
-                <Loader2 size={12} className="inline animate-spin mr-1" />…
-              </>
-            ) : (
-              <>
-                {totalDone} / {totalSteps} {"steps complete"}
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="grid md:grid-cols-3 gap-3">
-        {PHASES.map((p) => {
-          const Icon = p.icon;
-          const doneCount = p.steps.filter((s) => done[s.id]).length;
-          const active = p.id === activePhase;
-          return (
-            <button
-              key={p.id}
-              onClick={() => setActivePhase(p.id)}
-              className={`text-left rounded-2xl border p-4 transition ${active ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card hover:bg-secondary/60"}`}
-            >
-              <div className="flex items-center gap-3">
-                <span
-                  className={`h-10 w-10 rounded-xl grid place-items-center ${active ? "bg-primary text-primary-foreground" : "bg-secondary"}`}
-                >
-                  <Icon size={18} />
-                </span>
-                <div className="flex-1">
-                  <div className="font-display">{p.title}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {doneCount}/{p.steps.length}
-                  </div>
-                </div>
-                <ArrowRight size={14} className="text-muted-foreground" />
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="surface overflow-hidden">
-        <div className="px-5 py-3 border-b border-border bg-secondary/50 flex items-center gap-2 text-xs uppercase tracking-widest text-muted-foreground">
-          <ClipboardCheck size={14} /> {phase.title} · {phase.steps.length} {"steps"}
-        </div>
-        <ul className="divide-y divide-border">
-          {phase.steps.map((s) => {
-            const isDone = !!done[s.id];
-            const Icon =
-              s.type === "temp"
-                ? ThermometerSnowflake
-                : s.type === "clean"
-                  ? Sparkles
-                  : ClipboardCheck;
+      <div className="space-y-3">
+        {routineSteps
+          .filter((step) => step.phase === phase)
+          .map((step) => {
+            const saved = ready ? reviewFor(step) : undefined;
+            const linked =
+              step.to && step.nav && canAccess(user.role, step.nav, user.inspectorScopes);
             return (
-              <li key={s.id}>
-                <button
-                  onClick={() => toggle(phase.id, s)}
-                  className="w-full flex items-center gap-4 px-5 py-4 hover:bg-secondary/40 transition text-left"
-                >
-                  {isDone ? (
-                    <CheckCircle2 size={20} className="text-success shrink-0" />
-                  ) : (
-                    <Circle size={20} className="text-muted-foreground shrink-0" />
+              <article key={step.id} className="surface space-y-3 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h2 className="font-semibold">{step.label}</h2>
+                  <span className="text-xs font-semibold">
+                    {!ready ? "Unavailable" : saved ? "Review recorded" : "Needs review"}
+                  </span>
+                </div>
+                <p className="text-sm text-muted-foreground">{step.guidance}</p>
+                {saved && <p className="break-words text-sm">{saved.note}</p>}
+                <div className="flex flex-wrap gap-2">
+                  {linked && (
+                    <Link to={step.to as never} className="btn-secondary min-h-11">
+                      Open source register
+                    </Link>
                   )}
-                  <Icon size={16} className="text-muted-foreground shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <div
-                      className={`text-sm font-medium ${isDone ? "line-through text-muted-foreground" : ""}`}
+                  {user.role !== "inspector" && !saved && (
+                    <button
+                      type="button"
+                      disabled={!ready || busy}
+                      className="btn-secondary min-h-11"
+                      onClick={() => {
+                        setSelected(step);
+                        setNote("");
+                      }}
                     >
-                      {s.label}
-                    </div>
-                    {s.expect && (
-                      <div className="text-[11px] text-muted-foreground mt-0.5">
-                        {"Limit"}: {s.expect}
-                      </div>
-                    )}
+                      Record review
+                    </button>
+                  )}
+                </div>
+                {selected?.id === step.id && !saved && (
+                  <div className="space-y-2 rounded-lg border border-border p-3">
+                    <label className="block text-sm">
+                      Actual evidence reviewed, result and any action or not-applicable reason
+                      <textarea
+                        className="field mt-1 w-full"
+                        value={note}
+                        maxLength={2000}
+                        onChange={(event) => setNote(event.target.value)}
+                      />
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      If unsafe, do not treat this review as permission to continue service. Record
+                      the exception in the source register and follow your corrective procedure.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={busy || !ready || note.trim().length < 12}
+                      className="btn-primary min-h-11"
+                      onClick={() => void record()}
+                    >
+                      {busy ? "Saving…" : "Confirm review"}
+                    </button>
                   </div>
-                </button>
-              </li>
+                )}
+              </article>
             );
           })}
-        </ul>
       </div>
     </div>
   );

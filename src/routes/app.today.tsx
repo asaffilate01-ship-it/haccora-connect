@@ -266,7 +266,7 @@ function SiteToday({ organizationId, locationId }: { organizationId: string; loc
               ? `${counts.checksDone} completed · ${counts.checksOpen} open`
               : "Evidence unavailable"
           }
-          to="/app/checks"
+          to="/app/routines"
           action="Opening checks"
         />
         <ShiftCard
@@ -302,6 +302,9 @@ function SiteToday({ organizationId, locationId }: { organizationId: string; loc
           <CheckCircle2 size={17} /> End-of-shift review
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
+          <QuickLink to="/app/routines" label="Opening, service and closing" />
+          <QuickLink to="/app/cleaning" label="Cleaning schedule" />
+          <QuickLink to="/app/training" label="Staff hygiene training" />
           <QuickLink to="/app/diary" label="Daily diary" />
           <QuickLink to="/app/control-centre" label="Corrective actions" />
           <QuickLink to="/app/incidents" label="Incidents" />
