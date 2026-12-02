@@ -71,12 +71,15 @@ export function WorkspaceSwitcher() {
       >
         Switch workspace
       </button>
-      <Dialog open={open} onOpenChange={(next) => {
-        if (!busy) {
-          setOpen(next);
-          if (!next) request.current += 1;
-        }
-      }}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!busy) {
+            setOpen(next);
+            if (!next) request.current += 1;
+          }
+        }}
+      >
         <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogTitle>Choose company and kitchen</DialogTitle>
           <DialogDescription>
@@ -95,7 +98,9 @@ export function WorkspaceSwitcher() {
           {choices?.length === 0 && <p className="text-sm">No active workspaces available.</p>}
           <div className="space-y-2">
             {choices?.map((choice) => {
-              const active = user.organizationId === choice.organization_id && user.locationId === choice.location_id;
+              const active =
+                user.organizationId === choice.organization_id &&
+                user.locationId === choice.location_id;
               return (
                 <button
                   type="button"
@@ -105,7 +110,8 @@ export function WorkspaceSwitcher() {
                   className="block min-h-12 w-full rounded-xl border border-border p-3 text-left text-sm disabled:opacity-60"
                 >
                   <strong className="block">{choice.organization_name}</strong>
-                  {choice.location_name} · {choice.role}{active ? " · Current" : ""}
+                  {choice.location_name} · {choice.role}
+                  {active ? " · Current" : ""}
                 </button>
               );
             })}

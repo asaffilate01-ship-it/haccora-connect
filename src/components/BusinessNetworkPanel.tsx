@@ -120,17 +120,29 @@ export function BusinessNetworkPanel() {
           Refresh network
         </button>
       </header>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {notice && <p role="status" className="text-sm">{notice}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="text-sm">
+          {notice}
+        </p>
+      )}
       {!network ? (
-        !error && <p role="status" className="text-sm">Loading network evidence…</p>
+        !error && (
+          <p role="status" className="text-sm">
+            Loading network evidence…
+          </p>
+        )
       ) : (
         <>
           <div>
             <h3 className="font-semibold">Company-owned branches and kitchens</h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              Active premises · {network.day} (UK date). Open checks and temperature exceptions
-              are today's records; open corrective actions include earlier dates.
+              Active premises · {network.day} (UK date). Open checks and temperature exceptions are
+              today's records; open corrective actions include earlier dates.
             </p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {network.branches.map((branch) => (
@@ -138,13 +150,16 @@ export function BusinessNetworkPanel() {
                   <h4 className="font-semibold break-words">{branch.name}</h4>
                   <dl className="mt-3 space-y-2 text-sm">
                     <div className="flex justify-between gap-2">
-                      <dt>Open checks</dt><dd>{branch.open_checks}</dd>
+                      <dt>Open checks</dt>
+                      <dd>{branch.open_checks}</dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt>Temperature exceptions</dt><dd>{branch.temperature_exceptions}</dd>
+                      <dt>Temperature exceptions</dt>
+                      <dd>{branch.temperature_exceptions}</dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt>Open corrective actions</dt><dd>{branch.open_actions}</dd>
+                      <dt>Open corrective actions</dt>
+                      <dd>{branch.open_actions}</dd>
                     </div>
                   </dl>
                 </article>
@@ -172,8 +187,16 @@ export function BusinessNetworkPanel() {
                   disabled={busy}
                   className="btn-secondary mt-2 min-h-11"
                   onClick={() => {
-                    if (confirm("End summary sharing? Existing team memberships must be reviewed separately.")) {
-                      void act("revoke_franchise_link", { p_id: network.headquarters!.id }, "Franchise link revoked.");
+                    if (
+                      confirm(
+                        "End summary sharing? Existing team memberships must be reviewed separately.",
+                      )
+                    ) {
+                      void act(
+                        "revoke_franchise_link",
+                        { p_id: network.headquarters!.id },
+                        "Franchise link revoked.",
+                      );
                     }
                   }}
                 >
@@ -196,8 +219,14 @@ export function BusinessNetworkPanel() {
                     disabled={busy}
                     className="btn-secondary mt-3 min-h-11"
                     onClick={() => {
-                      if (confirm("End this relationship? Existing team memberships are separate.")) {
-                        void act("revoke_franchise_link", { p_id: franchise.id }, "Franchise link revoked.");
+                      if (
+                        confirm("End this relationship? Existing team memberships are separate.")
+                      ) {
+                        void act(
+                          "revoke_franchise_link",
+                          { p_id: franchise.id },
+                          "Franchise link revoked.",
+                        );
                       }
                     }}
                   >
@@ -207,7 +236,9 @@ export function BusinessNetworkPanel() {
               ))}
             </div>
             {!network.franchisees.length && !network.headquarters && (
-              <p className="mt-3 text-sm text-muted-foreground">No approved franchise relationships.</p>
+              <p className="mt-3 text-sm text-muted-foreground">
+                No approved franchise relationships.
+              </p>
             )}
           </div>
           <div className="grid gap-4 border-t border-border pt-4 lg:grid-cols-2">
@@ -229,7 +260,14 @@ export function BusinessNetworkPanel() {
                   type="button"
                   disabled={busy || Boolean(invite)}
                   className="btn-primary min-h-11"
-                  onClick={() => void act("create_franchise_invite", { p_mode: mode }, "Invitation created.", true)}
+                  onClick={() =>
+                    void act(
+                      "create_franchise_invite",
+                      { p_mode: mode },
+                      "Invitation created.",
+                      true,
+                    )
+                  }
                 >
                   Generate one-time invitation
                 </button>
@@ -237,19 +275,32 @@ export function BusinessNetworkPanel() {
                   <div className="space-y-2 rounded-xl border border-border p-3 text-sm">
                     <p>Share privately with the other company's owner. Expires in 24 hours.</p>
                     <code className="block break-all">{invite}</code>
-                    <button type="button" className="btn-secondary min-h-11" onClick={() => setInvite(null)}>
+                    <button
+                      type="button"
+                      className="btn-secondary min-h-11"
+                      onClick={() => setInvite(null)}
+                    >
                       I saved the code
                     </button>
                   </div>
                 )}
                 {network.invites.map((item) => (
-                  <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                  >
                     <span>{modeName(item.mode)} · pending</span>
                     <button
                       type="button"
                       disabled={busy}
                       className="btn-secondary min-h-11"
-                      onClick={() => void act("cancel_franchise_invite", { p_id: item.id }, "Invitation cancelled.")}
+                      onClick={() =>
+                        void act(
+                          "cancel_franchise_invite",
+                          { p_id: item.id },
+                          "Invitation cancelled.",
+                        )
+                      }
                     >
                       Cancel invitation
                     </button>
@@ -262,24 +313,38 @@ export function BusinessNetworkPanel() {
                 <h3 className="font-semibold">Join a franchise network</h3>
                 <label className="block text-sm">
                   Invitation code
-                  <input className="field mt-1" value={code} onChange={(event) => setCode(event.target.value)} />
+                  <input
+                    className="field mt-1"
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                  />
                 </label>
                 <label className="block text-sm">
                   Agreed management model
-                  <select className="field mt-1" value={acceptMode} onChange={(event) => setAcceptMode(event.target.value as Mode)}>
+                  <select
+                    className="field mt-1"
+                    value={acceptMode}
+                    onChange={(event) => setAcceptMode(event.target.value as Mode)}
+                  >
                     <option value="independent">Self-managed</option>
                     <option value="managed">Centrally managed</option>
                   </select>
                 </label>
                 <p className="text-xs text-muted-foreground">
-                  Accepting shares premises totals and open corrective-action counts with head office.
-                  It does not share private records or grant operational permissions.
+                  Accepting shares premises totals and open corrective-action counts with head
+                  office. It does not share private records or grant operational permissions.
                 </p>
                 <button
                   type="button"
                   disabled={busy || !/^[0-9a-f-]{36}$/i.test(code.trim())}
                   className="btn-primary min-h-11"
-                  onClick={() => void act("accept_franchise_invite", { p_code: code.trim(), p_mode: acceptMode }, "Franchise relationship approved.")}
+                  onClick={() =>
+                    void act(
+                      "accept_franchise_invite",
+                      { p_code: code.trim(), p_mode: acceptMode },
+                      "Franchise relationship approved.",
+                    )
+                  }
                 >
                   Accept and share summaries
                 </button>
@@ -289,7 +354,9 @@ export function BusinessNetworkPanel() {
           <p className="text-xs text-muted-foreground">
             Network changes require owner MFA. Manage named delegated users in Team members, and
             suspend their memberships separately when delegation ends.{" "}
-            <Link to="/app/security" className="underline">Security settings</Link>
+            <Link to="/app/security" className="underline">
+              Security settings
+            </Link>
           </p>
         </>
       )}

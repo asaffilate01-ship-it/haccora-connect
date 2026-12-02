@@ -500,7 +500,9 @@ function AppShell() {
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <WorkspaceSwitcher key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`} />
+            <WorkspaceSwitcher
+              key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`}
+            />
             <Link
               to="/login"
               onClick={() => signOut()}
