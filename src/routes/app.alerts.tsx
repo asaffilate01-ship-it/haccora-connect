@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { useAuth } from "@/lib/auth";
@@ -31,6 +31,7 @@ const ICON: Record<string, typeof Bell> = {
   cleaning: Sparkles,
   haccp: ShieldCheck,
   training: Users,
+  food_hygiene_review: Users,
 };
 
 function AlertsPage() {
@@ -327,6 +328,14 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
                     <div className="font-display text-lg mt-0.5">{a.title}</div>
                     {a.message && (
                       <div className="text-sm text-muted-foreground mt-1">{a.message}</div>
+                    )}
+                    {a.kind === "food_hygiene_review" && (
+                      <Link
+                        to="/app/training"
+                        className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+                      >
+                        Review food hygiene qualifications
+                      </Link>
                     )}
                     <div className="mt-1 text-xs text-muted-foreground">
                       {new Date(a.created_at).toLocaleString("en-GB", {

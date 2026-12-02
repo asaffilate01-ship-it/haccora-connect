@@ -29,6 +29,7 @@ const routes: Record<string, string> = {
   cleaning: "/checks",
   haccp: "/safe-methods",
   training: "/training",
+  food_hygiene_review: "/training",
   incident: "/incidents",
   expiry: "/documents",
   audit: "/inspection-readiness",
@@ -330,6 +331,9 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
                 <Text style={styles.cardTitle}>{row.title}</Text>
                 {row.message && <Text style={styles.message}>{row.message}</Text>}
                 <Text style={styles.date}>{alertDate(row.created_at)}</Text>
+                {row.kind === "food_hygiene_review" && (
+                  <Text style={styles.date}>Review food hygiene qualifications</Text>
+                )}
                 {row.kind === "recall" && (
                   <Text style={styles.date}>Open recall register in web workspace</Text>
                 )}

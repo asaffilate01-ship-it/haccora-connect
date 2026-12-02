@@ -697,9 +697,16 @@ Deno.serve(async (request) => {
   );
   let digestQueued = 0;
   let remindersQueued = 0;
+  let qualificationsQueued = 0;
   let receiptSummary = { checked: 0, delivered: 0, failed: 0 };
   try {
     remindersQueued = await enqueueComplianceReminders(supabase);
+    const qualification = await supabase.rpc("queue_food_hygiene_reminders");
+    if (qualification.error) throw qualification.error;
+    if (!Number.isSafeInteger(qualification.data) || qualification.data < 0) {
+      throw new Error("Qualification reminder queue count unavailable");
+    }
+    qualificationsQueued = qualification.data;
     digestQueued = await enqueueWeeklyDigests(supabase);
   } catch (digestError) {
     console.error(digestError);
@@ -761,10 +768,32 @@ Deno.serve(async (request) => {
     if (!claimed.data) continue;
     try {
       const payload = (job.payload ?? {}) as Payload;
+      if (job.template === "food_hygiene_review") {
+        const eligibility = await supabase.rpc("food_hygiene_reminder_needed", {
+          p_organization: job.organization_id,
+          p_recipient: job.recipient_id,
+          p_channel: job.channel,
+        });
+        if (eligibility.error) throw eligibility.error;
+        if (eligibility.data !== true) {
+          const { error: suppressedError } = await supabase
+            .from("notification_outbox")
+            .update({
+              status: "dead_letter",
+              processing_at: null,
+              last_error: "Qualification reminder no longer eligible",
+            })
+            .eq("id", job.id)
+            .eq("status", "processing");
+          if (suppressedError) throw suppressedError;
+          continue;
+        }
+      }
       if (job.channel === "in_app") {
         const { error: alertError } = await supabase.from("alerts").upsert(
           {
             organization_id: job.organization_id,
+            location_id: null,
             user_id: job.recipient_id,
             kind: job.template,
             severity: payload.severity ?? "info",
@@ -822,6 +851,7 @@ Deno.serve(async (request) => {
     sent,
     digestQueued,
     remindersQueued,
+    qualificationsQueued,
     receiptsChecked: receiptSummary.checked,
     receiptsDelivered: receiptSummary.delivered,
     receiptsFailed: receiptSummary.failed,
