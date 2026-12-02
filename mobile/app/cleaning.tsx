@@ -97,7 +97,8 @@ function SiteCleaning() {
     Boolean(queued[id] && !data?.completions.some((row) => row.idempotency_key === queued[id]));
 
   const complete = async (task: Task, result: CleaningResult) => {
-    if (!session || !organizationId || !locationId || !data || lock.current || pending(task.id)) return;
+    if (!session || !organizationId || !locationId || !data || lock.current || pending(task.id))
+      return;
     if (data.day !== operationalDate(new Date(), "Europe/London")) {
       refresh();
       Alert.alert("Operating day changed", "Refresh today's kitchen evidence before recording.");
@@ -105,7 +106,10 @@ function SiteCleaning() {
     }
     const note = notes[task.id] ?? "";
     if (!validCleaningNote(result, note)) {
-      Alert.alert("Describe the result", "Record the problem or recleaning action in at least 10 characters.");
+      Alert.alert(
+        "Describe the result",
+        "Record the problem or recleaning action in at least 10 characters.",
+      );
       return;
     }
     lock.current = true;
@@ -123,7 +127,10 @@ function SiteCleaning() {
       });
       setQueued((current) => ({ ...current, [task.id]: id }));
       setNotes((current) => ({ ...current, [task.id]: "" }));
-      Alert.alert("Cleaning evidence queued", "Saved securely on this device. Refresh to confirm server sync.");
+      Alert.alert(
+        "Cleaning evidence queued",
+        "Saved securely on this device. Refresh to confirm server sync.",
+      );
       refresh();
     } catch {
       Alert.alert("Not saved", "Encrypted app storage was unavailable. Please try again.");
@@ -144,7 +151,9 @@ function SiteCleaning() {
         Follow the business instruction, chemical directions and contact time. Record problems
         rather than marking an incomplete task as done.
       </Text>
-      {data && <Text style={styles.intro}>{data.day} (UK date) · Selected kitchen</Text>}
+      {data && (
+        <Text style={styles.intro}>{data.day} (UK date) · Selected kitchen</Text>
+      )}
       {status === "error" && (
         <Text accessibilityRole="alert" style={styles.intro}>
           Cleaning evidence is unavailable. Pull to refresh; no empty schedule has been assumed.
@@ -161,7 +170,11 @@ function SiteCleaning() {
                 <Text style={styles.frequency}>{task.frequency.replace("_", " ")}</Text>
               </View>
               <Text style={styles.last}>
-                {last ? new Date(last.completed_at).toLocaleTimeString("en-GB", { timeZone: "Europe/London" }) : "No result today"}
+                {last
+                  ? new Date(last.completed_at).toLocaleTimeString("en-GB", {
+                      timeZone: "Europe/London",
+                    })
+                  : "No result today"}
               </Text>
             </View>
             <Text style={styles.instruction}>{task.instruction}</Text>
@@ -174,7 +187,9 @@ function SiteCleaning() {
               {last ? cleaningResultLabel(last.result) : "No evidence recorded today"}
             </Text>
             {last?.notes && <Text style={styles.meta}>{last.notes}</Text>}
-            {pending(task.id) && <Text style={styles.meta}>Queued — server confirmation pending. Refresh after sync.</Text>}
+            {pending(task.id) && (
+              <Text style={styles.meta}>Queued — server confirmation pending. Refresh after sync.</Text>
+            )}
             <TextInput
               accessibilityLabel="Actual cleaning outcome or corrective action"
               maxLength={2000}
@@ -257,7 +272,14 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  done: { alignItems: "center", backgroundColor: "#176b3a", borderRadius: 9, flex: 1, minHeight: 48, padding: 10 },
+  done: {
+    alignItems: "center",
+    backgroundColor: "#176b3a",
+    borderRadius: 9,
+    flex: 1,
+    minHeight: 48,
+    padding: 10,
+  },
   doneText: { color: "#fff", fontSize: 11, fontWeight: "900" },
   issue: {
     alignItems: "center",
