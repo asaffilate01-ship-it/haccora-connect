@@ -1,4 +1,6 @@
 import { operationalDay } from "@/lib/operational-day";
+import { useAuth } from "@/lib/auth";
+import { createRefreshQueue } from "@/lib/refresh-queue";
 import { ActionButton } from "./portfolio-ui";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/haccora-client";
@@ -15,41 +17,60 @@ type Counts = {
 };
 
 export function LiveMetrics() {
+  const { user } = useAuth();
+  const organizationId = user?.organizationId;
   const [c, setC] = useState<Counts | null>(null);
   const [error, setError] = useState("");
   const t = (_legacy: string, english: string) => english;
 
   const [refreshKey, setRefreshKey] = useState(0);
   useEffect(() => {
+    setC(null);
+    if (!organizationId) {
+      setError("Live metrics are unavailable. Select a workspace first.");
+      return;
+    }
     let mounted = true;
     let version = 0;
     const load = async () => {
       const current = ++version;
       try {
-        const day = operationalDay(new Date(), "Europe/London");
+        const now = new Date();
+        const day = operationalDay(now, "Europe/London");
         const [inc, incH, temp, tempA, alerts, checks] = await Promise.all([
           supabase
             .from("incidents")
             .select("id", { count: "exact", head: true })
+            .eq("organization_id", organizationId)
             .neq("status", "closed"),
           supabase
             .from("incidents")
             .select("id", { count: "exact", head: true })
+            .eq("organization_id", organizationId)
             .eq("severity", "high")
             .neq("status", "closed"),
           supabase
             .from("temperature_logs")
             .select("id", { count: "exact", head: true })
-            .gte("logged_at", new Date(Date.now() - 86400000).toISOString()),
+            .eq("organization_id", organizationId)
+            .gte("logged_at", new Date(now.getTime() - 86400000).toISOString())
+            .lte("logged_at", now.toISOString()),
           supabase
             .from("temperature_logs")
             .select("id", { count: "exact", head: true })
-            .eq("status", "out_of_range")
-            .gte("logged_at", new Date(Date.now() - 7 * 86400000).toISOString()),
-          supabase.from("alerts").select("id", { count: "exact", head: true }).is("read_at", null),
+            .eq("organization_id", organizationId)
+            .in("status", ["out_of_range", "alert"])
+            .gte("logged_at", new Date(now.getTime() - 7 * 86400000).toISOString())
+            .lte("logged_at", now.toISOString()),
+          supabase
+            .from("alerts")
+            .select("id", { count: "exact", head: true })
+            .eq("organization_id", organizationId)
+            .is("read_at", null),
           supabase
             .from("checks")
             .select("id", { count: "exact", head: true })
+            .eq("organization_id", organizationId)
             .eq("status", "completed")
             .gte("completed_at", day.start)
             .lt("completed_at", day.end),
@@ -79,21 +100,31 @@ export function LiveMetrics() {
           setError("Live metrics are unavailable. Missing data does not mean everything is clear.");
       }
     };
-    load();
-    const iv = setInterval(load, 30000);
+    const queue = createRefreshQueue(load);
+    const refresh = () => void queue.request();
+    refresh();
+    const iv = setInterval(() => {
+      if (document.visibilityState === "visible" && navigator.onLine) refresh();
+    }, 30000);
+    const filter = `organization_id=eq.${organizationId}`;
     const ch = supabase
-      .channel("live-metrics")
-      .on("postgres_changes", { event: "*", schema: "public", table: "incidents" }, load)
-      .on("postgres_changes", { event: "*", schema: "public", table: "temperature_logs" }, load)
-      .on("postgres_changes", { event: "*", schema: "public", table: "alerts" }, load)
-      .on("postgres_changes", { event: "*", schema: "public", table: "checks" }, load)
+      .channel(`live-metrics-${organizationId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "incidents", filter }, refresh)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "temperature_logs", filter },
+        refresh,
+      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "alerts", filter }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "checks", filter }, refresh)
       .subscribe();
     return () => {
       mounted = false;
+      queue.dispose();
       clearInterval(iv);
       supabase.removeChannel(ch);
     };
-  }, [refreshKey]);
+  }, [organizationId, refreshKey]);
 
   if (error)
     return (
@@ -162,7 +193,7 @@ export function LiveMetrics() {
       <Tile
         to="/app/checks"
         icon={<ClipboardCheck size={16} />}
-        label={"Checks today"}
+        label={"Completed checks today"}
         value={c.checksDone}
         accent="ok"
       />

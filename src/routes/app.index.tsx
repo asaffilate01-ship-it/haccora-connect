@@ -4,6 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
 import { canAccess, useAuth, type NavKey, type Role } from "@/lib/auth";
 import { LiveMetrics } from "@/components/LiveMetrics";
+import { createRefreshQueue } from "@/lib/refresh-queue";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import {
   AlertTriangle,
@@ -26,7 +27,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export const Route = createFileRoute("/app/")({
-  component: Dashboard,
+  component: DashboardRoute,
 });
 
 interface Task {
@@ -73,9 +74,16 @@ function evidenceScore(counts: DashCounts, tasks: Task[]): number | null {
     : null;
 }
 
+function DashboardRoute() {
+  const { user } = useAuth();
+  if (!user?.organizationId) return null;
+  return <Dashboard key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`} />;
+}
+
 function Dashboard() {
   const { t } = useI18n();
   const { user } = useAuth();
+  const organizationId = user?.organizationId;
   const [tasks, setTasks] = useState<Task[]>([]);
   const [taskCount, setTaskCount] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -100,7 +108,7 @@ function Dashboard() {
 
   const requestVersion = useRef(0);
   const load = useCallback(async () => {
-    if (!user) return;
+    if (!user || !organizationId) return;
     const version = ++requestVersion.current;
     try {
       setLoading(true);
@@ -111,9 +119,11 @@ function Dashboard() {
       let q = supabase
         .from("checks")
         .select("id, title, kind, status, completed_at, created_at, user_id", { count: "exact" })
+        .eq("organization_id", organizationId)
         .gte("created_at", day.start)
         .lt("created_at", day.end)
         .order("created_at", { ascending: true })
+        .order("id")
         .limit(20);
       if (user.role === "staff") q = q.eq("user_id", user.id);
       const { data, count: totalTasks, error: taskError } = await q;
@@ -154,6 +164,7 @@ function Dashboard() {
         incHighQ,
         tempOutQ,
         tempOkQ,
+        tempTotalQ,
         recipesQ,
         brigadeQ,
         expiringQ,
@@ -163,53 +174,79 @@ function Dashboard() {
         locationsQ,
         shiftsQ,
       ] = await Promise.all([
-        supabase.from("alerts").select("id", { count: "exact", head: true }).is("read_at", null),
+        supabase
+          .from("alerts")
+          .select("id", { count: "exact", head: true })
+          .eq("organization_id", organizationId)
+          .is("read_at", null),
         supabase
           .from("incidents")
           .select("id", { count: "exact", head: true })
+          .eq("organization_id", organizationId)
           .eq("severity", "high")
           .neq("status", "closed"),
         supabase
           .from("temperature_logs")
           .select("id", { count: "exact", head: true })
-          .eq("status", "out_of_range")
+          .eq("organization_id", organizationId)
+          .in("status", ["out_of_range", "alert"])
           .gte("logged_at", day.start)
           .lt("logged_at", day.end),
         supabase
           .from("temperature_logs")
           .select("id", { count: "exact", head: true })
+          .eq("organization_id", organizationId)
           .eq("status", "in_range")
           .gte("logged_at", day.start)
           .lt("logged_at", day.end),
-        supabase.from("recipes").select("id", { count: "exact", head: true }),
+        supabase
+          .from("temperature_logs")
+          .select("id", { count: "exact", head: true })
+          .eq("organization_id", organizationId)
+          .gte("logged_at", day.start)
+          .lt("logged_at", day.end),
+        supabase
+          .from("recipes")
+          .select("id", { count: "exact", head: true })
+          .eq("organization_id", organizationId),
         supabase
           .from("organization_memberships" as any)
           .select("user_id", { count: "exact", head: true })
+          .eq("organization_id", organizationId)
           .eq("status", "active")
           .in("role", ["chef", "staff"]),
         supabase
           .from("expiry_items")
           .select("id", { count: "exact", head: true })
+          .eq("organization_id", organizationId)
           .eq("status", "active")
           .lte("expires_on", in7),
-        supabase.from("suppliers").select("id", { count: "exact", head: true }),
+        supabase
+          .from("suppliers")
+          .select("id", { count: "exact", head: true })
+          .eq("organization_id", organizationId),
         supabase
           .from("purchase_orders")
           .select("id", { count: "exact", head: true })
+          .eq("organization_id", organizationId)
           .in("status", ["draft", "sent"]),
         supabase
           .from("training_records")
           .select("id", { count: "exact", head: true })
+          .eq("organization_id", organizationId)
           .is("completed_at", null),
         supabase
           .from("locations")
           .select("id", { count: "exact", head: true })
+          .eq("organization_id", organizationId)
           .eq("is_active", true),
         supabase
           .from("shifts")
-          .select("start_time,end_time")
+          .select("start_time,end_time", { count: "exact" })
+          .eq("organization_id", organizationId)
           .eq("shift_date", day.date)
-          .order("start_time", { ascending: true }),
+          .order("start_time", { ascending: true })
+          .limit(1000),
       ]);
       if (version !== requestVersion.current) return;
       const aggregateResults = [
@@ -217,6 +254,7 @@ function Dashboard() {
         incHighQ,
         tempOutQ,
         tempOkQ,
+        tempTotalQ,
         recipesQ,
         brigadeQ,
         expiringQ,
@@ -228,13 +266,18 @@ function Dashboard() {
       ];
       if (
         taskError ||
+        !Array.isArray(data) ||
         totalTasks === null ||
-        aggregateResults.some((result) => result.error) ||
-        aggregateResults.slice(0, -1).some((result) => result.count === null)
+        totalTasks < rows.length ||
+        aggregateResults.some((result) => result.error || result.count === null) ||
+        !Array.isArray(shiftsQ.data) ||
+        shiftsQ.count !== shiftsQ.data.length ||
+        (tempOkQ.count ?? 0) + (tempOutQ.count ?? 0) > (tempTotalQ.count ?? 0)
       ) {
         setLoadError(
           "Some dashboard data could not be loaded. Zero values are not confirmation that everything is clear.",
         );
+        return;
       }
       const shifts = (shiftsQ.data ?? []) as Array<{ start_time: string; end_time: string }>;
       const tempOk = tempOkQ.count ?? 0;
@@ -244,7 +287,7 @@ function Dashboard() {
         incidentsHigh: incHighQ.count ?? 0,
         tempOut,
         tempOk,
-        tempTotal: tempOk + tempOut,
+        tempTotal: tempTotalQ.count ?? 0,
         trainingDue: trainingDueQ.count ?? 0,
         recipes: recipesQ.count ?? 0,
         brigade: brigadeQ.count ?? 0,
@@ -265,44 +308,54 @@ function Dashboard() {
     } finally {
       if (version === requestVersion.current) setLoading(false);
     }
-  }, [user]);
+  }, [user, organizationId]);
 
   useEffect(() => {
+    if (!organizationId || user?.role === "inspector") return;
     const requests = requestVersion;
-    load();
+    const queue = createRefreshQueue(load);
+    const refresh = () => void queue.request();
+    refresh();
+    const filter = `organization_id=eq.${organizationId}`;
     const ch = supabase
-      .channel("dash-checks")
-      .on("postgres_changes", { event: "*", schema: "public", table: "checks" }, load)
-      .on("postgres_changes", { event: "*", schema: "public", table: "alerts" }, load)
-      .on("postgres_changes", { event: "*", schema: "public", table: "incidents" }, load)
-      .on("postgres_changes", { event: "*", schema: "public", table: "temperature_logs" }, load)
+      .channel(`dash-checks-${organizationId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "checks", filter }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "alerts", filter }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "incidents", filter }, refresh)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "temperature_logs", filter },
+        refresh,
+      )
       .subscribe();
     let activeDay = operationalDate(new Date(), "Europe/London");
     const dayTimer = setInterval(() => {
       const nextDay = operationalDate(new Date(), "Europe/London");
       if (nextDay !== activeDay) {
         activeDay = nextDay;
-        void load();
+        refresh();
       }
     }, 60000);
     return () => {
+      queue.dispose();
       requests.current++;
       clearInterval(dayTimer);
       supabase.removeChannel(ch);
     };
-  }, [load]);
+  }, [load, organizationId, user?.role]);
 
   const saving = useRef(new Set<string>());
   const done = async (id: string) => {
-    if (saving.current.has(id)) return;
+    if (!organizationId || user?.role === "inspector" || saving.current.has(id)) return;
     saving.current.add(id);
     try {
-      const { data, error } = await supabase
+      let mutation = supabase
         .from("checks")
         .update({ status: "completed", completed_at: new Date().toISOString() })
-        .eq("id", id)
-        .select("id")
-        .single();
+        .eq("organization_id", organizationId)
+        .eq("id", id);
+      if (user?.role === "staff") mutation = mutation.eq("user_id", user.id);
+      const { data, error } = await mutation.select("id").single();
       if (error || !data) throw new Error("Check not saved");
       await load();
     } catch {
@@ -337,9 +390,9 @@ function Dashboard() {
         />
       )}
       {user.role !== "inspector" && <DashboardLaunchpad />}
-      <LiveMetrics />
+      {user.role !== "inspector" && <LiveMetrics />}
 
-      {loading && (
+      {loading && user.role !== "inspector" && (
         <div role="status" className="text-sm text-muted-foreground inline-flex items-center gap-2">
           <Loader2 size={12} className="animate-spin" /> {t("common.loading") || "…"}
         </div>
@@ -367,8 +420,8 @@ function Dashboard() {
           <div className="min-w-0 space-y-1">
             <p>{`Showing ${tasks.length} of ${taskCount ?? "unknown"} checks created today (Europe/London). Dashboard completion uses this sample.`}</p>
             <p className="text-xs text-muted-foreground">
-              Figures cover your granted workspace access. Any evidence percentage summarises
-              recorded checks and readings, not a statutory food hygiene rating.
+              Figures cover permitted records in the current organisation, across premises. Any
+              evidence percentage is not a statutory food hygiene rating.
             </p>
           </div>
           <Link
@@ -411,7 +464,12 @@ function Dashboard() {
         />
       )}
       {!loading && !loadError && user.role === "staff" && (
-        <StaffView tasks={visibleTasks} done={done} dataAvailable={!loadError} />
+        <StaffView
+          tasks={visibleTasks}
+          taskCount={taskCount ?? 0}
+          done={done}
+          dataAvailable={!loadError}
+        />
       )}
       {user.role === "inspector" && <InspectorView />}
       <BusinessServicePrompt
@@ -648,13 +706,13 @@ function OwnerView({
       <MetricRow
         items={[
           {
-            l: t("dash.metric.score"),
+            l: "Recorded evidence summary",
             v: complianceScore === null ? "—" : `${complianceScore}%`,
             icon: ShieldCheck,
           },
           { l: t("owner.locations"), v: dataAvailable ? counts.locations : "—", icon: MapPin },
           {
-            l: t("dash.metric.actions"),
+            l: "Unread alerts",
             v: dataAvailable ? counts.alerts : "—",
             icon: AlertTriangle,
           },
@@ -664,7 +722,7 @@ function OwnerView({
             icon: DollarSign,
           },
           {
-            l: t("dash.metric.training"),
+            l: "Incomplete training records",
             v: dataAvailable ? counts.trainingDue : "—",
             icon: Users,
           },
@@ -675,7 +733,7 @@ function OwnerView({
         <div className="lg:col-span-2 surface p-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-display text-xl">Workspace overview</h2>
-            <span className="text-xs text-muted-foreground">{t("owner.last30")}</span>
+            <span className="text-xs text-muted-foreground">Today’s recorded evidence</span>
           </div>
           <div className="divide-y divide-border">
             <div className="py-3 flex items-center gap-4">
@@ -761,7 +819,7 @@ function ManagerView({
       <MetricRow
         items={[
           {
-            l: t("dash.metric.score"),
+            l: "Recorded evidence summary",
             v: score === null ? "—" : `${score}%`,
             icon: ShieldCheck,
           },
@@ -772,7 +830,7 @@ function ManagerView({
             icon: AlertTriangle,
           },
           {
-            l: t("dash.metric.actions"),
+            l: "Unread alerts",
             v: dataAvailable ? counts.alerts : "—",
             icon: AlertTriangle,
           },
@@ -782,7 +840,7 @@ function ManagerView({
             icon: Thermometer,
           },
           {
-            l: t("dash.metric.training"),
+            l: "Incomplete training records",
             v: dataAvailable ? counts.trainingDue : "—",
             icon: Users,
           },
@@ -824,9 +882,9 @@ function ChefView({
       icon: Thermometer,
     },
     {
-      l: t("chef.haccp"),
-      v: dataAvailable ? (counts.tempOut === 0 ? t("chef.approved") : `${counts.tempOut} ⚠`) : "—",
-      to: "/app/haccp",
+      l: "Temperature exceptions",
+      v: dataAvailable ? String(counts.tempOut) : "—",
+      to: "/app/temperature",
       icon: ShieldCheck,
     },
     {
@@ -848,7 +906,9 @@ function ChefView({
       ? "No temperature readings have been recorded today."
       : counts.tempOut > 0
         ? `${counts.tempOut} temperature reading${counts.tempOut === 1 ? " needs" : "s need"} attention.`
-        : `All ${counts.tempTotal} temperature readings are in range.`;
+        : counts.tempOk === counts.tempTotal
+          ? `All ${counts.tempTotal} recorded temperature readings are in range.`
+          : "Some temperature readings have an unclassified status. Review the register.";
   return (
     <>
       {/* Kitchen line status */}
@@ -899,10 +959,12 @@ function ChefView({
 /* ---------------- Staff (focus view) ---------------- */
 function StaffView({
   tasks,
+  taskCount,
   done,
   dataAvailable,
 }: {
   tasks: Task[];
+  taskCount: number;
   done: (id: string) => void;
   dataAvailable: boolean;
 }) {
@@ -911,7 +973,7 @@ function StaffView({
   const completed = tasks.filter((x) => x.status === "done").length;
   const pending = total - completed;
   const overdue = tasks.filter((x) => x.status === "overdue").length;
-  const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+  const pct = total > 0 ? Math.round((completed / total) * 100) : null;
   return (
     <>
       {/* Big progress card — staff feels different from manager/owner */}
@@ -920,12 +982,12 @@ function StaffView({
           <div className="text-xs font-black uppercase tracking-widest text-sky-100">
             {t("dash.staff.progress")}
           </div>
-          <div className="font-display text-4xl md:text-5xl">{pct}%</div>
+          <div className="font-display text-4xl md:text-5xl">{pct === null ? "—" : `${pct}%`}</div>
         </div>
         <div className="mt-3 h-2.5 rounded-full bg-white/20 overflow-hidden">
           <div
             className="h-full bg-white transition-all duration-500"
-            style={{ width: `${pct}%` }}
+            style={{ width: `${pct ?? 0}%` }}
           />
         </div>
         <div className="mt-3 flex items-center gap-4 text-xs md:text-sm text-sky-50">
@@ -960,13 +1022,21 @@ function StaffView({
             Check the daily routines or ask the shift manager before treating the shift as complete.
           </p>
         </div>
-      ) : total === completed ? (
+      ) : total === completed && taskCount === total ? (
         <div className="surface p-6 md:p-8 text-center">
           <CheckCircle2 size={40} className="mx-auto text-success" />
           <div className="mt-3 font-display text-xl">{t("dash.staff.allDone")}</div>
         </div>
       ) : (
-        <TasksCard tasks={tasks} done={done} big />
+        <>
+          {taskCount > total && (
+            <p className="text-sm text-muted-foreground">
+              Only the displayed checks are summarised. Open the full register to review remaining
+              records.
+            </p>
+          )}
+          <TasksCard tasks={tasks} done={done} big />
+        </>
       )}
       <Link
         to="/app/training"
@@ -1116,6 +1186,8 @@ function TasksCard({
 
 function ActionsCard() {
   const { t } = useI18n();
+  const { user } = useAuth();
+  const organizationId = user?.organizationId;
   const [items, setItems] = useState<LiveAction[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -1124,15 +1196,18 @@ function ActionsCard() {
   const load = useCallback(async () => {
     const version = ++requestVersion.current;
     setLoading(true);
+    setItems([]);
     try {
+      if (!organizationId) throw new Error("Workspace required");
       const { data, error } = await supabase
         .from("alerts")
         .select("id, title, kind, severity, created_at")
+        .eq("organization_id", organizationId)
         .is("read_at", null)
         .order("created_at", { ascending: false })
         .limit(5);
       if (version !== requestVersion.current) return;
-      if (error) throw error;
+      if (error || !Array.isArray(data)) throw new Error("Alerts unavailable");
       setFailed(false);
       setItems(
         (data ?? []).map((r: any) => ({
@@ -1153,20 +1228,33 @@ function ActionsCard() {
     } finally {
       if (version === requestVersion.current) setLoading(false);
     }
-  }, []);
+  }, [organizationId]);
 
   useEffect(() => {
+    if (!organizationId) return;
     const requests = requestVersion;
-    load();
+    const queue = createRefreshQueue(load);
+    const refresh = () => void queue.request();
+    refresh();
     const ch = supabase
-      .channel("dash-alerts")
-      .on("postgres_changes", { event: "*", schema: "public", table: "alerts" }, load)
+      .channel(`dash-alerts-${organizationId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "alerts",
+          filter: `organization_id=eq.${organizationId}`,
+        },
+        refresh,
+      )
       .subscribe();
     return () => {
+      queue.dispose();
       requests.current++;
       supabase.removeChannel(ch);
     };
-  }, [load]);
+  }, [load, organizationId]);
 
   const rel = (iso: string) => {
     const diff = Date.now() - new Date(iso).getTime();
