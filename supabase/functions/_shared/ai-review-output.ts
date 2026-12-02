@@ -1,5 +1,15 @@
 import { z } from "zod";
 
+export const reviewSourceRefs = [
+  "haccora:checks",
+  "haccora:corrective_actions",
+  "haccora:temperature_logs",
+  "haccora:incidents",
+  "haccora:training_records",
+  "haccora:site_safe_methods",
+];
+const suppliedRefs = new Set(reviewSourceRefs);
+
 const draft = z.unknown().transform((value) => {
   if (typeof value === "string") return value;
   if (!value || typeof value !== "object" || Array.isArray(value)) return "";
@@ -25,11 +35,18 @@ export const reviewOutput = z.object({
         value ?? []
       ),
       response: z.unknown().optional(),
-    }).transform(({ response, ...step }) =>
-      step.step_type === "final"
-        ? { ...step, response: draft.parse(response) }
-        : step
-    ),
+    }).transform(({ response, source_refs, ...step }) => {
+      const reported = [...new Set(source_refs)];
+      const accepted = reported.filter((ref) => suppliedRefs.has(ref));
+      const metadata = {
+        ...step,
+        source_refs: accepted,
+        has_unrecognised_refs: reported.length > accepted.length,
+      };
+      return step.step_type === "final"
+        ? { ...metadata, response: draft.parse(response) }
+        : metadata;
+    }),
   ).nullish().transform((value) => value ?? []),
   proposals: z.array(z.object({
     id: z.string(),

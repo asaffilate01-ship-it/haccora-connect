@@ -56,3 +56,23 @@ test("AI display response only returns published answer and review metadata", ()
     assert.equal(reviewOutput.safeParse({ run, ...extras }).success, false);
   }
 });
+
+test("provider reference metadata only exposes supplied registers and flags unrecognised sources", () => {
+  const review = (refs) =>
+    reviewOutput.parse({ run, steps: [{ step_no: 1, step_type: "final", source_refs: refs }] })
+      .steps[0];
+  const mixed = review([
+    "haccora:checks",
+    "haccora:checks",
+    "https://private.example/record",
+    "haccora:invented",
+  ]);
+  assert.deepEqual(mixed.source_refs, ["haccora:checks"]);
+  assert.equal(mixed.has_unrecognised_refs, true);
+  assert.doesNotMatch(JSON.stringify(mixed), /private.example|invented/);
+  for (const refs of [null, [], exports.reviewSourceRefs]) {
+    assert.deepEqual(review(refs).source_refs, refs ?? []);
+    assert.equal(review(refs).has_unrecognised_refs, false);
+  }
+  assert.deepEqual(review(["haccora:checks/123"]).source_refs, []);
+});
