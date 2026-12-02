@@ -326,7 +326,10 @@ test("Phase 13 wires native training and renewal management", () => {
   const layout = read("mobile/app/_layout.tsx");
   assert.match(training, /from\("training_records"\)/);
   assert.match(training, /certificate_valid_to/);
-  assert.match(training, /Save verified training/);
+  assert.match(training, /Save for review/);
+  assert.match(training, /get_my_food_hygiene_register/);
+  assert.match(training, /Awaiting review/);
+  assert.doesNotMatch(training, /verified_at: manager/);
   assert.match(training, /Provider not recorded/);
   assert.match(layout, /name="training"/);
 });
