@@ -328,6 +328,7 @@ function SiteRecalls() {
             Status
             <select
               className="input mt-1 min-h-11 w-full"
+              aria-label="Status"
               value={status}
               onChange={(event) => {
                 setStatus(event.target.value);
@@ -420,7 +421,7 @@ function SiteRecalls() {
                   {canDecide && r.status !== "closed" && (
                     <div className="mt-2">
                       {draft?.id === r.id ? (
-                        <div className="space-y-2 ">
+                        <div className="space-y-2">
                           <select
                             aria-label="New recall status"
                             value={draft.nextStatus}
