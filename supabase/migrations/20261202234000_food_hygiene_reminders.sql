@@ -2,6 +2,10 @@
 -- notification outbox. This is not a statutory certificate expiry policy.
 begin;
 
+-- The scheduler reads only the scan fields needed to verify a source.
+grant select(document_id,organization_id,storage_path,status)
+  on public.file_scan_jobs to service_role;
+
 create function public.food_hygiene_reminder_needed(
   p_organization uuid,p_recipient uuid,p_channel text
 ) returns boolean language sql stable security invoker set search_path=public,pg_temp as $$

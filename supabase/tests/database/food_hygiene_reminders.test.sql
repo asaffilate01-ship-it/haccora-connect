@@ -25,6 +25,8 @@ on conflict (organization_id,user_id) do update set
 select ok(not has_function_privilege('authenticated','public.queue_food_hygiene_reminders()','EXECUTE'),'users cannot generate arbitrary reminders');
 select ok(not has_function_privilege('authenticated','public.food_hygiene_reminder_needed(uuid,uuid,text)','EXECUTE'),'users cannot probe another member status');
 select ok(not has_function_privilege('anon','public.queue_food_hygiene_reminders()','EXECUTE'),'anonymous scheduler denied');
+select ok(has_column_privilege('service_role','public.file_scan_jobs','status','SELECT'),'scheduler can verify scan status');
+select ok(not has_column_privilege('anon','public.file_scan_jobs','status','SELECT'),'anonymous scan status remains private');
 
 set local role service_role;
 select ok(public.food_hygiene_reminder_needed('bb000000-0000-0000-0000-000000000001','ba000000-0000-0000-0000-000000000001','in_app'),'owner receives missing evidence reminder');
