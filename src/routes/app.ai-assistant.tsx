@@ -18,7 +18,7 @@ import {
   aiReviewPresets,
   aiReviewStatusLabel,
   isAiReviewStatus,
-  readableReviewAnswer,
+  resolveReviewDraft,
   reviewQuestionValid,
   type AiReviewKind,
 } from "@/lib/ai-review-presets";
@@ -71,13 +71,6 @@ const evidenceRegisters = new Map<string, { label: string; to: string; nav: NavK
     { label: "Site safe methods", to: "/app/safe-methods", nav: "haccp" },
   ],
 ]);
-
-function answerText(payload: RunPayload | null) {
-  const answer = readableReviewAnswer(payload?.run?.result);
-  if (answer) return answer;
-  const final = [...(payload?.steps ?? [])].reverse().find((step) => step.step_type === "final");
-  return readableReviewAnswer(final?.response);
-}
 
 function AiEvidenceAssistant() {
   const { user } = useAuth();
@@ -307,7 +300,11 @@ function WorkspaceAssistant() {
     (step) =>
       step.has_unrecognised_refs || step.source_refs?.some((ref) => !evidenceRegisters.has(ref)),
   );
-  const answer = answerText(run);
+  const { answer, references } = useMemo(
+    () => resolveReviewDraft(run?.run?.result, run?.steps ?? []),
+    [run],
+  );
+  const draftSources = references.filter((ref) => evidenceRegisters.has(ref));
   const steps = useMemo(() => [...(run?.steps ?? [])].sort((a, b) => a.step_no - b.step_no), [run]);
   const selectedPreset = aiReviewPresets.find((preset) => preset.kind === kind);
 
@@ -560,10 +557,10 @@ function WorkspaceAssistant() {
             </details>
           )}
 
-          {!refreshError && runStatus === "completed" && answer && sources.length === 0 && (
+          {!refreshError && runStatus === "completed" && answer && draftSources.length === 0 && (
             <p role="status" className="rounded-xl border p-3 text-sm">
-              This draft has no reported reference to a supplied Haccora register. Check the
-              original records before using it.
+              No supplied register reference could be tied to this draft. Check the original records
+              before using it.
             </p>
           )}
           {!refreshError && hasUnknownRefs && (
@@ -574,7 +571,7 @@ function WorkspaceAssistant() {
           )}
           {!refreshError && sources.length > 0 && (
             <div>
-              <h3 className="text-sm font-semibold">Reported evidence references</h3>
+              <h3 className="text-sm font-semibold">Registers reported during this review</h3>
               <p className="mt-1 text-xs text-muted-foreground">
                 References are reported by the provider. Check original Haccora evidence before
                 relying on any recommendation.
@@ -594,6 +591,9 @@ function WorkspaceAssistant() {
                         className="btn-secondary min-h-11 px-3 text-sm"
                       >
                         {register.label}
+                        {runStatus === "completed" &&
+                          draftSources.includes(source) &&
+                          " · cited by final step"}
                       </Link>
                     );
                   }
