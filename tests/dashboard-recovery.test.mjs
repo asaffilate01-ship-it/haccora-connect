@@ -13,12 +13,22 @@ vm.runInNewContext(
   { exports: dayModule, Date, Intl },
 );
 
+const refreshModule = {};
+vm.runInNewContext(
+  ts.transpileModule(
+    readFileSync(new URL("../src/lib/refresh-queue.ts", import.meta.url), "utf8"),
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+  ).outputText,
+  { exports: refreshModule, Promise },
+);
+
 // Exercise the actual components' async transitions without live credentials.
 // JSX remains a tree so no browser or auth bypass is added to the application.
 function harness(file, component, respond) {
   const state = [],
     refs = [],
-    effects = [];
+    effects = [],
+    requests = [];
   let cursor = 0,
     refCursor = 0,
     first = true;
@@ -44,7 +54,8 @@ function harness(file, component, respond) {
   };
   const jsx = (type, props) => ({ type, props });
   const query = (table) => {
-    const request = { table, mutation: false, head: false };
+    const request = { table, mutation: false, head: false, filters: [] };
+    requests.push(request);
     const chain = new Proxy(
       {},
       {
@@ -56,6 +67,7 @@ function harness(file, component, respond) {
                 .then(resolve, reject);
           return (...args) => {
             if (key === "update") request.mutation = true;
+            if (key === "eq" || key === "in") request.filters.push([key, ...args]);
             if (key === "select" && args[1]?.head) request.head = true;
             return chain;
           };
@@ -84,13 +96,21 @@ function harness(file, component, respond) {
   }).outputText;
   const mockRequire = (name) => {
     if (name === "@/lib/operational-day") return dayModule;
+    if (name === "@/lib/refresh-queue") return refreshModule;
     if (name === "react") return react;
     if (name === "react/jsx-runtime") return { jsx, jsxs: jsx };
     if (name.includes("/supabase/")) return { supabase };
     if (name === "@/lib/auth")
       return {
         useAuth: () => ({
-          user: { id: "staff-fixture", name: "Test User", role: "staff", location: "Test kitchen" },
+          user: {
+            id: "staff-fixture",
+            name: "Test User",
+            role: "staff",
+            location: "Test kitchen",
+            organizationId: "org-fixture",
+            locationId: "site-fixture",
+          },
         }),
       };
     if (name === "@/lib/i18n") return { useI18n: () => ({ lang: "en", t: (key) => key }) };
@@ -118,7 +138,7 @@ function harness(file, component, respond) {
   };
   const tree = render();
   const cleanups = effects.map((effect) => effect());
-  return { tree, render, cleanup: () => cleanups.forEach((fn) => fn?.()) };
+  return { tree, render, requests, cleanup: () => cleanups.forEach((fn) => fn?.()) };
 }
 function nodes(tree) {
   if (!tree || typeof tree !== "object") return [];
@@ -250,5 +270,55 @@ test("dashboard treats missing head counts as unavailable instead of zero", asyn
   const tree = h.render();
   assert.match(text(tree), /Some dashboard data could not be loaded/);
   assert.ok(!nodes(tree).some((node) => node.type?.name === "StaffView"));
+  h.cleanup();
+});
+
+test("dashboard and live metrics explicitly filter every operational query to the current organisation", async () => {
+  for (const [file, component] of [
+    ["src/routes/app.index.tsx", "Dashboard"],
+    ["src/components/LiveMetrics.tsx", "LiveMetrics"],
+    ["src/routes/app.index.tsx", "ActionsCard"],
+  ]) {
+    const h = harness(file, component, success);
+    await settle();
+    assert.ok(h.requests.length > 0);
+    for (const request of h.requests.filter((item) => item.table !== "profiles")) {
+      assert.ok(
+        request.filters.some(
+          ([operator, column, value]) =>
+            operator === "eq" && column === "organization_id" && value === "org-fixture",
+        ),
+        `${component}: ${request.table} must use the selected organisation`,
+      );
+    }
+    h.cleanup();
+  }
+});
+
+test("a capped rota result cannot present a false complete dashboard", async () => {
+  const h = harness("src/routes/app.index.tsx", "Dashboard", (request) =>
+    request.table === "shifts" ? { data: [], count: 5, error: null } : success(),
+  );
+  await settle();
+  assert.match(text(h.render()), /Some dashboard data could not be loaded/);
+  assert.ok(!nodes(h.render()).some((node) => node.type?.name === "StaffView"));
+  h.cleanup();
+});
+
+test("temperature counts include unclassified readings in their denominator", async () => {
+  const h = harness("src/routes/app.index.tsx", "Dashboard", (request) => {
+    if (request.table !== "temperature_logs") return success();
+    const status = request.filters.find((item) => item[1] === "status");
+    return { data: [], count: status ? (status[0] === "eq" ? 3 : 1) : 5, error: null };
+  });
+  await settle();
+  assert.ok(
+    h.requests.some(
+      (request) =>
+        request.table === "temperature_logs" &&
+        !request.filters.some((item) => item[1] === "status"),
+    ),
+  );
+  assert.ok(nodes(h.render()).some((node) => node.type?.name === "StaffView"));
   h.cleanup();
 });
