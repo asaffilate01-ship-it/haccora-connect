@@ -42,6 +42,7 @@ type RunPayload = {
     step_type: string;
     response?: unknown;
     source_refs?: string[];
+    has_unrecognised_refs?: boolean;
     status: string;
   }>;
   proposals?: Array<{
@@ -295,12 +296,16 @@ function WorkspaceAssistant() {
         new Set(
           (run?.steps ?? []).flatMap((step) =>
             Array.isArray(step.source_refs)
-              ? step.source_refs.filter((ref) => typeof ref === "string")
+              ? step.source_refs.filter((ref) => evidenceRegisters.has(ref))
               : [],
           ),
         ),
       ),
     [run],
+  );
+  const hasUnknownRefs = run?.steps?.some(
+    (step) =>
+      step.has_unrecognised_refs || step.source_refs?.some((ref) => !evidenceRegisters.has(ref)),
   );
   const answer = answerText(run);
   const steps = useMemo(() => [...(run?.steps ?? [])].sort((a, b) => a.step_no - b.step_no), [run]);
@@ -555,6 +560,18 @@ function WorkspaceAssistant() {
             </details>
           )}
 
+          {!refreshError && runStatus === "completed" && answer && sources.length === 0 && (
+            <p role="status" className="rounded-xl border p-3 text-sm">
+              This draft has no reported reference to a supplied Haccora register. Check the
+              original records before using it.
+            </p>
+          )}
+          {!refreshError && hasUnknownRefs && (
+            <p className="text-sm text-muted-foreground">
+              The provider also reported references outside the supplied evidence registers. Those
+              references could not be verified.
+            </p>
+          )}
           {!refreshError && sources.length > 0 && (
             <div>
               <h3 className="text-sm font-semibold">Reported evidence references</h3>
@@ -582,7 +599,7 @@ function WorkspaceAssistant() {
                   }
                   return (
                     <span key={source} className="max-w-full break-all px-2 py-1 text-xs">
-                      {source}
+                      {register?.label} · access restricted
                     </span>
                   );
                 })}
