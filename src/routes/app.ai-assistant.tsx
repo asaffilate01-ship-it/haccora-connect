@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { canAccess, type NavKey, useAuth } from "@/lib/auth";
+import { inputSnapshot, type InputSnapshot } from "@/lib/ai-input-snapshot";
 import { aiReviewPollDelay } from "@/lib/ai-review-poll-delay";
 import {
   aiReviewNeedsResolution,
@@ -92,6 +93,7 @@ function WorkspaceAssistant() {
   const [question, setQuestion] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [submittedKind, setSubmittedKind] = useState<AiReviewKind | null>(null);
+  const [snapshot, setSnapshot] = useState<InputSnapshot | null>(null);
   const [runId, setRunId] = useState("");
   const [run, setRun] = useState<RunPayload | null>(null);
   const [busy, setBusy] = useState(false);
@@ -201,6 +203,7 @@ function WorkspaceAssistant() {
     currentRunId.current = "";
     failedReads.current = 0;
     setRunId("");
+    setSnapshot(null);
     setRun(null);
     try {
       const result = await supabase.functions.invoke("omniqora-platform", {
@@ -212,6 +215,8 @@ function WorkspaceAssistant() {
       if (!id) throw new Error("No run id");
       const status = (result.data as { status?: unknown } | null)?.status;
       if (!isAiReviewStatus(status)) throw new Error("Invalid run status");
+      const snapshotResult = inputSnapshot.safeParse(result.data?.inputEvidence);
+      setSnapshot(snapshotResult.success ? snapshotResult.data : null);
       currentRunId.current = id;
       setRunId(id);
       setRun({ run: { id, status }, reviewRequired: true });
@@ -495,6 +500,47 @@ function WorkspaceAssistant() {
               Refresh
             </button>
           </div>
+
+          {snapshot ? (
+            <details className="rounded-xl border border-border p-3">
+              <summary className="cursor-pointer font-semibold text-sm">
+                Evidence counts sent with this review
+              </summary>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Captured{" "}
+                {new Date(snapshot.generatedAt).toLocaleString("en-GB", {
+                  timeZone: "Europe/London",
+                })}{" "}
+                (UK time). Counts cover records you could access across the organisation at that
+                time.
+              </p>
+              <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+                {[
+                  [`Uncompleted checks created on ${snapshot.calendarDate}`, snapshot.openChecks],
+                  ["Open or in-progress corrective actions", snapshot.openCorrectiveActions],
+                  [
+                    `Temperature exceptions, ${snapshot.temperatureWindow.from} to ${snapshot.temperatureWindow.to}`,
+                    snapshot.temperatureExceptions7d,
+                  ],
+                  ["Incidents awaiting closure", snapshot.openIncidents],
+                  [
+                    "Training certificates expiring from the review date through day 30",
+                    snapshot.trainingDue30d,
+                  ],
+                  ["Active site safe methods", snapshot.adoptedSafeMethods],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-lg bg-muted/30 p-3">
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dd className="mt-1 font-semibold tabular-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              The input counts for this review are unavailable.
+            </p>
+          )}
 
           {refreshError && (
             <p role="alert" className="text-sm text-muted-foreground">
