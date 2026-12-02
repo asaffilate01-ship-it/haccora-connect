@@ -55,6 +55,30 @@ export function readableReviewAnswer(value: unknown): string {
   return "";
 }
 
+type DraftStep = {
+  step_no: number;
+  step_type: string;
+  status: string;
+  response?: unknown;
+  source_refs?: string[];
+};
+
+/** Only the final step that produced the displayed text can supply its register references. */
+export function resolveReviewDraft(result: unknown, steps: DraftStep[]) {
+  const published = readableReviewAnswer(result).trim();
+  const finals = steps.filter((step) => step.step_type === "final");
+  const latestNumber = finals.reduce((latest, step) => Math.max(latest, step.step_no), -Infinity);
+  const latest = finals.filter((step) => step.step_no === latestNumber);
+  const final = latest.length === 1 && latest[0].status === "completed" ? latest[0] : undefined;
+  const finalText = readableReviewAnswer(final?.response).trim();
+  const answer = published || finalText;
+  const references =
+    answer && answer === finalText && Array.isArray(final?.source_refs)
+      ? [...new Set(final.source_refs)]
+      : [];
+  return { answer, references };
+}
+
 /** Match the persisted Omniqora bridge status contract, including required human review. */
 export const aiReviewStatuses = [
   "queued",

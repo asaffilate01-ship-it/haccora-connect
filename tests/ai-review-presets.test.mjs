@@ -7,9 +7,8 @@ const source = await readFile(new URL("../src/lib/ai-review-presets.ts", import.
 const code = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { aiReviewPresets, reviewQuestionValid, readableReviewAnswer } = await import(
-  "data:text/javascript;base64," + Buffer.from(code).toString("base64")
-);
+const { aiReviewPresets, reviewQuestionValid, readableReviewAnswer, resolveReviewDraft } =
+  await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
 
 test("every guided review maps to a supported runtime kind and valid draft question", () => {
   const expected = [
@@ -65,4 +64,43 @@ test("AI workspace separates draft preparation, sharing confirmation and human r
   assert.match(route, /This interface does not approve or execute proposed actions/);
   assert.match(route, /!Array\.isArray\(payload\.steps\)/);
   assert.doesNotMatch(route, /JSON\.stringify\(result, null, 2\)/);
+});
+
+test("a draft only inherits references from its own completed final step", () => {
+  const final = {
+    step_type: "final",
+    step_no: 3,
+    status: "completed",
+    response: "Actual draft",
+    source_refs: ["haccora:checks", "haccora:checks"],
+  };
+  const prior = {
+    ...final,
+    step_no: 1,
+    response: "Earlier draft",
+    source_refs: ["haccora:incidents"],
+  };
+  const tool = { ...prior, step_no: 4, step_type: "tool" };
+  for (const result of [undefined, "  Actual draft  "]) {
+    assert.deepEqual(resolveReviewDraft(result, [final, tool, prior]), {
+      answer: "Actual draft",
+      references: ["haccora:checks"],
+    });
+  }
+  assert.deepEqual(resolveReviewDraft("Different summary", [final, tool]), {
+    answer: "Different summary",
+    references: [],
+  });
+  for (const steps of [
+    [tool],
+    [final, { ...final }],
+    [prior, { ...final, status: "failed" }],
+    [prior, { ...final, response: "  " }],
+  ]) {
+    assert.deepEqual(resolveReviewDraft(null, steps), { answer: "", references: [] });
+    assert.deepEqual(resolveReviewDraft("Published", steps), {
+      answer: "Published",
+      references: [],
+    });
+  }
 });
