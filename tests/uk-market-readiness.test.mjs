@@ -1,4 +1,5 @@
 import test from "node:test";
+import { scheduledReminderPayload } from "../supabase/functions/_shared/scheduled-reminder-policy.mjs";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -357,7 +358,13 @@ test("Phase 14 wires induction flow and due alerts across SaaS and native apps",
     assert.match(source, /I have read and understood/);
   }
   assert.match(dispatch, /staff_induction_due/);
-  assert.match(dispatch, /nativeRoute: "\/inductions"/);
+  assert.match(dispatch, /scheduledReminderPayload\(template, channel\)/);
+  for (const channel of ["in_app", "email", "push"]) {
+    const payload = scheduledReminderPayload("staff_induction_due", channel);
+    assert.equal(payload.route, "/app/inductions");
+    assert.equal(payload.nativeRoute, "/inductions");
+    assert.equal(payload.message, "Open Haccora to review records available in your workspace.");
+  }
   assert.match(nav, /inductions/);
 });
 
@@ -410,7 +417,13 @@ test("Phase 16 wires compact offline delivery checks and manager alerts", () => 
   assert.match(web, /allergen_label_ok/);
   assert.match(queue, /"goods_in_logs"/);
   assert.match(dispatch, /rejected_delivery_review/);
-  assert.match(dispatch, /nativeRoute: "\/goods-in"/);
+  assert.match(dispatch, /scope\.reviewDeliveries/);
+  for (const channel of ["in_app", "email", "push"]) {
+    const payload = scheduledReminderPayload("rejected_delivery_review", channel);
+    assert.equal(payload.route, "/app/goodsin");
+    assert.equal(payload.nativeRoute, "/goods-in");
+    assert.equal(payload.message, "Open Haccora to review records available in your workspace.");
+  }
 });
 
 test("Phase 17 persists configurable cleaning schedules and immutable evidence", () => {
@@ -434,7 +447,13 @@ test("Phase 17 wires compact web and offline-native cleaning flows", () => {
   }
   assert.match(native, /enqueue\("cleaning_completions"/);
   assert.match(queue, /"cleaning_completions"/);
-  assert.match(dispatch, /scheduled cleaning task/);
+  assert.match(dispatch, /reminderScopeAllows\("start_of_day", scope\)/);
+  assert.match(dispatch, /scheduledReminderPayload\(template, channel\)/);
+  const reminder = scheduledReminderPayload("start_of_day", "push");
+  assert.equal(reminder.nativeRoute, "/checks");
+  assert.equal(reminder.route, "/app/routines");
+  assert.equal(reminder.message, "Open Haccora to review records available in your workspace.");
+  assert.doesNotMatch(JSON.stringify(reminder), /scheduled cleaning task|cleaningCount/);
   assert.doesNotMatch(web, /Sanixyl|DesInfekt|FrostClean/);
 });
 
