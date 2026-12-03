@@ -1,12 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
+import { readFile } from "node:fs/promises";
+import ts from "typescript";
+
+const source = await readFile(new URL("../src/lib/cleaning-evidence.ts", import.meta.url), "utf8");
+const native = await readFile(new URL("../mobile/lib/cleaning-evidence.ts", import.meta.url), "utf8");
+assert.equal(native, source);
+const code = ts.transpileModule(source, {
+  compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const {
   cleaningEvidenceOverview,
   cleaningEvidenceStatus,
   cleaningReviewLabel,
   latestCleaningCompletions,
   matchesCleaningReview,
-} from "../src/lib/cleaning-evidence.ts";
+} = await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
 
 const completion = (task, result, notes = null, hour = "09") => ({
   id: `${task}-${hour}`,
