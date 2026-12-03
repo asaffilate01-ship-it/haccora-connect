@@ -102,7 +102,22 @@ function SiteCleaning() {
   const tasks = data?.tasks ?? [];
   const latest = useMemo(() => latestCleaningCompletions(data?.completions ?? []), [data]);
   const pending = (id: string) =>
-    Boolean(queued[id] && !data?.completions.some((row) => row.idempotency_key === queued[id]));
+    Boolean(
+      queued[id] &&
+      !data?.completions.some((row) => row.task_id === id && row.idempotency_key === queued[id]),
+    );
+  useEffect(() => {
+    if (!data) return;
+    setQueued((previous) => {
+      const confirmed = Object.entries(previous).filter(([id, key]) =>
+        data.completions.some((row) => row.task_id === id && row.idempotency_key === key),
+      );
+      if (!confirmed.length) return previous;
+      const next = { ...previous };
+      for (const [id] of confirmed) delete next[id];
+      return next;
+    });
+  }, [data]);
   const current = status === "ready" && data.day === operationalDate(new Date(), "Europe/London");
   const overview = cleaningEvidenceOverview(
     tasks,
@@ -234,73 +249,74 @@ function SiteCleaning() {
           UK operating day changed. Pull to refresh before reviewing or recording.
         </Text>
       )}
-      {current && visibleTasks.map((task) => {
-        const last = latest.get(task.id);
-        return (
-          <View key={task.id} style={styles.card}>
-            <View style={styles.top}>
-              <View style={styles.flex}>
-                <Text style={styles.cardTitle}>{task.area}</Text>
-                <Text style={styles.frequency}>{task.frequency.replace("_", " ")}</Text>
+      {current &&
+        visibleTasks.map((task) => {
+          const last = latest.get(task.id);
+          return (
+            <View key={task.id} style={styles.card}>
+              <View style={styles.top}>
+                <View style={styles.flex}>
+                  <Text style={styles.cardTitle}>{task.area}</Text>
+                  <Text style={styles.frequency}>{task.frequency.replace("_", " ")}</Text>
+                </View>
+                <Text style={styles.last}>
+                  {last
+                    ? new Date(last.completed_at).toLocaleTimeString("en-GB", {
+                        timeZone: "Europe/London",
+                      })
+                    : "No result today"}
+                </Text>
               </View>
-              <Text style={styles.last}>
-                {last
-                  ? new Date(last.completed_at).toLocaleTimeString("en-GB", {
-                      timeZone: "Europe/London",
-                    })
-                  : "No result today"}
-              </Text>
-            </View>
-            <Text style={styles.instruction}>{task.instruction}</Text>
-            <Text style={styles.meta}>
-              {task.chemical || "Use the approved site method"}
-              {task.contact_minutes !== null ? ` · ${task.contact_minutes} min contact time` : ""}
-              {task.colour_code ? ` · ${task.colour_code}` : ""}
-            </Text>
-            <Text style={styles.meta}>
-              {cleaningReviewLabel(overview.statuses.get(task.id) ?? "missing")}
-            </Text>
-            {last?.notes && <Text style={styles.meta}>{last.notes}</Text>}
-            {pending(task.id) && (
+              <Text style={styles.instruction}>{task.instruction}</Text>
               <Text style={styles.meta}>
-                Queued — server confirmation pending. Refresh after sync.
+                {task.chemical || "Use the approved site method"}
+                {task.contact_minutes !== null ? ` · ${task.contact_minutes} min contact time` : ""}
+                {task.colour_code ? ` · ${task.colour_code}` : ""}
               </Text>
-            )}
-            <TextInput
-              accessibilityLabel="Actual cleaning outcome or corrective action"
-              maxLength={2000}
-              editable={current && !busy && !pending(task.id)}
-              style={styles.input}
-              value={notes[task.id] || ""}
-              onChangeText={(value) => setNotes((current) => ({ ...current, [task.id]: value }))}
-              placeholder="Note or corrective action"
-            />
-            <View style={styles.actions}>
-              <Pressable
-                disabled={!!busy || pending(task.id) || !current}
-                style={styles.done}
-                onPress={() => void complete(task, "satisfactory")}
-              >
-                <Text style={styles.doneText}>{busy === task.id ? "Saving…" : "Satisfactory"}</Text>
-              </Pressable>
-              <Pressable
-                disabled={!!busy || pending(task.id) || !current}
-                style={styles.issue}
-                onPress={() => void complete(task, "recleaned")}
-              >
-                <Text style={styles.issueText}>Recleaned</Text>
-              </Pressable>
-              <Pressable
-                disabled={!!busy || pending(task.id) || !current}
-                style={styles.issue}
-                onPress={() => void complete(task, "issue_reported")}
-              >
-                <Text style={styles.issueText}>Report issue</Text>
-              </Pressable>
+              <Text style={styles.meta}>
+                {cleaningReviewLabel(overview.statuses.get(task.id) ?? "missing")}
+              </Text>
+              {last?.notes && <Text style={styles.meta}>{last.notes}</Text>}
+              {pending(task.id) && (
+                <Text style={styles.meta}>
+                  Queued — server confirmation pending. Refresh after sync.
+                </Text>
+              )}
+              <TextInput
+                accessibilityLabel="Actual cleaning outcome or corrective action"
+                maxLength={2000}
+                editable={current && !busy && !pending(task.id)}
+                style={styles.input}
+                value={notes[task.id] || ""}
+                onChangeText={(value) => setNotes((current) => ({ ...current, [task.id]: value }))}
+                placeholder="Note or corrective action"
+              />
+              <View style={styles.actions}>
+                <Pressable
+                  disabled={!!busy || pending(task.id) || !current}
+                  style={styles.done}
+                  onPress={() => void complete(task, "satisfactory")}
+                >
+                  <Text style={styles.doneText}>{busy === task.id ? "Saving…" : "Satisfactory"}</Text>
+                </Pressable>
+                <Pressable
+                  disabled={!!busy || pending(task.id) || !current}
+                  style={styles.issue}
+                  onPress={() => void complete(task, "recleaned")}
+                >
+                  <Text style={styles.issueText}>Recleaned</Text>
+                </Pressable>
+                <Pressable
+                  disabled={!!busy || pending(task.id) || !current}
+                  style={styles.issue}
+                  onPress={() => void complete(task, "issue_reported")}
+                >
+                  <Text style={styles.issueText}>Report issue</Text>
+                </Pressable>
+              </View>
             </View>
-          </View>
-        );
-      })}
+          );
+        })}
       {current && tasks.length > 0 && visibleTasks.length === 0 && (
         <Text style={styles.intro}>No methods match this review filter.</Text>
       )}
