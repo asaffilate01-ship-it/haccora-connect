@@ -99,7 +99,7 @@ const reminderContent = {
     "Start today's food-safety routine",
     "info",
     "/app/routines",
-    "/checks",
+    "/dashboard",
   ],
   open_issues: [
     "Food-safety issues need attention",
@@ -154,7 +154,9 @@ export function scheduledReminderPayload(template, channel) {
     channel !== "in_app";
   return {
     title: privatePreview ? "Haccora: review needed" : title,
-    message: "Open Haccora to review records available in your workspace.",
+    message: template === "start_of_day"
+      ? "Review today’s checks and scheduled cleaning tasks in Haccora."
+      : "Open Haccora to review records available in your workspace.",
     severity,
     route: privatePreview ? "/app/alerts" : route,
     nativeRoute: privatePreview ? "/alerts" : nativeRoute,
