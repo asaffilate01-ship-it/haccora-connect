@@ -13,16 +13,15 @@ import {
 } from "react-native";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
-
-type AlertRow = {
-  id: string;
-  kind: string;
-  severity: string;
-  title: string;
-  message: string | null;
-  read_at: string | null;
-  created_at: string;
-};
+import {
+  ALERT_PAGE_SIZE,
+  validAlertCount,
+  verifyAlertPage,
+  verifyAlertAcknowledgements,
+  type AlertScope,
+  type AlertRow,
+  type AlertFilter,
+} from "@/lib/alert-inbox-evidence";
 
 const routes: Record<string, string> = {
   temperature: "/temperature",
@@ -37,7 +36,7 @@ const routes: Record<string, string> = {
 
 async function openAlertSource(kind: string) {
   if (kind !== "recall") {
-    router.push((routes[kind] || "/actions") as never);
+    router.push((Object.prototype.hasOwnProperty.call(routes, kind) ? routes[kind] : "/actions") as never);
     return;
   }
   try {
@@ -79,15 +78,14 @@ export default function Alerts() {
   );
 }
 
-type Scope = { userId: string; organizationId: string; locationId: string };
-
 function alertDate(value: string) {
   return new Date(value).toLocaleString("en-GB", { timeZone: "Europe/London" });
 }
 
-function SiteAlerts({ userId, organizationId, locationId }: Scope) {
+function SiteAlerts({ userId, organizationId, locationId }: AlertScope) {
   const [rows, setRows] = useState<AlertRow[]>([]);
-  const [filter, setFilter] = useState<"unread" | "all" | "critical">("unread");
+  const [filter, setFilter] = useState<AlertFilter>("unread");
+  const [page, setPage] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [refreshing, setRefreshing] = useState(true);
   const [error, setError] = useState("");
@@ -98,11 +96,16 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
   const [loadedKey, setLoadedKey] = useState("");
   const [live, setLive] = useState(false);
   const focused = useRef(false);
+  const foreground = useRef(AppState.currentState === "active");
+  const readEpoch = useRef(0);
   const writeLock = useRef(false);
-  const viewKey = `${filter}:${refresh}`;
+  const viewKey = `${filter}:${page}:${refresh}`;
+  const offset = page * ALERT_PAGE_SIZE;
   const available = !refreshing && !error && loadedKey === viewKey;
   const refreshInbox = useCallback(() => {
+    readEpoch.current += 1;
     setRefreshing(true);
+    setLoadedKey("");
     setRefresh((value) => value + 1);
   }, []);
 
@@ -110,13 +113,14 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
     useCallback(() => {
       let active = true;
       focused.current = true;
+      foreground.current = AppState.currentState === "active";
       setLive(false);
       let timer: ReturnType<typeof setTimeout> | undefined;
       const scheduleRefresh = () => {
-        if (!active || !focused.current || timer !== undefined) return;
+        if (!active || !focused.current || !foreground.current || timer !== undefined) return;
         timer = setTimeout(() => {
           timer = undefined;
-          if (active && focused.current) refreshInbox();
+          if (active && focused.current && foreground.current) refreshInbox();
         }, 600);
       };
       const channel = supabase
@@ -132,16 +136,26 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
           scheduleRefresh,
         )
         .subscribe((status) => {
-          if (!active || !focused.current) return;
+          if (!active || !focused.current || !foreground.current) return;
           setLive(status === "SUBSCRIBED");
           if (status === "SUBSCRIBED") scheduleRefresh();
         });
       const subscription = AppState.addEventListener("change", (state) => {
-        if (state === "active") scheduleRefresh();
+        foreground.current = state === "active";
+        if (foreground.current) {
+          refreshInbox();
+        } else {
+          readEpoch.current += 1;
+          setLive(false);
+          setRefreshing(true);
+          setLoadedKey("");
+          setRows([]);
+        }
       });
       return () => {
         active = false;
         focused.current = false;
+        readEpoch.current += 1;
         if (timer !== undefined) clearTimeout(timer);
         subscription.remove();
         void supabase.removeChannel(channel);
@@ -157,17 +171,21 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
       setLoadedKey("");
       setRows([]);
       const scope = `location_id.eq.${locationId},location_id.is.null`;
+      const epoch = ++readEpoch.current;
+      const isCurrent = () => active && focused.current && foreground.current && epoch === readEpoch.current;
       async function load() {
         try {
           let query = supabase
             .from("alerts")
-            .select("id,kind,severity,title,message,read_at,created_at", { count: "exact" })
+            .select("id,kind,severity,title,message,read_at,created_at,user_id,organization_id,location_id", {
+              count: "exact",
+            })
             .eq("organization_id", organizationId)
             .eq("user_id", userId)
             .or(scope)
             .order("created_at", { ascending: false })
             .order("id")
-            .limit(100);
+            .range(offset, offset + ALERT_PAGE_SIZE - 1);
           if (filter === "unread") query = query.is("read_at", null);
           if (filter === "critical") query = query.eq("severity", "critical");
           const [list, count] = await Promise.all([
@@ -180,40 +198,50 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
               .or(scope)
               .is("read_at", null),
           ]);
-          if (!active) return;
+          if (!isCurrent()) return;
+          if (list.status === 416 && page > 0) {
+            setPage(0);
+            return;
+          }
           if (
             list.error ||
             !list.data ||
-            list.count === null ||
+            !validAlertCount(list.count) ||
             count.error ||
-            count.count === null
+            !validAlertCount(count.count)
           ) {
             throw new Error("Alert evidence unavailable");
           }
-          setRows(list.data as AlertRow[]);
+          if (page > 0 && offset >= list.count) {
+            setPage(Math.max(0, Math.ceil(list.count / ALERT_PAGE_SIZE) - 1));
+            return;
+          }
+          setRows(
+            verifyAlertPage(list.data, list.count, { userId, organizationId, locationId }, filter, page),
+          );
           setTotal(list.count);
           setUnread(count.count);
           setLoadedKey(viewKey);
         } catch {
-          if (!active) return;
+          if (!isCurrent()) return;
           setError("Alerts could not be verified. Refresh before relying on this inbox.");
           setRows([]);
           setTotal(0);
           setUnread(0);
         } finally {
-          if (active) setRefreshing(false);
+          if (isCurrent()) setRefreshing(false);
         }
       }
-      void load();
+      if (foreground.current) void load();
       return () => {
         active = false;
       };
-    }, [filter, locationId, organizationId, userId, viewKey]),
+    }, [filter, locationId, organizationId, userId, page, offset, viewKey]),
   );
 
   const unreadInView = rows.filter((row) => !row.read_at);
   const markRead = async (ids: string[]) => {
-    if (!focused.current || !available || writeLock.current || !ids.length) return;
+    if (!focused.current || !foreground.current || !available || writeLock.current || !ids.length) return;
     const visibleIds = new Set(unreadInView.map((row) => row.id));
     if (ids.some((id) => !visibleIds.has(id))) return;
     writeLock.current = true;
@@ -228,9 +256,8 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
         .or(`location_id.eq.${locationId},location_id.is.null`)
         .in("id", ids)
         .is("read_at", null)
-        .select("id,read_at");
-      const confirmed = new Set((data ?? []).filter((row) => row.read_at).map((row) => row.id));
-      if (writeError || ids.some((id) => !confirmed.has(id))) {
+        .select("id,read_at,user_id,organization_id,location_id");
+      if (writeError || !verifyAlertAcknowledgements(data, ids, { userId, organizationId, locationId })) {
         throw new Error("Read status not fully confirmed");
       }
       if (focused.current) setNotice("Read status saved.");
@@ -285,7 +312,10 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
             accessibilityState={{ selected: filter === value, disabled: busy }}
             disabled={busy}
             style={[styles.filter, filter === value && styles.filterActive]}
-            onPress={() => setFilter(value)}
+            onPress={() => {
+              setPage(0);
+              setFilter(value);
+            }}
           >
             <Text style={[styles.filterText, filter === value && styles.filterTextActive]}>
               {value[0].toUpperCase() + value.slice(1)}
@@ -353,6 +383,17 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
           </View>
         );
       })}
+      {available && total > ALERT_PAGE_SIZE && (
+        <View style={styles.pagination}>
+          <Pressable accessibilityRole="button" disabled={busy || page === 0} accessibilityState={{ disabled: busy || page === 0 }} onPress={() => setPage((value) => value - 1)} style={styles.pageButton}>
+            <Text style={styles.filterText}>Previous</Text>
+          </Pressable>
+          <Text style={styles.intro}>Page {page + 1} of {Math.ceil(total / ALERT_PAGE_SIZE)}</Text>
+          <Pressable accessibilityRole="button" disabled={busy || offset + ALERT_PAGE_SIZE >= total} accessibilityState={{ disabled: busy || offset + ALERT_PAGE_SIZE >= total }} onPress={() => setPage((value) => value + 1)} style={styles.pageButton}>
+            <Text style={styles.filterText}>Next</Text>
+          </Pressable>
+        </View>
+      )}
       {available && rows.length === 0 && (
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>No matching alerts</Text>
@@ -372,7 +413,9 @@ const styles = StyleSheet.create({
   intro: { color: "#666", fontSize: 12, lineHeight: 17, marginTop: 3 },
   readAll: { backgroundColor: "#111", borderRadius: 10, paddingHorizontal: 11, paddingVertical: 9 },
   readAllText: { color: "white", fontSize: 11, fontWeight: "800" },
-  filters: { flexDirection: "row", gap: 7, marginVertical: 3 },
+  filters: { flexDirection: "row", flexWrap: "wrap", gap: 7, marginVertical: 3 },
+  pagination: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  pageButton: { minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "#ccc", borderRadius: 10 },
   filter: {
     borderColor: "#ccc",
     borderRadius: 999,
