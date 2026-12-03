@@ -34,8 +34,14 @@ test("alert filters and pagination use server totals rather than the current pag
 test("read status requires a confirmed write against visible unread records", () => {
   assert.match(source, /ids\.some\(\(id\) => !visibleIds\.has\(id\)\)/);
   assert.match(source, /\.in\("id", ids\)/);
-  assert.match(source, /\.is\("read_at", null\)\s*\.select\("id,read_at,user_id,organization_id,location_id"\)/);
-  assert.match(source, /!verifyAlertAcknowledgements\(data, ids, \{ userId, organizationId, locationId \}\)/);
+  assert.match(
+    source,
+    /\.is\("read_at", null\)\s*\.select\("id,read_at,user_id,organization_id,location_id"\)/,
+  );
+  assert.match(
+    source,
+    /!verifyAlertAcknowledgements\(data, ids, \{ userId, organizationId, locationId \}\)/,
+  );
   assert.match(source, /writeLock\.current/);
   assert.match(source, /Read status is not resolution/);
   assert.doesNotMatch(source, /markAllRead/);
