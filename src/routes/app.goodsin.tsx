@@ -4,6 +4,7 @@ import { canAccess, useAuth } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { operationalDate } from "@/lib/operational-day";
 import { confirmsDeliveryWrite, validateDelivery } from "@/lib/goods-in-evidence";
+import { ReceiptStockPosting } from "@/components/ReceiptStockPosting";
 import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { Truck, PlusCircle, Loader2, CheckCircle2, XCircle, PackageCheck } from "lucide-react";
@@ -29,6 +30,7 @@ interface Row {
   delivery_reference: string | null;
   corrective_action: string | null;
   status: "accepted" | "rejected" | "partial";
+  stock_posting_eligible?: boolean;
   notes: string | null;
   received_at: string;
 }
@@ -50,6 +52,7 @@ function GoodsInPage() {
       locationId={user.locationId}
       userId={user.id}
       canWrite={canWrite}
+      canPostStock={canWrite && ["owner", "manager", "chef"].includes(user.role)}
       canReviewBatches={canAccess(user.role, "recalls", user.inspectorScopes)}
     />
   );
@@ -60,15 +63,18 @@ function SiteGoodsIn({
   locationId,
   userId,
   canWrite,
+  canPostStock,
   canReviewBatches,
 }: {
   organizationId: string;
   locationId: string;
   userId: string;
   canWrite: boolean;
+  canPostStock: boolean;
   canReviewBatches: boolean;
 }) {
   const [items, setItems] = useState<Row[]>([]);
+  const [postingId, setPostingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -552,6 +558,21 @@ function SiteGoodsIn({
                     </p>
                   )}
                   {i.notes && <div className="text-xs text-muted-foreground mt-1">{i.notes}</div>}
+                  {canPostStock && i.status === "accepted" && postingId !== i.id && (
+                    <button
+                      className="btn-secondary mt-3 min-h-11 px-3 text-sm"
+                      onClick={() => setPostingId(i.id)}
+                    >
+                      Review stock posting
+                    </button>
+                  )}
+                  {canPostStock && i.status === "accepted" && postingId === i.id && (
+                    <ReceiptStockPosting
+                      key={`${organizationId}:${locationId}:${i.id}`}
+                      receipt={i}
+                      onClose={() => setPostingId(null)}
+                    />
+                  )}
                 </div>
               </li>
             ))}
