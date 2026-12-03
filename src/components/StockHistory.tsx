@@ -23,7 +23,15 @@ function balance(snapshot: StockSnapshot) {
   return `${snapshot.qty} ${snapshot.unit} · par ${snapshot.par}`;
 }
 
-export function StockHistory({ organizationId, locationId, itemId, itemName, userId, refreshVersion, onClose }: Props) {
+export function StockHistory({
+  organizationId,
+  locationId,
+  itemId,
+  itemName,
+  userId,
+  refreshVersion,
+  onClose,
+}: Props) {
   const [rows, setRows] = useState<StockAuditEvent[]>([]);
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState(0);
@@ -64,7 +72,9 @@ export function StockHistory({ organizationId, locationId, itemId, itemName, use
         setPage(0);
         return;
       }
-      setRows(verifyStockHistory(result.data, result.count, page, { organizationId, locationId }, itemId));
+      setRows(
+        verifyStockHistory(result.data, result.count, page, { organizationId, locationId }, itemId),
+      );
       setTotal(result.count);
       setLoadedPage(page);
     } catch {
@@ -113,9 +123,13 @@ export function StockHistory({ organizationId, locationId, itemId, itemName, use
         complete audit hash chain.
       </p>
       {loading ? (
-        <p role="status" className="text-sm text-muted-foreground">Checking audit history…</p>
+        <p role="status" className="text-sm text-muted-foreground">
+          Checking audit history…
+        </p>
       ) : !ready ? (
-        <p role="alert" className="text-sm text-destructive">{error || "Refresh to verify history."}</p>
+        <p role="alert" className="text-sm text-destructive">
+          {error || "Refresh to verify history."}
+        </p>
       ) : rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">No visible audit events for this item.</p>
       ) : (
@@ -125,7 +139,9 @@ export function StockHistory({ organizationId, locationId, itemId, itemName, use
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <span className="text-sm font-semibold">{stockAuditLabel(event)}</span>
                 <time dateTime={event.occurredAt} className="text-xs text-muted-foreground">
-                  {new Date(event.occurredAt).toLocaleString("en-GB", { timeZone: "Europe/London" })}
+                  {new Date(event.occurredAt).toLocaleString("en-GB", {
+                    timeZone: "Europe/London",
+                  })}
                 </time>
               </div>
               <div className="grid gap-2 text-sm sm:grid-cols-2">
@@ -147,8 +163,14 @@ export function StockHistory({ organizationId, locationId, itemId, itemName, use
         </ul>
       )}
       {ready && (
-        <nav className="flex flex-wrap items-center justify-between gap-2 text-sm" aria-label="Stock history pages">
-          <span>{total} visible events · Page {page + 1} of {Math.max(1, Math.ceil(total / STOCK_HISTORY_PAGE_SIZE))}</span>
+        <nav
+          className="flex flex-wrap items-center justify-between gap-2 text-sm"
+          aria-label="Stock history pages"
+        >
+          <span>
+            {total} visible events · Page {page + 1} of{" "}
+            {Math.max(1, Math.ceil(total / STOCK_HISTORY_PAGE_SIZE))}
+          </span>
           <div className="flex gap-2">
             <button
               className="btn-secondary min-h-11 px-3"
