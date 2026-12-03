@@ -9,8 +9,10 @@ import { recordJobHeartbeat } from "../_shared/job-heartbeat.ts";
 import { serviceClient } from "../_shared/supabase.ts";
 import {
   isScheduledReminder,
+  queuedScopeMatches,
   reminderScope,
   reminderScopeAllows,
+  reminderScopeKey,
   scheduledReminderAllowed,
   scheduledReminderPayload,
 } from "../_shared/scheduled-reminder-policy.mjs";
@@ -62,10 +64,14 @@ async function enqueueReminder(
   supabase: ReturnType<typeof serviceClient>,
   preference: ReminderPreference,
   template: string,
-  payload: Payload,
   dateKey: string,
+  scope: ReturnType<typeof reminderScope>,
 ) {
-  if (preference.critical_only && payload.severity !== "critical") return 0;
+  const key = reminderScopeKey(template, scope);
+  if (key === null) return 0;
+  if (preference.critical_only && template !== "fitness_to_work_review") {
+    return 0;
+  }
   const channels = [
     "in_app",
     ...(preference.email_enabled ? ["email"] : []),
@@ -76,7 +82,7 @@ async function enqueueReminder(
     recipient_id: preference.user_id,
     channel,
     template,
-    payload: scheduledReminderPayload(template, channel) ?? payload,
+    payload: { ...scheduledReminderPayload(template, channel), scope_key: key },
     idempotency_key:
       `${template}:${dateKey}:${preference.organization_id}:${preference.user_id}:${channel}`,
   }));
@@ -156,47 +162,12 @@ async function enqueueComplianceReminders(
       preference.start_of_day_enabled && clock.hour === reminderHour &&
       reminderScopeAllows("start_of_day", scope)
     ) {
-      let checksQuery = supabase
-        .from("checks")
-        .select("id", { count: "exact", head: true })
-        .eq("organization_id", preference.organization_id)
-        .neq("status", "completed");
-      let cleaningQuery = supabase
-        .from("cleaning_tasks")
-        .select("id", { count: "exact", head: true })
-        .eq("organization_id", preference.organization_id)
-        .eq("active", true);
-      if (!scope.companyWide) {
-        checksQuery = checksQuery
-          .eq("user_id", preference.user_id)
-          .eq("location_id", scope.locationId);
-        cleaningQuery = cleaningQuery.or(
-          `location_id.eq.${scope.locationId},location_id.is.null`,
-        );
-      }
-      const [checksResult, cleaningResult] = await Promise.all([
-        checksQuery,
-        cleaningQuery,
-      ]);
-      if (checksResult.error || cleaningResult.error) {
-        throw checksResult.error ?? cleaningResult.error;
-      }
-      const count = checksResult.count;
-      const cleaningCount = cleaningResult.count;
       queued += await enqueueReminder(
         supabase,
         preference,
         "start_of_day",
-        {
-          severity: "info",
-          title: "Start today's food-safety routine",
-          message: `${count ?? 0} open check${count === 1 ? "" : "s"} · ${
-            cleaningCount ?? 0
-          } scheduled cleaning task${cleaningCount === 1 ? "" : "s"}.`,
-          route: count ? "/app/routines" : "/app/cleaning",
-          nativeRoute: count ? "/checks" : "/cleaning",
-        },
         clock.date,
+        scope,
       );
     }
 
@@ -216,16 +187,8 @@ async function enqueueComplianceReminders(
           supabase,
           preference,
           "open_issues",
-          {
-            severity: "warning",
-            title: "Food-safety issues need attention",
-            message: `${count} corrective action${
-              count === 1 ? " is" : "s are"
-            } still open.`,
-            route: "/app/control-centre",
-            nativeRoute: "/actions",
-          },
           clock.date,
+          scope,
         );
       }
 
@@ -241,16 +204,8 @@ async function enqueueComplianceReminders(
             supabase,
             preference,
             "fitness_to_work_review",
-            {
-              severity: "critical",
-              title: "Fitness-to-work report needs review",
-              message: `${exclusionCount} active food-handling exclusion${
-                exclusionCount === 1 ? " requires" : "s require"
-              } manager review.`,
-              route: "/app/health",
-              nativeRoute: "/fitness-to-work",
-            },
             clock.date,
+            scope,
           );
         }
 
@@ -270,17 +225,8 @@ async function enqueueComplianceReminders(
             supabase,
             preference,
             "rejected_delivery_review",
-            {
-              severity: "warning",
-              title: "Rejected delivery recorded",
-              message:
-                `${rejectedDeliveryCount} rejected or partially accepted deliver${
-                  rejectedDeliveryCount === 1 ? "y requires" : "ies require"
-                } review.`,
-              route: "/app/goodsin",
-              nativeRoute: "/goods-in",
-            },
             clock.date,
+            scope,
           );
         }
       }
@@ -321,16 +267,8 @@ async function enqueueComplianceReminders(
           supabase,
           preference,
           "compliance_expiry",
-          {
-            severity: "warning",
-            title: "Compliance evidence is expiring",
-            message: `${documents.count ?? 0} document(s) and ${
-              training.count ?? 0
-            } training record(s) expire within 30 days.`,
-            route: "/app/documents",
-            nativeRoute: "/documents",
-          },
           clock.date,
+          scope,
         );
       }
 
@@ -349,21 +287,13 @@ async function enqueueComplianceReminders(
           await equipmentQuery;
         if (equipmentError) throw equipmentError;
         if (equipmentCount) {
-        queued += await enqueueReminder(
-          supabase,
-          preference,
-          "equipment_service_due",
-          {
-            severity: "warning",
-            title: "Equipment check or service is due",
-            message: `${equipmentCount} equipment item${
-              equipmentCount === 1 ? " is" : "s are"
-            } due within 30 days or overdue.`,
-            route: "/app/assets",
-            nativeRoute: "/assets",
-          },
-          clock.date,
-        );
+          queued += await enqueueReminder(
+            supabase,
+            preference,
+            "equipment_service_due",
+            clock.date,
+            scope,
+          );
         }
       }
 
@@ -387,16 +317,8 @@ async function enqueueComplianceReminders(
           supabase,
           preference,
           "staff_induction_due",
-          {
-            severity: "warning",
-            title: "Staff instruction needs acknowledgement",
-            message: `${inductionCount} induction or policy instruction${
-              inductionCount === 1 ? " is" : "s are"
-            } due within 7 days.`,
-            route: "/app/inductions",
-            nativeRoute: "/inductions",
-          },
           clock.date,
+          scope,
         );
       }
     }
@@ -448,7 +370,12 @@ async function enqueueWeeklyDigests(
       orgResult.data?.service_status !== "active" ||
       orgResult.data.archived_at !== null
     ) continue;
-    if (!await loadReminderScope(supabase, preference.organization_id, memberResult.data)) continue;
+    const scope = await loadReminderScope(
+      supabase,
+      preference.organization_id,
+      memberResult.data,
+    );
+    if (!scope) continue;
 
     const { error: outboxError } = await supabase.from("notification_outbox")
       .upsert(
@@ -457,7 +384,10 @@ async function enqueueWeeklyDigests(
           recipient_id: preference.user_id,
           channel: "email",
           template: "weekly_digest",
-          payload: scheduledReminderPayload("weekly_digest", "email"),
+          payload: {
+            ...scheduledReminderPayload("weekly_digest", "email"),
+            scope_key: reminderScopeKey("weekly_digest", scope),
+          },
           idempotency_key:
             `weekly-digest:${week}:${preference.organization_id}:${preference.user_id}`,
         },
@@ -476,6 +406,7 @@ async function revalidateScheduledReminder(
     recipient_id: string;
     template: string;
     channel: string;
+    payload?: unknown;
   },
 ) {
   const [membership, organization, preference] = await Promise.all([
@@ -507,7 +438,7 @@ async function revalidateScheduledReminder(
     preference.data,
   )) return false;
   const scope = await loadReminderScope(supabase, job.organization_id, membership.data);
-  return reminderScopeAllows(job.template, scope);
+  return queuedScopeMatches(job.template, scope, job.payload);
 }
 
 async function processPushReceipts(
