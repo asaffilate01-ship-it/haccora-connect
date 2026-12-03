@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import {
   isScheduledReminder,
   queuedScopeMatches,
@@ -183,4 +184,35 @@ test("external health reminders conceal confidential details and link to the ale
   assert.equal(internal.nativeRoute, "/fitness-to-work");
   assert.equal(scheduledReminderPayload("unknown", "email"), null);
   assert.equal(scheduledReminderPayload("food_hygiene_review", "email"), null);
+});
+
+test("scheduled reminders link to the same source on web, mobile and native push", async () => {
+  const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
+  const [web, native, push] = await Promise.all([
+    read("../src/routes/app.alerts.tsx"),
+    read("../mobile/app/alerts.tsx"),
+    read("../mobile/lib/push.ts"),
+  ]);
+  for (const kind of [
+    "start_of_day",
+    "open_issues",
+    "weekly_digest",
+    "fitness_to_work_review",
+    "rejected_delivery_review",
+    "compliance_expiry",
+    "equipment_service_due",
+    "staff_induction_due",
+  ]) {
+    const internal = scheduledReminderPayload(kind, "in_app");
+    const external = scheduledReminderPayload(kind, "push");
+    assert.ok(web.includes(`case "${kind}":`), `${kind} has a web alert source`);
+    assert.ok(web.includes(`to: "${internal.route}"`), `${kind} web route exists`);
+    assert.ok(native.includes(`${kind}: "${internal.nativeRoute}"`), `${kind} native source`);
+    assert.ok(push.includes(`"${external.nativeRoute}"`), `${kind} push route is allowed`);
+    assert.ok(!external.message.includes("scope_key"));
+  }
+  assert.match(web, /permissions.includes\("records.signOff"\)/);
+  assert.match(native, /permissions.includes\("records.signOff"\)/);
+  assert.match(web, /permissions.includes\("purchasing.receive"\)/);
+  assert.match(native, /permissions.includes\("purchasing.receive"\)/);
 });

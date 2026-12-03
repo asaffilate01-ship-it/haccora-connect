@@ -93,6 +93,7 @@ const ALLOWED_ROUTES = new Set([
   "/fitness-to-work",
   "/goods-in",
   "/cleaning",
+  "/assets",
   "/allergens",
   "/quick-log",
   "/more",

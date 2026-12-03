@@ -32,13 +32,44 @@ const routes: Record<string, string> = {
   incident: "/incidents",
   expiry: "/documents",
   audit: "/inspection-readiness",
+  start_of_day: "/dashboard",
+  open_issues: "/actions",
+  weekly_digest: "/actions",
+  fitness_to_work_review: "/fitness-to-work",
+  rejected_delivery_review: "/goods-in",
+  compliance_expiry: "/documents",
+  equipment_service_due: "/assets",
+  staff_induction_due: "/inductions",
 };
 
-async function openAlertSource(kind: string) {
+const scheduledLabels: Record<string, string> = {
+  start_of_day: "Review today's routines",
+  open_issues: "Review actions",
+  weekly_digest: "Review actions",
+  fitness_to_work_review: "Review confidential records",
+  rejected_delivery_review: "Review deliveries",
+  compliance_expiry: "Review evidence",
+  equipment_service_due: "Review equipment",
+  staff_induction_due: "Review staff instructions",
+};
+
+function canOpenAlertSource(kind: string, role: string | null, permissions: string[]) {
+  if (!role || role === "inspector") return false;
+  const manager = role === "owner" || role === "manager";
+  if (kind === "fitness_to_work_review") {
+    return manager && permissions.includes("records.signOff");
+  }
+  if (kind === "rejected_delivery_review") {
+    return manager && permissions.includes("purchasing.receive");
+  }
+  return true;
+}
+
+async function openAlertSource(kind: string, role: string | null, permissions: string[]) {
+  if (!canOpenAlertSource(kind, role, permissions)) return;
   if (kind !== "recall") {
-    router.push(
-      (Object.prototype.hasOwnProperty.call(routes, kind) ? routes[kind] : "/actions") as never,
-    );
+    const route = Object.prototype.hasOwnProperty.call(routes, kind) ? routes[kind] : "/actions";
+    router.push(route as never);
     return;
   }
   try {
@@ -76,15 +107,19 @@ export default function Alerts() {
       userId={session.user.id}
       organizationId={organizationId}
       locationId={locationId}
+      role={role}
+      permissions={workspace.actionPermissions}
     />
   );
 }
+
+type Scope = AlertScope & { role: string | null; permissions: string[] };
 
 function alertDate(value: string) {
   return new Date(value).toLocaleString("en-GB", { timeZone: "Europe/London" });
 }
 
-function SiteAlerts({ userId, organizationId, locationId }: AlertScope) {
+function SiteAlerts({ userId, organizationId, locationId, role, permissions }: Scope) {
   const [rows, setRows] = useState<AlertRow[]>([]);
   const [filter, setFilter] = useState<AlertFilter>("unread");
   const [page, setPage] = useState(0);
@@ -353,6 +388,10 @@ function SiteAlerts({ userId, organizationId, locationId }: AlertScope) {
         </Text>
       )}
       {(available ? rows : []).map((row) => {
+        const canOpen = canOpenAlertSource(row.kind, role, permissions);
+        const reviewLabel = Object.prototype.hasOwnProperty.call(scheduledLabels, row.kind)
+          ? scheduledLabels[row.kind]
+          : null;
         const colour =
           row.severity === "critical"
             ? styles.critical
@@ -366,7 +405,9 @@ function SiteAlerts({ userId, organizationId, locationId }: AlertScope) {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Open ${row.severity} alert: ${row.title}`}
-                onPress={() => void openAlertSource(row.kind)}
+                disabled={!canOpen}
+                accessibilityState={{ disabled: !canOpen }}
+                onPress={() => void openAlertSource(row.kind, role, permissions)}
               >
                 <View style={styles.cardHeader}>
                   <Text style={styles.kind}>{row.kind.replaceAll("_", " ")}</Text>
@@ -375,6 +416,11 @@ function SiteAlerts({ userId, organizationId, locationId }: AlertScope) {
                 <Text style={styles.cardTitle}>{row.title}</Text>
                 {row.message && <Text style={styles.message}>{row.message}</Text>}
                 <Text style={styles.date}>{alertDate(row.created_at)}</Text>
+                {reviewLabel && (
+                  <Text style={styles.date}>
+                    {canOpen ? reviewLabel : "Review unavailable with your current permissions"}
+                  </Text>
+                )}
                 {row.kind === "food_hygiene_review" && (
                   <Text style={styles.date}>Review food hygiene qualifications</Text>
                 )}
@@ -393,7 +439,7 @@ function SiteAlerts({ userId, organizationId, locationId }: AlertScope) {
                 </Pressable>
               )}
             </View>
-            <Text style={styles.chevron}>›</Text>
+            {canOpen && <Text style={styles.chevron}>›</Text>}
           </View>
         );
       })}

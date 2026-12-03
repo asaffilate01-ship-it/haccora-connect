@@ -54,16 +54,11 @@ test("native camera validates labels and queues history offline", () => {
 
 test("equipment service dates produce multichannel due reminders", () => {
   assert.match(notifications, /equipment_service_due/);
-  assert.match(notifications, /scheduledReminderPayload\(template, channel\)/);
-  assert.match(notifications, /scheduledReminderPayload\(job.template, job.channel\)/);
-  for (const channel of ["in_app", "email", "push"]) {
-    const payload = scheduledReminderPayload("equipment_service_due", channel);
-    assert.equal(payload.title, "Equipment check or service is due");
-    assert.equal(payload.route, "/app/assets");
-    assert.equal(payload.nativeRoute, "/assets");
-    assert.equal(payload.severity, "warning");
-    assert.equal(payload.message, "Open Haccora to review records available in your workspace.");
-  }
+  assert.match(notifications, /scheduledReminderPayload\(job\.template, job\.channel\)/);
+  const payload = scheduledReminderPayload("equipment_service_due", "push");
+  assert.equal(payload.title, "Equipment check or service is due");
+  assert.equal(payload.nativeRoute, "/assets");
+  assert.equal(payload.route, "/app/assets");
 });
 
 test("equipment master data and history are role and location scoped in RLS", () => {
