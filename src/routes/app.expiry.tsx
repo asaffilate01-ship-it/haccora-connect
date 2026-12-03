@@ -1,261 +1,406 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useI18n } from "@/lib/i18n";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/haccora-client";
+import { operationalDate } from "@/lib/operational-day";
 import {
-  CalendarClock,
-  Package,
-  AlertTriangle,
-  CheckCircle2,
-  Trash2,
-  Plus,
-  Loader2,
-} from "lucide-react";
+  EXPIRY_PAGE_SIZE,
+  confirmsExpiryWrite,
+  expiryBand,
+  expiryDays,
+  expiryQuantity,
+  validExpiryCount,
+  validExpiryDate,
+  verifyExpiryPage,
+  type ExpiryFilter,
+  type ExpiryRow,
+  type ExpiryScope,
+} from "@/lib/expiry-evidence";
+import { CalendarClock, Package, AlertTriangle, CheckCircle2, Plus, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/app/expiry")({ component: ExpiryPage });
 
-interface Row {
-  id: string;
-  user_id: string;
-  name: string;
-  location: string | null;
-  batch: string | null;
-  qty: number | null;
-  unit: string | null;
-  expires_on: string;
-  status: string;
-  note: string | null;
-}
-
-function daysUntil(iso: string) {
-  const d = new Date(iso + "T00:00:00");
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  return Math.round((d.getTime() - now.getTime()) / 86400000);
-}
+const fields = "id,user_id,organization_id,location_id,name,location,batch,qty,unit,expires_on,status";
+const emptyForm = { name: "", location: "", batch: "", qty: "", unit: "kg", expires_on: "" };
+const bands = ["expired", "soon", "ok"] as const;
+type Band = (typeof bands)[number];
+type Counts = Record<Band, number>;
+type Workspace = ExpiryScope & { userId: string; readOnly: boolean };
 
 function ExpiryPage() {
-  const { lang } = useI18n();
   const { user } = useAuth();
-  const t = (_legacy: string, english: string) => english;
-  const [rows, setRows] = useState<Row[]>([]);
+  if (!user?.organizationId || !user.locationId) {
+    return <p className="p-5 text-sm">Select an authorised kitchen to review use-by dates.</p>;
+  }
+  return (
+    <SiteExpiry
+      key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`}
+      userId={user.id}
+      organizationId={user.organizationId}
+      locationId={user.locationId}
+      readOnly={user.role === "inspector"}
+    />
+  );
+}
+
+function SiteExpiry({ userId, organizationId, locationId, readOnly }: Workspace) {
+  const [rows, setRows] = useState<ExpiryRow[]>([]);
+  const [day, setDay] = useState(() => operationalDate(new Date(), "Europe/London"));
+  const [tab, setTab] = useState<ExpiryFilter>("all");
+  const [page, setPage] = useState(0);
+  const [counts, setCounts] = useState<Counts | null>(null);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<"all" | "expired" | "soon" | "ok">("soon");
+  const [loadedKey, setLoadedKey] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [form, setForm] = useState({
-    name: "",
-    location: "",
-    batch: "",
-    qty: "",
-    unit: "kg",
-    expires_on: "",
-  });
+  const [notice, setNotice] = useState("");
+  const [form, setForm] = useState(emptyForm);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const requestId = useRef(0);
+  const writeLock = useRef(false);
+  const mounted = useRef(false);
+  const key = `${day}:${tab}:${page}`;
+  const ready = !loading && !loadError && loadedKey === key;
+  const offset = page * EXPIRY_PAGE_SIZE;
+  const scope = { organizationId, locationId };
 
   const load = useCallback(async () => {
+    const request = ++requestId.current;
     setLoading(true);
-    const { data } = await supabase
-      .from("expiry_items")
-      .select("*")
-      .eq("status", "active")
-      .order("expires_on", { ascending: true })
-      .limit(200);
-    setRows((data ?? []) as Row[]);
-    setLoading(false);
+    setLoadError("");
+    setLoadedKey("");
+    setRows([]);
+    setCounts(null);
+    try {
+      const through = new Date(Date.parse(day + "T00:00:00Z") + 3 * 86400000)
+        .toISOString()
+        .slice(0, 10);
+      const countFor = (band: Band) => {
+        const query = supabase
+          .from("expiry_items")
+          .select("id", { count: "exact", head: true })
+          .eq("organization_id", organizationId)
+          .eq("location_id", locationId)
+          .eq("status", "active");
+        if (band === "expired") return query.lt("expires_on", day);
+        if (band === "soon") return query.gte("expires_on", day).lte("expires_on", through);
+        return query.gt("expires_on", through);
+      };
+      let list = supabase
+        .from("expiry_items")
+        .select(fields, { count: "exact" })
+        .eq("organization_id", organizationId)
+        .eq("location_id", locationId)
+        .eq("status", "active");
+      if (tab === "expired") list = list.lt("expires_on", day);
+      if (tab === "soon") list = list.gte("expires_on", day).lte("expires_on", through);
+      if (tab === "ok") list = list.gt("expires_on", through);
+      const [result, expired, soon, ok] = await Promise.all([
+        list.order("expires_on").order("id").range(offset, offset + EXPIRY_PAGE_SIZE - 1),
+        countFor("expired"),
+        countFor("soon"),
+        countFor("ok"),
+      ]);
+      if (request !== requestId.current) return;
+      if (result.status === 416 && page > 0) {
+        setPage(0);
+        return;
+      }
+      if (
+        result.error ||
+        expired.error ||
+        soon.error ||
+        ok.error ||
+        !validExpiryCount(result.count) ||
+        !validExpiryCount(expired.count) ||
+        !validExpiryCount(soon.count) ||
+        !validExpiryCount(ok.count)
+      ) {
+        throw new Error("Expiry counts unavailable");
+      }
+      const nextCounts = { expired: expired.count, soon: soon.count, ok: ok.count };
+      const expected = tab === "all" ? expired.count + soon.count + ok.count : nextCounts[tab];
+      if (result.count !== expected) throw new Error("Expiry counts changed during refresh");
+      if (page > 0 && offset >= result.count) {
+        setPage(Math.max(0, Math.ceil(result.count / EXPIRY_PAGE_SIZE) - 1));
+        return;
+      }
+      setRows(
+        verifyExpiryPage(result.data, result.count, { organizationId, locationId }, tab, day, page),
+      );
+      setCounts(nextCounts);
+      setTotal(result.count);
+      setLoadedKey(key);
+    } catch {
+      if (request === requestId.current) {
+        setLoadError("Expiry evidence unavailable or changed. Refresh before relying on it.");
+      }
+    } finally {
+      if (request === requestId.current) setLoading(false);
+    }
+  }, [organizationId, locationId, day, tab, page, offset, key]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
   }, []);
   useEffect(() => {
-    load();
+    void load();
+    return () => {
+      requestId.current += 1;
+    };
   }, [load]);
+  useEffect(() => {
+    const checkDay = () => {
+      const next = operationalDate(new Date(), "Europe/London");
+      if (next !== day) {
+        setDay(next);
+        setPage(0);
+      }
+    };
+    const refresh = () => {
+      checkDay();
+      if (!writeLock.current && operationalDate(new Date(), "Europe/London") === day) void load();
+    };
+    const timer = window.setInterval(checkDay, 60000);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
+    };
+  }, [day, load]);
 
-  const enriched = useMemo(() => rows.map((r) => ({ ...r, d: daysUntil(r.expires_on) })), [rows]);
-  const filtered = enriched.filter((i) =>
-    tab === "all"
-      ? true
-      : tab === "expired"
-        ? i.d < 0
-        : tab === "soon"
-          ? i.d >= 0 && i.d <= 3
-          : i.d > 3,
-  );
-  const stats = {
-    expired: enriched.filter((i) => i.d < 0).length,
-    soon: enriched.filter((i) => i.d >= 0 && i.d <= 3).length,
-    ok: enriched.filter((i) => i.d > 3).length,
-  };
-
+  const quantity = expiryQuantity(form.qty);
+  const validForm = !!form.name.trim() && validExpiryDate(form.expires_on) && quantity !== undefined;
   const add = async () => {
-    if (!user || !form.name.trim() || !form.expires_on) return;
+    if (readOnly || !ready || writeLock.current || !validForm || quantity === undefined) return;
+    writeLock.current = true;
     setBusy(true);
-    setErr(null);
-    const { error } = await supabase.from("expiry_items").insert({
-      user_id: user.id,
+    setNotice("");
+    const id = pendingId ?? crypto.randomUUID();
+    setPendingId(id);
+    const values = {
+      id,
+      user_id: userId,
+      organization_id: organizationId,
+      location_id: locationId,
       name: form.name.trim(),
-      location: form.location || null,
-      batch: form.batch || null,
-      qty: form.qty ? Number(form.qty) : null,
-      unit: form.unit || null,
+      location: form.location.trim() || null,
+      batch: form.batch.trim() || null,
+      qty: quantity,
+      unit: form.unit.trim() || null,
       expires_on: form.expires_on,
       status: "active",
-    });
-    setBusy(false);
-    if (error) {
-      setErr(error.message);
-      return;
+    };
+    try {
+      const result = await supabase.from("expiry_items").insert(values).select(fields).maybeSingle();
+      let saved = result.data;
+      if (result.error || !saved) {
+        const existing = await supabase
+          .from("expiry_items")
+          .select(fields)
+          .eq("id", id)
+          .eq("organization_id", organizationId)
+          .eq("location_id", locationId)
+          .eq("user_id", userId)
+          .maybeSingle();
+        if (existing.error) throw existing.error;
+        saved = existing.data;
+      }
+      if (
+        !confirmsExpiryWrite(saved, id, scope, "active") ||
+        !saved ||
+        Object.entries(values).some(([field, value]) => saved[field as keyof typeof saved] !== value)
+      ) {
+        throw new Error("Expiry save not confirmed");
+      }
+      if (mounted.current) {
+        setPendingId(null);
+        setForm(emptyForm);
+        setOpen(false);
+        setNotice("Use-by record saved.");
+      }
+    } catch {
+      if (mounted.current) {
+        setNotice("Save not confirmed. Refresh and retry the same entry; do not create a duplicate.");
+      }
+    } finally {
+      if (mounted.current) {
+        await load();
+        setBusy(false);
+      }
+      writeLock.current = false;
     }
-    setForm({ name: "", location: "", batch: "", qty: "", unit: "kg", expires_on: "" });
-    setOpen(false);
-    load();
   };
 
-  const remove = async (id: string) => {
-    const { error } = await supabase
-      .from("expiry_items")
-      .update({ status: "removed", note: "Archived from active expiry tracking" })
-      .eq("id", id);
-    if (error) setErr(error.message);
-    load();
+  const archive = async (row: ExpiryRow) => {
+    if (readOnly || !ready || writeLock.current || !rows.some((item) => item.id === row.id)) return;
+    if (!window.confirm("Archive this use-by record? Confirm physical stock has been checked separately.")) return;
+    writeLock.current = true;
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await supabase
+        .from("expiry_items")
+        .update({ status: "removed" })
+        .eq("id", row.id)
+        .eq("organization_id", organizationId)
+        .eq("location_id", locationId)
+        .eq("status", "active")
+        .select("id,organization_id,location_id,status")
+        .maybeSingle();
+      if (result.error || !confirmsExpiryWrite(result.data, row.id, scope, "removed")) {
+        throw new Error("Archive not confirmed");
+      }
+      if (mounted.current) setNotice("Record archived. This does not confirm physical disposal.");
+    } catch {
+      if (mounted.current) setNotice("Archive not confirmed. Review the refreshed register.");
+    } finally {
+      if (mounted.current) {
+        await load();
+        setBusy(false);
+      }
+      writeLock.current = false;
+    }
   };
 
   return (
-    <div className="p-6 md:p-10 space-y-6">
-      <div className="flex items-start justify-between gap-6 flex-wrap">
+    <div className="space-y-6 p-6 md:p-10">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="eyebrow">{"Traceability"}</div>
-          <h1 className="mt-1 text-3xl md:text-4xl">{"Use-by & batches"}</h1>
-          <p className="text-muted-foreground mt-1">{"Live storage · filter by urgency."}</p>
+          <div className="eyebrow">Traceability</div>
+          <h1 className="mt-1 text-3xl md:text-4xl">Use-by & batches</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Selected kitchen · UK operating date {day}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Review dates against physical stock. Food past its use-by date must not be served.
+          </p>
         </div>
-        <button
-          onClick={() => setOpen((o) => !o)}
-          className="btn-alert-solid text-sm inline-flex items-center gap-2"
-        >
-          <Plus size={14} /> {"New item"}
-        </button>
-      </div>
-
-      {open && (
-        <div className="surface p-5 grid md:grid-cols-6 gap-3">
-          <input
-            value={form.name}
-            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-            placeholder={"Item"}
-            className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
-          />
-          <input
-            value={form.location}
-            onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))}
-            placeholder={"Location"}
-            className="rounded-lg border border-border bg-card px-3 py-2 text-sm"
-          />
-          <input
-            value={form.batch}
-            onChange={(e) => setForm((f) => ({ ...f, batch: e.target.value }))}
-            placeholder={"Batch"}
-            className="rounded-lg border border-border bg-card px-3 py-2 text-sm"
-          />
-          <input
-            value={form.qty}
-            onChange={(e) => setForm((f) => ({ ...f, qty: e.target.value }))}
-            placeholder={"Qty"}
-            className="rounded-lg border border-border bg-card px-3 py-2 text-sm"
-          />
-          <input
-            type="date"
-            value={form.expires_on}
-            onChange={(e) => setForm((f) => ({ ...f, expires_on: e.target.value }))}
-            className="rounded-lg border border-border bg-card px-3 py-2 text-sm"
-          />
-          <button
-            onClick={add}
-            disabled={busy || !form.name.trim() || !form.expires_on}
-            className="btn-alert-solid text-sm md:col-span-6 inline-flex items-center justify-center gap-2"
-          >
-            {busy ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} {"Save"}
+        <div className="flex flex-wrap gap-2">
+          <button className="btn-secondary min-h-11 px-3" disabled={loading || busy} onClick={() => void load()}>
+            Refresh
           </button>
-          {err && (
-            <div className="md:col-span-6 rounded-lg bg-destructive/10 text-destructive text-sm px-3 py-2">
-              {err}
-            </div>
+          {!readOnly && (
+            <button
+              className="btn-alert-solid inline-flex min-h-11 items-center gap-2 text-sm"
+              disabled={!ready || busy}
+              onClick={() => setOpen(true)}
+            >
+              <Plus size={16} /> New item
+            </button>
           )}
         </div>
-      )}
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Tile tone="critical" icon={AlertTriangle} value={stats.expired} label={"Expired"} />
-        <Tile tone="warning" icon={CalendarClock} value={stats.soon} label={"Due soon (≤3d)"} />
-        <Tile tone="ok" icon={CheckCircle2} value={stats.ok} label={"On track"} />
       </div>
-
-      <div className="flex items-center gap-1 rounded-full border border-border bg-card p-1 w-fit">
-        {(["soon", "expired", "ok", "all"] as const).map((k) => (
+      {readOnly && <p className="surface p-3 text-sm">Inspection access is read-only.</p>}
+      {notice && <p role="status" className="surface p-3 text-sm">{notice}</p>}
+      {open && !readOnly && (
+        <div className="surface grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
+          {([
+            ["name", "Food / item", "text"],
+            ["location", "Storage area", "text"],
+            ["batch", "Batch / lot", "text"],
+            ["qty", "Quantity (optional)", "text"],
+            ["unit", "Unit", "text"],
+            ["expires_on", "Use-by date", "date"],
+          ] as const).map(([field, label, type]) => (
+            <label key={field} className="grid gap-1 text-sm font-medium">
+              {label}
+              <input
+                type={type}
+                inputMode={field === "qty" ? "decimal" : undefined}
+                maxLength={field === "name" ? 160 : 120}
+                disabled={busy || pendingId !== null}
+                value={form[field]}
+                onChange={(e) => setForm((current) => ({ ...current, [field]: e.target.value }))}
+                className="min-h-11 rounded-lg border border-border bg-card px-3 py-2 text-sm"
+              />
+            </label>
+          ))}
+          {quantity === undefined && (
+            <p role="alert" className="text-sm text-destructive">Enter a positive decimal quantity.</p>
+          )}
+          <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-3">
+            <button className="btn-alert-solid min-h-11 px-4 text-sm" disabled={busy || !ready || !validForm} onClick={() => void add()}>
+              {busy ? "Saving…" : pendingId ? "Retry same entry" : "Save record"}
+            </button>
+            <button
+              className="btn-secondary min-h-11 px-4 text-sm"
+              disabled={busy}
+              onClick={() => {
+                if (pendingId && !window.confirm("Check the refreshed register for the previous save before starting a new entry.")) return;
+                setPendingId(null);
+                setForm(emptyForm);
+                setOpen(false);
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <Tile tone="critical" icon={AlertTriangle} value={ready ? counts?.expired : undefined} label="Expired" />
+        <Tile tone="warning" icon={CalendarClock} value={ready ? counts?.soon : undefined} label="Due today or in 3 days" />
+        <Tile tone="ok" icon={CheckCircle2} value={ready ? counts?.ok : undefined} label="Later dates" />
+      </div>
+      <div className="flex flex-wrap gap-2" aria-label="Use-by filters">
+        {(["all", ...bands] as const).map((filter) => (
           <button
-            key={k}
-            onClick={() => setTab(k)}
-            className={`text-xs px-3 py-1.5 rounded-full font-semibold uppercase tracking-wide transition ${tab === k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+            key={filter}
+            aria-pressed={tab === filter}
+            disabled={busy}
+            onClick={() => { setPage(0); setTab(filter); }}
+            className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${tab === filter ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
           >
-            {k === "soon" ? "Soon" : k === "expired" ? "Expired" : k === "ok" ? "Ok" : "All"}
+            {filter === "all" ? "All" : filter === "expired" ? "Expired" : filter === "soon" ? "Due soon" : "Later"}
           </button>
         ))}
       </div>
-
       <div className="surface overflow-hidden">
         {loading ? (
           <div className="p-10 text-center text-sm text-muted-foreground">
-            <Loader2 size={16} className="inline animate-spin mr-2" />
-            {"Loading…"}
+            <Loader2 size={16} className="mr-2 inline animate-spin" /> Loading…
           </div>
-        ) : filtered.length === 0 ? (
-          <div className="px-5 py-10 text-center text-sm text-muted-foreground">
-            {"Nothing here."}
+        ) : !ready ? (
+          <div role="alert" className="p-6 text-sm text-destructive">
+            {loadError || "Refresh to verify this register."}
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="p-10 text-center text-sm text-muted-foreground">
+            No matching active records for this kitchen. Check physical stock separately.
           </div>
         ) : (
           <div className="divide-y divide-border">
-            {filtered.map((i) => {
-              const status = i.d < 0 ? "expired" : i.d <= 3 ? "soon" : "ok";
-              const badgeCls =
-                status === "expired"
-                  ? "bg-destructive/10 text-destructive"
-                  : status === "soon"
-                    ? "bg-amber-100 text-amber-700"
-                    : "bg-success/10 text-success";
-              const label =
-                i.d < 0 ? t(`Vor ${-i.d} T.`, `${-i.d}d ago`) : t(`in ${i.d} T.`, `in ${i.d}d`);
+            <p className="p-3 text-xs text-muted-foreground">Showing {offset + 1}–{offset + rows.length} of {total} matching active records.</p>
+            {rows.map((row) => {
+              const days = expiryDays(row.expires_on, day);
+              const band = expiryBand(row.expires_on, day);
               return (
-                <div
-                  key={i.id}
-                  className="grid grid-cols-1 md:grid-cols-12 px-5 py-4 items-center gap-3"
-                >
-                  <div className="md:col-span-4 flex items-center gap-3">
-                    <span className="h-9 w-9 rounded-lg bg-primary/10 text-primary grid place-items-center">
-                      <Package size={16} />
-                    </span>
+                <div key={row.id} className="grid grid-cols-1 items-center gap-3 px-5 py-4 md:grid-cols-12">
+                  <div className="flex items-center gap-3 md:col-span-4">
+                    <Package size={18} className="shrink-0 text-primary" />
                     <div>
-                      <div className="font-medium text-sm">{i.name}</div>
-                      <div className="text-[11px] uppercase tracking-widest text-muted-foreground">
-                        {i.batch ?? "—"}
-                      </div>
+                      <div className="text-sm font-medium">{row.name}</div>
+                      <div className="text-xs text-muted-foreground">Batch: {row.batch ?? "Not recorded"}</div>
                     </div>
                   </div>
-                  <div className="md:col-span-3 text-xs">{i.location ?? "—"}</div>
-                  <div className="md:col-span-2 text-xs">
-                    {i.qty ? `${i.qty} ${i.unit ?? ""}` : "—"}
-                  </div>
-                  <div className="md:col-span-2 text-xs">
-                    <div>{i.expires_on}</div>
-                    <span
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase mt-1 ${badgeCls}`}
-                    >
-                      {label}
+                  <div className="text-xs md:col-span-2">{row.location ?? "Storage not recorded"}</div>
+                  <div className="text-xs md:col-span-2">{row.qty === null ? "—" : `${row.qty} ${row.unit ?? ""}`}</div>
+                  <div className="text-xs md:col-span-2">
+                    <div>{row.expires_on}</div>
+                    <span className={`mt-1 inline-flex rounded-full px-2 py-1 font-semibold ${band === "expired" ? "bg-destructive/10 text-destructive" : band === "soon" ? "bg-amber-100 text-amber-800" : "bg-secondary text-muted-foreground"}`}>
+                      {days < 0 ? `Expired ${-days}d ago` : days === 0 ? "Use by today" : `In ${days}d`}
                     </span>
                   </div>
-                  <div className="md:col-span-1 md:text-right">
-                    <button
-                      onClick={() => remove(i.id)}
-                      className="text-muted-foreground hover:text-destructive transition"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                  <div className="md:col-span-2 md:text-right">
+                    {!readOnly && <button className="btn-secondary min-h-11 px-3 text-sm" disabled={busy} onClick={() => void archive(row)} aria-label={`Archive ${row.name}`}>Archive</button>}
                   </div>
                 </div>
               );
@@ -263,35 +408,30 @@ function ExpiryPage() {
           </div>
         )}
       </div>
+      {ready && total > EXPIRY_PAGE_SIZE && (
+        <nav className="flex items-center justify-between gap-2" aria-label="Expiry pages">
+          <button className="btn-secondary min-h-11 px-3" disabled={busy || page === 0} onClick={() => setPage((current) => current - 1)}>Previous</button>
+          <span className="text-sm">Page {page + 1} of {Math.ceil(total / EXPIRY_PAGE_SIZE)}</span>
+          <button className="btn-secondary min-h-11 px-3" disabled={busy || offset + EXPIRY_PAGE_SIZE >= total} onClick={() => setPage((current) => current + 1)}>Next</button>
+        </nav>
+      )}
     </div>
   );
 }
 
-function Tile({
-  tone,
-  icon: Icon,
-  value,
-  label,
-}: {
+function Tile({ tone, icon: Icon, value, label }: {
   tone: "critical" | "warning" | "ok";
   icon: typeof AlertTriangle;
-  value: number;
+  value: number | undefined;
   label: string;
 }) {
-  const cls =
-    tone === "critical"
-      ? "bg-destructive/10 text-destructive"
-      : tone === "warning"
-        ? "bg-amber-100 text-amber-700"
-        : "bg-success/10 text-success";
+  const cls = tone === "critical" ? "bg-destructive/10 text-destructive" : tone === "warning" ? "bg-amber-100 text-amber-800" : "bg-secondary text-muted-foreground";
   return (
-    <div className="surface p-5 flex items-center gap-4">
-      <span className={`h-11 w-11 rounded-xl grid place-items-center ${cls}`}>
-        <Icon size={20} />
-      </span>
+    <div className="surface flex items-center gap-4 p-5">
+      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${cls}`}><Icon size={20} /></span>
       <div>
-        <div className="text-2xl font-display leading-none">{value}</div>
-        <div className="text-xs uppercase tracking-widest text-muted-foreground mt-1">{label}</div>
+        <div className="font-display text-2xl leading-none">{value ?? "—"}</div>
+        <div className="mt-1 text-xs text-muted-foreground">{label}</div>
       </div>
     </div>
   );
