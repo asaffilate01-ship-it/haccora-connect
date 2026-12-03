@@ -84,7 +84,10 @@ test("write confirmation requires the exact identity, scope and resulting state"
   assert.equal(confirmsExpiryWrite(row, row.id, scope, "active"), true);
   assert.equal(confirmsExpiryWrite(row, row.id, scope, "removed"), false);
   assert.equal(confirmsExpiryWrite({ ...row, status: "removed" }, row.id, scope, "removed"), true);
-  assert.equal(confirmsExpiryWrite({ ...row, location_id: "other" }, row.id, scope, "active"), false);
+  assert.equal(
+    confirmsExpiryWrite({ ...row, location_id: "other" }, row.id, scope, "active"),
+    false,
+  );
   assert.equal(confirmsExpiryWrite(null, row.id, scope, "active"), false);
 });
 
