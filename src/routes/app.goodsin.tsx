@@ -118,7 +118,7 @@ function SiteGoodsIn({ organizationId, locationId, userId, canWrite, canReviewBa
         result.error || !result.data || result.count === null ||
         !Number.isSafeInteger(result.count) || result.count < 0 ||
         result.data.length !== Math.max(0, Math.min(PAGE_SIZE, result.count - offset)) ||
-        result.data.some((row) => row.organization_id !== organizationId || row.location_id !== locationId) ||
+        result.data.some((row) => row.organization_id !== organizationId || row.location_id !== locationId || !["accepted", "rejected", "partial"].includes(row.status) || !Number.isFinite(Date.parse(row.received_at))) ||
         new Set(result.data.map((row) => row.id)).size !== result.data.length
       ) {
         throw new Error("Delivery records unavailable");
@@ -195,7 +195,14 @@ function SiteGoodsIn({ organizationId, locationId, userId, canWrite, canReviewBa
     writeLock.current = true;
     setBusy(true);
     try {
-      const result = await supabase.from("goods_in_logs").insert(values).select("*").maybeSingle();
+      // Resolve an uncertain prior write before creating new evidence. An accepted receipt
+      // must not be newly inserted after its use-by date has passed during a retry.
+      const expiredRetry =
+        pending !== null && values.status === "accepted" && !!values.use_by &&
+        values.use_by < operationalDate(new Date(), "Europe/London");
+      const result = expiredRetry
+        ? { data: null, error: true }
+        : await supabase.from("goods_in_logs").insert(values).select("*").maybeSingle();
       let saved = result.data;
       if (result.error || !saved) {
         const previous = await supabase
@@ -209,7 +216,12 @@ function SiteGoodsIn({ organizationId, locationId, userId, canWrite, canReviewBa
         if (previous.error) throw previous.error;
         saved = previous.data;
       }
-      if (!confirmsDeliveryWrite(saved, values)) throw new Error("Save not confirmed");
+      if (!confirmsDeliveryWrite(saved, values)) {
+        if (expiredRetry) {
+          throw new Error("Use-by date passed before an accepted receipt could be confirmed. Review the prior save; do not retry acceptance.");
+        }
+        throw new Error("Save not confirmed");
+      }
       if (!mounted.current) return;
       setPending(null);
       setF({
@@ -230,9 +242,9 @@ function SiteGoodsIn({ organizationId, locationId, userId, canWrite, canReviewBa
       });
       setOpen(false);
       setNotice("Delivery evidence saved. No inventory adjustment has been made.");
-    } catch {
+    } catch (e) {
       if (mounted.current) {
-        setErr("Save not confirmed. Retry the same evidence or review the register before starting another.");
+        setErr(e instanceof Error && e.message.startsWith("Use-by date passed") ? e.message : "Save not confirmed. Retry the same evidence or review the register before starting another.");
       }
     } finally {
       if (mounted.current) {
@@ -244,7 +256,7 @@ function SiteGoodsIn({ organizationId, locationId, userId, canWrite, canReviewBa
   };
 
   const accepted = items.filter((i) => i.status === "accepted").length;
-  const rejected = items.filter((i) => i.status === "rejected").length;
+  const rejected = items.filter((i) => i.status === "rejected" || i.status === "partial").length;
 
   return (
     <div className="p-6 md:p-10 space-y-8">
@@ -277,7 +289,7 @@ function SiteGoodsIn({ organizationId, locationId, userId, canWrite, canReviewBa
       {!canWrite && <p className="surface p-3 text-sm">Delivery review is read-only for your role.</p>}
       <div className="grid md:grid-cols-3 gap-4">
         <Kpi label="Accepted on this page" value={ready ? accepted : null} tone="ok" />
-        <Kpi label="Rejected on this page" value={ready ? rejected : null} tone="danger" />
+        <Kpi label="Rejected / partial on this page" value={ready ? rejected : null} tone="danger" />
         <Kpi label="Total visible at this kitchen" value={ready ? total : null} tone="neutral" />
       </div>
       {notice && <p role="status" className="surface p-3 text-sm">{notice}</p>}
