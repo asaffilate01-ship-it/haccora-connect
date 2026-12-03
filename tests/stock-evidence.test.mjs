@@ -75,14 +75,19 @@ test("complete stock paging rejects inconsistent totals, duplicates and unsafe v
   assert.throws(() => verifyStockPage([row], 251, 251, 250, scope, seen));
   assert.throws(() => verifyStockPage(first.slice(1), 251, 251, 0, scope, new Set()));
   assert.throws(() => verifyStockPage(first, 251, 252, 0, scope, new Set()));
-  assert.throws(() => verifyStockPage(first, STOCK_MAX_ROWS + 1, STOCK_MAX_ROWS + 1, 0, scope, new Set()));
+  assert.throws(() =>
+    verifyStockPage(first, STOCK_MAX_ROWS + 1, STOCK_MAX_ROWS + 1, 0, scope, new Set()),
+  );
 });
 
 test("stock writes require the returned item identity, selected site and exact quantity", () => {
   assert.equal(confirmsStockWrite(row, { id: row.id, qty: 8 }, scope), true);
   assert.equal(confirmsStockWrite(row, { id: row.id, qty: 9 }, scope), false);
   assert.equal(confirmsStockWrite(row, { id: row.id, qty: 8, name: "Sugar" }, scope), false);
-  assert.equal(confirmsStockWrite({ ...row, location_id: "other" }, { id: row.id, qty: 8 }, scope), false);
+  assert.equal(
+    confirmsStockWrite({ ...row, location_id: "other" }, { id: row.id, qty: 8 }, scope),
+    false,
+  );
   assert.equal(confirmsStockWrite(null, { id: row.id, qty: 8 }, scope), false);
 });
 
