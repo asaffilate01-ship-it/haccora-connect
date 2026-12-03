@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { scheduledReminderPayload } from "../supabase/functions/_shared/scheduled-reminder-policy.mjs";
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 test("UK approval onboarding remains UK-only and tenant setup retains four nations", () => {
   const s = read("src/routes/onboarding.tsx");
@@ -357,7 +358,7 @@ test("Phase 14 wires induction flow and due alerts across SaaS and native apps",
     assert.match(source, /I have read and understood/);
   }
   assert.match(dispatch, /staff_induction_due/);
-  assert.match(dispatch, /nativeRoute: "\/inductions"/);
+  assert.equal(scheduledReminderPayload("staff_induction_due", "push").nativeRoute, "/inductions");
   assert.match(nav, /inductions/);
 });
 
@@ -410,7 +411,7 @@ test("Phase 16 wires compact offline delivery checks and manager alerts", () => 
   assert.match(web, /allergen_label_ok/);
   assert.match(queue, /"goods_in_logs"/);
   assert.match(dispatch, /rejected_delivery_review/);
-  assert.match(dispatch, /nativeRoute: "\/goods-in"/);
+  assert.equal(scheduledReminderPayload("rejected_delivery_review", "push").nativeRoute, "/goods-in");
 });
 
 test("Phase 17 persists configurable cleaning schedules and immutable evidence", () => {
@@ -434,7 +435,12 @@ test("Phase 17 wires compact web and offline-native cleaning flows", () => {
   }
   assert.match(native, /enqueue\("cleaning_completions"/);
   assert.match(queue, /"cleaning_completions"/);
-  assert.match(dispatch, /scheduled cleaning task/);
+  assert.match(dispatch, /"start_of_day"/);
+  assert.match(dispatch, /scheduledReminderPayload\(job\.template, job\.channel\)/);
+  const reminder = scheduledReminderPayload("start_of_day", "push");
+  assert.equal(reminder.route, "/app/routines");
+  assert.equal(reminder.nativeRoute, "/dashboard");
+  assert.match(reminder.message, /scheduled cleaning tasks/);
   assert.doesNotMatch(web, /Sanixyl|DesInfekt|FrostClean/);
 });
 
