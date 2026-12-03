@@ -155,7 +155,8 @@ export function StockHistory({
                 </div>
               </div>
               <p className="break-all text-xs text-muted-foreground">
-                Actor: {event.actorId === userId ? "Your account" : event.actorId ?? "Not recorded"}
+                Actor:{" "}
+                {event.actorId === userId ? "Your account" : (event.actorId ?? "Not recorded")}
                 {" · "}Event: {event.id}
               </p>
             </li>
