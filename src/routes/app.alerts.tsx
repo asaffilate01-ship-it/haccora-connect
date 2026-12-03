@@ -60,7 +60,11 @@ function scheduledSource(kind: string, role: Role, permissions: string[]) {
     case "equipment_service_due":
       return { to: "/app/assets", nav: "assets", label: "Review equipment" } as const;
     case "staff_induction_due":
-      return { to: "/app/inductions", nav: "training", label: "Review staff instructions" } as const;
+      return {
+        to: "/app/inductions",
+        nav: "training",
+        label: "Review staff instructions",
+      } as const;
     default:
       return null;
   }
