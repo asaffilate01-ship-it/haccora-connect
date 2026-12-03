@@ -147,8 +147,7 @@ export function verifyReceiptMovement(
     row.quantity !== receipt.quantity ||
     !amount(row.balance_before) ||
     !amount(row.balance_after) ||
-    Math.round((row.balance_after - row.balance_before) * 100) !==
-      Math.round(row.quantity * 100) ||
+    Math.round((row.balance_after - row.balance_before) * 100) !== Math.round(row.quantity * 100) ||
     !text(row.unit_snapshot) ||
     normal(row.unit_snapshot) !== normal(receipt.unit) ||
     !text(row.recorded_by) ||
