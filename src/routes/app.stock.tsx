@@ -164,9 +164,7 @@ function SiteStock({
       const band = stockBand(row);
       return (
         (filter === "all" || (filter === "attention" ? band !== "ok" : band === "empty")) &&
-        [row.name, row.category, row.supplier].some((v) =>
-          (v ?? "").toLowerCase().includes(query),
-        )
+        [row.name, row.category, row.supplier].some((v) => (v ?? "").toLowerCase().includes(query))
       );
     });
   }, [rows, search, filter]);
@@ -229,7 +227,9 @@ function SiteStock({
       }
     } catch {
       if (mounted.current) {
-        setNotice("Save not confirmed. Refresh and retry the same item rather than creating another.");
+        setNotice(
+          "Save not confirmed. Refresh and retry the same item rather than creating another.",
+        );
       }
     } finally {
       await finish();
@@ -343,11 +343,13 @@ function SiteStock({
         </p>
       )}
       <div className="grid gap-3 sm:grid-cols-3">
-        {([
-          ["Stock items", summary.items],
-          ["Need replenishment", summary.attention],
-          ["Zero or negative stock", summary.empty],
-        ] as const).map(([label, value]) => (
+        {(
+          [
+            ["Stock items", summary.items],
+            ["Need replenishment", summary.attention],
+            ["Zero or negative stock", summary.empty],
+          ] as const
+        ).map(([label, value]) => (
           <div key={label} className="surface p-5">
             <div className="text-xs text-muted-foreground">{label}</div>
             <div className="mt-2 font-display text-3xl">{ready ? value : "—"}</div>
@@ -358,14 +360,16 @@ function SiteStock({
         <section className="surface space-y-4 p-5" aria-label="New stock item">
           <h2 className="font-display text-xl">New stock item</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {([
-              ["name", "Item name"],
-              ["category", "Category"],
-              ["supplier", "Supplier"],
-              ["qty", "On hand (required)"],
-              ["unit", "Unit (required)"],
-              ["par", "Par target (0 if not set)"],
-            ] as const).map(([field, label]) => (
+            {(
+              [
+                ["name", "Item name"],
+                ["category", "Category"],
+                ["supplier", "Supplier"],
+                ["qty", "On hand (required)"],
+                ["unit", "Unit (required)"],
+                ["par", "Par target (0 if not set)"],
+              ] as const
+            ).map(([field, label]) => (
               <label key={field} className="grid gap-1 text-sm font-medium">
                 {label}
                 <input
@@ -396,7 +400,10 @@ function SiteStock({
               className="btn-secondary min-h-11 px-4 text-sm"
               disabled={busy}
               onClick={() => {
-                if (pendingId && !window.confirm("Check whether the previous item was saved first.")) {
+                if (
+                  pendingId &&
+                  !window.confirm("Check whether the previous item was saved first.")
+                ) {
                   return;
                 }
                 setFormOpen(false);
@@ -437,8 +444,8 @@ function SiteStock({
             </p>
           )}
           <p className="text-xs text-muted-foreground">
-            This updates the recorded balance. It is not a signed stocktake or a delivery, waste
-            or transfer record.
+            This updates the recorded balance. It is not a signed stocktake or a delivery, waste or
+            transfer record.
           </p>
           <div className="flex gap-2">
             <button
@@ -507,10 +514,7 @@ function SiteStock({
               const band = stockBand(row);
               const shortfall = stockShortfall(row);
               return (
-                <li
-                  key={row.id}
-                  className="grid gap-3 px-5 py-4 md:grid-cols-12 md:items-center"
-                >
+                <li key={row.id} className="grid gap-3 px-5 py-4 md:grid-cols-12 md:items-center">
                   <div className="flex items-center gap-3 md:col-span-4">
                     <Boxes size={18} className="shrink-0 text-muted-foreground" />
                     <div>
