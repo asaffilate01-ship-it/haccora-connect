@@ -34,8 +34,14 @@ test("alert filters and counts are evaluated on the server, not a capped local s
 test("marking read is bounded by visible unread IDs and confirmed by returned records", () => {
   assert.match(source, /ids\.some\(\(id\) => !visibleIds\.has\(id\)\)/);
   assert.match(source, /\.in\("id", ids\)/);
-  assert.match(source, /\.is\("read_at", null\)\s*\.select\("id,read_at,user_id,organization_id,location_id"\)/);
-  assert.match(source, /!verifyAlertAcknowledgements\(data, ids, \{ userId, organizationId, locationId \}\)/);
+  assert.match(
+    source,
+    /\.is\("read_at", null\)\s*\.select\("id,read_at,user_id,organization_id,location_id"\)/,
+  );
+  assert.match(
+    source,
+    /!verifyAlertAcknowledgements\(data, ids, \{ userId, organizationId, locationId \}\)/,
+  );
   assert.match(source, /writeLock\.current/);
   assert.match(source, /Not all read statuses were confirmed/);
   assert.match(source, /Read status is not resolution/);
