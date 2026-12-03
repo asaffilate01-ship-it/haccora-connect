@@ -819,18 +819,19 @@ Deno.serve(async (request) => {
         isScheduledReminder(job.template) &&
         !await revalidateScheduledReminder(supabase, job)
       ) {
-        const { data: suppressionData, error: suppressionError } = await supabase
-          .from("notification_outbox")
-          .update({
-            status: "dead_letter",
-            processing_at: null,
-            last_error: "Scheduled reminder no longer eligible",
-          })
-          .eq("id", job.id)
-          .eq("status", "processing")
-          .eq("attempts", job.attempts + 1)
-          .select("id")
-          .maybeSingle();
+        const { data: suppressionData, error: suppressionError } =
+          await supabase
+            .from("notification_outbox")
+            .update({
+              status: "dead_letter",
+              processing_at: null,
+              last_error: "Scheduled reminder no longer eligible",
+            })
+            .eq("id", job.id)
+            .eq("status", "processing")
+            .eq("attempts", job.attempts + 1)
+            .select("id")
+            .maybeSingle();
         if (suppressionError) throw suppressionError;
         if (!suppressionData) {
           stateErrors += 1;
@@ -847,18 +848,19 @@ Deno.serve(async (request) => {
         });
         if (eligibility.error) throw eligibility.error;
         if (eligibility.data !== true) {
-          const { data: suppressedData, error: suppressedError } = await supabase
-            .from("notification_outbox")
-            .update({
-              status: "dead_letter",
-              processing_at: null,
-              last_error: "Qualification reminder no longer eligible",
-            })
-            .eq("id", job.id)
-            .eq("status", "processing")
-            .eq("attempts", job.attempts + 1)
-            .select("id")
-            .maybeSingle();
+          const { data: suppressedData, error: suppressedError } =
+            await supabase
+              .from("notification_outbox")
+              .update({
+                status: "dead_letter",
+                processing_at: null,
+                last_error: "Qualification reminder no longer eligible",
+              })
+              .eq("id", job.id)
+              .eq("status", "processing")
+              .eq("attempts", job.attempts + 1)
+              .select("id")
+              .maybeSingle();
           if (suppressedError) throw suppressedError;
           if (!suppressedData) {
             stateErrors += 1;
