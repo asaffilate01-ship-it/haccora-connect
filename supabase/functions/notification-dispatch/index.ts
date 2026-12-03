@@ -9,7 +9,10 @@ import { recordJobHeartbeat } from "../_shared/job-heartbeat.ts";
 import { serviceClient } from "../_shared/supabase.ts";
 import {
   isScheduledReminder,
+  reminderScope,
+  reminderScopeAllows,
   scheduledReminderAllowed,
+  scheduledReminderPayload,
 } from "../_shared/scheduled-reminder-policy.mjs";
 
 type Payload = {
@@ -73,7 +76,7 @@ async function enqueueReminder(
     recipient_id: preference.user_id,
     channel,
     template,
-    payload,
+    payload: scheduledReminderPayload(template, channel) ?? payload,
     idempotency_key:
       `${template}:${dateKey}:${preference.organization_id}:${preference.user_id}:${channel}`,
   }));
@@ -83,6 +86,28 @@ async function enqueueReminder(
   });
   if (error) throw error;
   return rows.length;
+}
+
+async function loadReminderScope(
+  supabase: ReturnType<typeof serviceClient>,
+  organizationId: string,
+  membership: {
+    role: string;
+    status: string;
+    role_profile_id: string | null;
+    default_location_id: string | null;
+  } | null,
+) {
+  if (!membership) return null;
+  if (!membership.role_profile_id) return reminderScope(membership);
+  const { data: profile, error } = await supabase
+    .from("organization_roles")
+    .select("active,action_permissions")
+    .eq("organization_id", organizationId)
+    .eq("id", membership.role_profile_id)
+    .maybeSingle();
+  if (error) throw error;
+  return reminderScope(membership, profile);
 }
 
 async function enqueueComplianceReminders(
@@ -101,7 +126,7 @@ async function enqueueComplianceReminders(
     const [memberResult, orgResult] = await Promise.all([
       supabase
         .from("organization_memberships")
-        .select("role,status,default_location_id")
+        .select("role,status,default_location_id,role_profile_id")
         .eq("organization_id", preference.organization_id)
         .eq("user_id", preference.user_id)
         .maybeSingle(),
@@ -122,25 +147,36 @@ async function enqueueComplianceReminders(
       organization?.service_status !== "active" ||
       organization.archived_at !== null
     ) continue;
+    const scope = await loadReminderScope(supabase, preference.organization_id, membership);
+    if (!scope) continue;
     const clock = localClock(now, organization.timezone ?? "Europe/London");
     const reminderHour = Number(preference.start_of_day_local_time.slice(0, 2));
 
-    if (preference.start_of_day_enabled && clock.hour === reminderHour) {
+    if (
+      preference.start_of_day_enabled && clock.hour === reminderHour &&
+      reminderScopeAllows("start_of_day", scope)
+    ) {
       let checksQuery = supabase
         .from("checks")
         .select("id", { count: "exact", head: true })
         .eq("organization_id", preference.organization_id)
         .neq("status", "completed");
-      if (membership.role === "staff") {
-        checksQuery = checksQuery.eq("user_id", preference.user_id);
+      let cleaningQuery = supabase
+        .from("cleaning_tasks")
+        .select("id", { count: "exact", head: true })
+        .eq("organization_id", preference.organization_id)
+        .eq("active", true);
+      if (!scope.companyWide) {
+        checksQuery = checksQuery
+          .eq("user_id", preference.user_id)
+          .eq("location_id", scope.locationId);
+        cleaningQuery = cleaningQuery.or(
+          `location_id.eq.${scope.locationId},location_id.is.null`,
+        );
       }
       const [checksResult, cleaningResult] = await Promise.all([
         checksQuery,
-        supabase
-          .from("cleaning_tasks")
-          .select("id", { count: "exact", head: true })
-          .eq("organization_id", preference.organization_id)
-          .eq("active", true),
+        cleaningQuery,
       ]);
       if (checksResult.error || cleaningResult.error) {
         throw checksResult.error ?? cleaningResult.error;
@@ -170,7 +206,7 @@ async function enqueueComplianceReminders(
         .select("id", { count: "exact", head: true })
         .eq("organization_id", preference.organization_id)
         .in("status", ["open", "in_progress"]);
-      if (!(["owner", "manager"] as string[]).includes(membership.role)) {
+      if (!scope.companyWide) {
         actionsQuery = actionsQuery.eq("owner_id", preference.user_id);
       }
       const { count, error: actionsError } = await actionsQuery;
@@ -193,7 +229,7 @@ async function enqueueComplianceReminders(
         );
       }
 
-      if ((["owner", "manager"] as string[]).includes(membership.role)) {
+      if (scope.companyWide) {
         const { count: exclusionCount, error: exclusionError } = await supabase
           .from("health_register")
           .select("id", { count: "exact", head: true })
@@ -218,6 +254,8 @@ async function enqueueComplianceReminders(
           );
         }
 
+      }
+      if (scope.reviewDeliveries) {
         const dayStart = new Date(now.getTime() - 24 * 86400000).toISOString();
         const { count: rejectedDeliveryCount, error: deliveryError } =
           await supabase
@@ -263,7 +301,7 @@ async function enqueueComplianceReminders(
         .eq("organization_id", preference.organization_id)
         .not("certificate_valid_to", "is", null)
         .lte("certificate_valid_to", deadline.slice(0, 10));
-      if (!(["owner", "manager"] as string[]).includes(membership.role)) {
+      if (!scope.companyWide) {
         documentsQuery = documentsQuery.eq(
           "subject_user_id",
           preference.user_id,
@@ -303,19 +341,14 @@ async function enqueueComplianceReminders(
         .is("retired_at", null)
         .not("next_service_at", "is", null)
         .lte("next_service_at", deadline.slice(0, 10));
-      if (
-        !(["owner", "manager"] as string[]).includes(membership.role) &&
-        membership.default_location_id
-      ) {
-        equipmentQuery = equipmentQuery.eq(
-          "location_id",
-          membership.default_location_id,
-        );
-      }
-      const { count: equipmentCount, error: equipmentError } =
-        await equipmentQuery;
-      if (equipmentError) throw equipmentError;
-      if (equipmentCount) {
+      if (reminderScopeAllows("equipment_service_due", scope)) {
+        if (!scope.manageEquipment) {
+          equipmentQuery = equipmentQuery.eq("location_id", scope.locationId);
+        }
+        const { count: equipmentCount, error: equipmentError } =
+          await equipmentQuery;
+        if (equipmentError) throw equipmentError;
+        if (equipmentCount) {
         queued += await enqueueReminder(
           supabase,
           preference,
@@ -331,6 +364,7 @@ async function enqueueComplianceReminders(
           },
           clock.date,
         );
+        }
       }
 
       const inductionDeadline = new Date(now.getTime() + 7 * 86400000)
@@ -342,7 +376,7 @@ async function enqueueComplianceReminders(
         .is("acknowledged_at", null)
         .not("due_at", "is", null)
         .lte("due_at", inductionDeadline);
-      if (!(["owner", "manager"] as string[]).includes(membership.role)) {
+      if (!scope.companyWide) {
         inductionsQuery = inductionsQuery.eq("user_id", preference.user_id);
       }
       const { count: inductionCount, error: inductionError } =
@@ -394,43 +428,27 @@ async function enqueueWeeklyDigests(
   const week = utcWeekKey(now);
   let queued = 0;
   for (const preference of preferences ?? []) {
-    const { data: membership, error: membershipError } = await supabase
-      .from("organization_memberships")
-      .select("role")
-      .eq("organization_id", preference.organization_id)
-      .eq("user_id", preference.user_id)
-      .eq("status", "active")
-      .maybeSingle();
-    if (membershipError) throw membershipError;
-    if (!membership) continue;
-
-    let checksQuery = supabase
-      .from("checks")
-      .select("id", { count: "exact", head: true })
-      .eq("organization_id", preference.organization_id)
-      .eq("status", "pending");
-    let correctiveQuery = supabase
-      .from("corrective_actions")
-      .select("id", { count: "exact", head: true })
-      .eq("organization_id", preference.organization_id)
-      .in("status", ["open", "in_progress"]);
-    if (membership.role === "staff") {
-      checksQuery = checksQuery.eq("user_id", preference.user_id);
-      correctiveQuery = correctiveQuery.eq("owner_id", preference.user_id);
-    }
-    const [checks, corrective, alerts] = await Promise.all([
-      checksQuery,
-      correctiveQuery,
+    const [memberResult, orgResult] = await Promise.all([
       supabase
-        .from("alerts")
-        .select("id", { count: "exact", head: true })
+        .from("organization_memberships")
+        .select("role,status,default_location_id,role_profile_id")
         .eq("organization_id", preference.organization_id)
         .eq("user_id", preference.user_id)
-        .is("read_at", null),
+        .maybeSingle(),
+      supabase
+        .from("organizations")
+        .select("service_status,archived_at")
+        .eq("id", preference.organization_id)
+        .maybeSingle(),
     ]);
-    if (checks.error || corrective.error || alerts.error) {
-      throw checks.error ?? corrective.error ?? alerts.error;
+    if (memberResult.error || orgResult.error) {
+      throw memberResult.error ?? orgResult.error;
     }
+    if (
+      orgResult.data?.service_status !== "active" ||
+      orgResult.data.archived_at !== null
+    ) continue;
+    if (!await loadReminderScope(supabase, preference.organization_id, memberResult.data)) continue;
 
     const { error: outboxError } = await supabase.from("notification_outbox")
       .upsert(
@@ -439,15 +457,7 @@ async function enqueueWeeklyDigests(
           recipient_id: preference.user_id,
           channel: "email",
           template: "weekly_digest",
-          payload: {
-            title: "Your weekly Haccora summary",
-            message: `Open checks: ${
-              checks.count ?? 0
-            }. Open corrective actions: ${
-              corrective.count ?? 0
-            }. Unread alerts: ${alerts.count ?? 0}.`,
-            week,
-          },
+          payload: scheduledReminderPayload("weekly_digest", "email"),
           idempotency_key:
             `weekly-digest:${week}:${preference.organization_id}:${preference.user_id}`,
         },
@@ -470,7 +480,7 @@ async function revalidateScheduledReminder(
 ) {
   const [membership, organization, preference] = await Promise.all([
     supabase.from("organization_memberships")
-      .select("role,status")
+      .select("role,status,default_location_id,role_profile_id")
       .eq("organization_id", job.organization_id)
       .eq("user_id", job.recipient_id)
       .maybeSingle(),
@@ -489,13 +499,15 @@ async function revalidateScheduledReminder(
   if (membership.error || organization.error || preference.error) {
     throw membership.error ?? organization.error ?? preference.error;
   }
-  return scheduledReminderAllowed(
+  if (!scheduledReminderAllowed(
     job.template,
     job.channel,
     membership.data,
     organization.data,
     preference.data,
-  );
+  )) return false;
+  const scope = await loadReminderScope(supabase, job.organization_id, membership.data);
+  return reminderScopeAllows(job.template, scope);
 }
 
 async function processPushReceipts(
@@ -861,7 +873,8 @@ Deno.serve(async (request) => {
     }
     if (!claimed.data) continue;
     try {
-      const payload = (job.payload ?? {}) as Payload;
+      const payload = scheduledReminderPayload(job.template, job.channel) ??
+        (job.payload ?? {}) as Payload;
       if (
         isScheduledReminder(job.template) &&
         !await revalidateScheduledReminder(supabase, job)
