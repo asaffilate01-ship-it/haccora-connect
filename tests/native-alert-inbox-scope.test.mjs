@@ -22,17 +22,26 @@ test("alert filters and counts are evaluated on the server, not a capped local s
   assert.match(source, /if \(filter === "critical"\) query = query\.eq\("severity", "critical"\)/);
   assert.match(source, /count: "exact", head: true/);
   assert.match(source, /Showing \{rows\.length\} of \{total\}/);
-  assert.match(source, /list\.count === null/);
-  assert.match(source, /count\.count === null/);
+  assert.match(source, /!validAlertCount\(list\.count\)/);
+  assert.match(source, /!validAlertCount\(count\.count\)/);
   assert.match(source, /const available = !refreshing && !error && loadedKey === viewKey/);
+  assert.match(source, /\.range\(offset, offset \+ ALERT_PAGE_SIZE - 1\)/);
+  assert.match(source, /list\.status === 416/);
+  assert.match(source, /verifyAlertPage\(\s*list\.data,\s*list\.count,/);
   assert.doesNotMatch(source, /All clear/);
 });
 
 test("marking read is bounded by visible unread IDs and confirmed by returned records", () => {
   assert.match(source, /ids\.some\(\(id\) => !visibleIds\.has\(id\)\)/);
   assert.match(source, /\.in\("id", ids\)/);
-  assert.match(source, /\.is\("read_at", null\)\s*\.select\("id,read_at"\)/);
-  assert.match(source, /ids\.some\(\(id\) => !confirmed\.has\(id\)\)/);
+  assert.match(
+    source,
+    /\.is\("read_at", null\)\s*\.select\("id,read_at,user_id,organization_id,location_id"\)/,
+  );
+  assert.match(
+    source,
+    /!verifyAlertAcknowledgements\(data, ids, \{ userId, organizationId, locationId \}\)/,
+  );
   assert.match(source, /writeLock\.current/);
   assert.match(source, /Not all read statuses were confirmed/);
   assert.match(source, /Read status is not resolution/);
@@ -42,7 +51,9 @@ test("marking read is bounded by visible unread IDs and confirmed by returned re
 test("native alert subscriptions recover on focus and clean up when leaving the screen", () => {
   assert.match(source, /useFocusEffect\(/);
   assert.match(source, /filter: \x60user_id=eq\.\$\{userId\}\x60/);
-  assert.match(source, /if \(!active \|\| !focused\.current\) return/);
+  assert.match(source, /if \(!active \|\| !focused\.current \|\| !foreground\.current\) return/);
+  assert.match(source, /epoch === readEpoch\.current/);
+  assert.match(source, /if \(!isCurrent\(\)\) return/);
   assert.match(source, /clearTimeout\(timer\)/);
   assert.match(source, /subscription\.remove\(\)/);
   assert.match(source, /removeChannel\(channel\)/);
