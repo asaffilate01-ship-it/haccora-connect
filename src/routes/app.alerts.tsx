@@ -4,6 +4,15 @@ import { supabase } from "@/integrations/supabase/haccora-client";
 import { useAuth } from "@/lib/auth";
 import { createRefreshQueue } from "@/lib/refresh-queue";
 import {
+  ALERT_PAGE_SIZE,
+  validAlertCount,
+  verifyAlertPage,
+  verifyAlertAcknowledgements,
+  type AlertScope,
+  type AlertRow,
+  type AlertFilter,
+} from "@/lib/alert-inbox-evidence";
+import {
   AlertTriangle,
   Bell,
   CheckCircle2,
@@ -16,16 +25,6 @@ import {
 
 export const Route = createFileRoute("/app/alerts")({ component: AlertsPage });
 
-interface Row {
-  id: string;
-  kind: string;
-  severity: string;
-  title: string;
-  message: string | null;
-  read_at: string | null;
-  created_at: string;
-}
-
 const ICON: Record<string, typeof Bell> = {
   temperature: Thermometer,
   cleaning: Sparkles,
@@ -36,7 +35,12 @@ const ICON: Record<string, typeof Bell> = {
 
 function AlertsPage() {
   const { user } = useAuth();
-  if (!user?.organizationId || !user.locationId || user.role === "inspector") {
+  if (
+    !user?.organizationId ||
+    !user.locationId ||
+    user.role === "inspector" ||
+    user.serviceStatus !== "active"
+  ) {
     return <p className="p-5 text-sm">Select an authorised site to review personal alerts.</p>;
   }
   return (
@@ -49,13 +53,12 @@ function AlertsPage() {
   );
 }
 
-type Scope = { userId: string; organizationId: string; locationId: string };
-const PAGE_SIZE = 50;
+const PAGE_SIZE = ALERT_PAGE_SIZE;
 
-function SiteAlerts({ userId, organizationId, locationId }: Scope) {
-  const [rows, setRows] = useState<Row[]>([]);
+function SiteAlerts({ userId, organizationId, locationId }: AlertScope) {
+  const [rows, setRows] = useState<AlertRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"all" | "unread" | "critical">("unread");
+  const [filter, setFilter] = useState<AlertFilter>("unread");
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState(0);
   const [unread, setUnread] = useState(0);
@@ -80,7 +83,9 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
     try {
       let query = supabase
         .from("alerts")
-        .select("id,kind,severity,title,message,read_at,created_at", { count: "exact" })
+        .select("id,kind,severity,title,message,read_at,created_at,user_id,organization_id,location_id", {
+          count: "exact",
+        })
         .eq("organization_id", organizationId)
         .eq("user_id", userId)
         .or(scope)
@@ -107,9 +112,9 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
       if (
         list.error ||
         !list.data ||
-        list.count === null ||
+        !validAlertCount(list.count) ||
         unreadCount.error ||
-        unreadCount.count === null
+        !validAlertCount(unreadCount.count)
       ) {
         throw new Error("Alert evidence unavailable");
       }
@@ -117,7 +122,9 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
         setPage(Math.max(0, Math.ceil(list.count / PAGE_SIZE) - 1));
         return;
       }
-      setRows(list.data);
+      setRows(
+        verifyAlertPage(list.data, list.count, { userId, organizationId, locationId }, filter, page),
+      );
       setTotal(list.count);
       setUnread(unreadCount.count);
       setLoadedKey(viewKey);
@@ -129,7 +136,7 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
     } finally {
       if (request === requestId.current) setLoading(false);
     }
-  }, [organizationId, userId, scope, offset, page, filter, viewKey]);
+  }, [organizationId, userId, locationId, scope, offset, page, filter, viewKey]);
 
   useEffect(() => {
     mounted.current = true;
@@ -207,9 +214,8 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
         .or(scope)
         .in("id", ids)
         .is("read_at", null)
-        .select("id,read_at");
-      const confirmed = new Set((data ?? []).filter((row) => row.read_at).map((row) => row.id));
-      if (error || ids.some((id) => !confirmed.has(id))) {
+        .select("id,read_at,user_id,organization_id,location_id");
+      if (error || !verifyAlertAcknowledgements(data, ids, { userId, organizationId, locationId })) {
         throw new Error("Read status not fully confirmed");
       }
       if (mounted.current) setNotice("Read status saved.");
@@ -299,7 +305,9 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
         ) : (
           <ul className="divide-y divide-border">
             {rows.map((a) => {
-              const Icon = ICON[a.kind] ?? AlertTriangle;
+              const Icon = Object.prototype.hasOwnProperty.call(ICON, a.kind)
+                ? ICON[a.kind]
+                : AlertTriangle;
               const sevCls =
                 a.severity === "critical"
                   ? "bg-[color:var(--color-alert-red)]/15 text-[color:var(--color-alert-red)]"
