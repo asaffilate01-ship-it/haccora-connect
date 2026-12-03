@@ -5540,6 +5540,8 @@ export type Database = {
       }
       stock_movements: {
         Row: {
+          balance_after: number | null
+          balance_before: number | null
           id: string
           idempotency_key: string | null
           location_id: string | null
@@ -5551,8 +5553,11 @@ export type Database = {
           reference_id: string | null
           reference_table: string | null
           stock_item_id: string
+          unit_snapshot: string | null
         }
         Insert: {
+          balance_after?: number | null
+          balance_before?: number | null
           id?: string
           idempotency_key?: string | null
           location_id?: string | null
@@ -5564,8 +5569,11 @@ export type Database = {
           reference_id?: string | null
           reference_table?: string | null
           stock_item_id: string
+          unit_snapshot?: string | null
         }
         Update: {
+          balance_after?: number | null
+          balance_before?: number | null
           id?: string
           idempotency_key?: string | null
           location_id?: string | null
@@ -5577,6 +5585,7 @@ export type Database = {
           reference_id?: string | null
           reference_table?: string | null
           stock_item_id?: string
+          unit_snapshot?: string | null
         }
         Relationships: [
           {
@@ -7722,6 +7731,10 @@ export type Database = {
       }
       tenant_capacity_changes_allowed: {
         Args: { p_organization_id: string }
+        Returns: boolean
+      }
+      stock_site_access: {
+        Args: { p_location: string; p_organization: string; p_write: boolean }
         Returns: boolean
       }
       transition_corrective_action: {

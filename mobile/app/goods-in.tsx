@@ -16,16 +16,41 @@ import { operationalDate } from "@/lib/operational-day";
 import { validateDelivery } from "@/lib/goods-in-evidence";
 
 export default function GoodsIn() {
-  const { session, workspaceReady, organizationId, locationId, actionPermissions, loading, role, serviceStatus } = useSession();
+  const {
+    session,
+    workspaceReady,
+    organizationId,
+    locationId,
+    actionPermissions,
+    loading,
+    role,
+    serviceStatus,
+  } = useSession();
   if (loading) return null;
   if (!session) return <Redirect href="/login" />;
   if (!workspaceReady || !organizationId || !locationId) return <Redirect href="/onboarding" />;
   if (serviceStatus !== "active") return <Redirect href="/account-status" />;
-  if (role === "inspector" || !actionPermissions.includes("purchasing.receive")) return <Redirect href="/more" />;
-  return <GoodsInWorkspace key={`${session.user.id}:${organizationId}:${locationId}:${role}`} userId={session.user.id} organizationId={organizationId} locationId={locationId} />;
+  if (role === "inspector" || !actionPermissions.includes("purchasing.receive"))
+    return <Redirect href="/more" />;
+  return (
+    <GoodsInWorkspace
+      key={`${session.user.id}:${organizationId}:${locationId}:${role}`}
+      userId={session.user.id}
+      organizationId={organizationId}
+      locationId={locationId}
+    />
+  );
 }
 
-function GoodsInWorkspace({ userId, organizationId, locationId }: { userId: string; organizationId: string; locationId: string }) {
+function GoodsInWorkspace({
+  userId,
+  organizationId,
+  locationId,
+}: {
+  userId: string;
+  organizationId: string;
+  locationId: string;
+}) {
   const [supplier, setSupplier] = useState("");
   const [product, setProduct] = useState("");
   const [reference, setReference] = useState("");
@@ -56,10 +81,13 @@ function GoodsInWorkspace({ userId, organizationId, locationId }: { userId: stri
   };
   const save = async (status: "accepted" | "rejected") => {
     if (writeLock.current) return;
-    const validation = validateDelivery(input, status, operationalDate(new Date(), "Europe/London"));
+    const today = operationalDate(new Date(), "Europe/London");
+    const validation = validateDelivery(input, status, today);
     if (!validation.ok) {
       return Alert.alert(
-        status === "rejected" ? "Corrective action required or check details" : "Check delivery details",
+        status === "rejected"
+          ? "Corrective action required or check details"
+          : "Check delivery details",
         validation.error,
       );
     }
@@ -97,7 +125,10 @@ function GoodsInWorkspace({ userId, organizationId, locationId }: { userId: stri
       setPackagingOk(false);
       setConditionOk(false);
       setAllergenLabelOk(false);
-      Alert.alert("Delivery queued", "Evidence is stored locally for sync. Server acceptance and stock adjustment are not confirmed.");
+      Alert.alert(
+        "Delivery queued",
+        "Evidence is stored locally for sync. Server acceptance and stock adjustment are not confirmed.",
+      );
     } catch {
       Alert.alert("Not saved", "Encrypted app storage was unavailable. Please try again.");
     } finally {
@@ -106,7 +137,8 @@ function GoodsInWorkspace({ userId, organizationId, locationId }: { userId: stri
     }
   };
 
-  const accepted = validateDelivery(input, "accepted", operationalDate(new Date(), "Europe/London"));
+  const today = operationalDate(new Date(), "Europe/London");
+  const accepted = validateDelivery(input, "accepted", today);
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <Text style={styles.eyebrow}>TRACEABILITY</Text>
