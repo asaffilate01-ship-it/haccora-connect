@@ -20,7 +20,7 @@ const pref = {
 const allowed = (template, channel, membership = member, organization = org, preference = pref) =>
   scheduledReminderAllowed(template, channel, membership, organization, preference);
 
-test("scheduled delivery rejects revoked access, inactive companies and missing preferences", () => {
+test("scheduled delivery rejects revoked access and inactive companies", () => {
   assert.equal(allowed("open_issues", "email"), true);
   assert.equal(allowed("open_issues", "email", null), false);
   assert.equal(allowed("open_issues", "email", { ...member, status: "revoked" }), false);
@@ -46,14 +46,10 @@ test("current channel and category preferences are enforced at delivery", () => 
     allowed("compliance_expiry", "email", member, org, { ...pref, email_enabled: false }),
     false,
   );
-  assert.equal(
-    allowed("compliance_expiry", "in_app", member, org, { ...pref, email_enabled: false, push_enabled: false }),
-    true,
-  );
-  assert.equal(
-    allowed("equipment_service_due", "in_app", member, org, { ...pref, expiry_alerts_enabled: false }),
-    false,
-  );
+  const noExternalChannels = { ...pref, email_enabled: false, push_enabled: false };
+  assert.equal(allowed("compliance_expiry", "in_app", member, org, noExternalChannels), true);
+  const noExpiry = { ...pref, expiry_alerts_enabled: false };
+  assert.equal(allowed("equipment_service_due", "in_app", member, org, noExpiry), false);
   assert.equal(
     allowed("open_issues", "in_app", member, org, { ...pref, issue_alerts_enabled: false }),
     false,
