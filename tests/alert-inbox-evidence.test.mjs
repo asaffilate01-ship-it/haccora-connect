@@ -108,7 +108,11 @@ test("acknowledgement requires exactly the requested IDs and recorded timestamps
   assert.equal(verifyAlertAcknowledgements([read, read], [row.id, row.id], scope), false);
   assert.equal(verifyAlertAcknowledgements([read], [], scope), false);
   assert.equal(
-    verifyAlertAcknowledgements([read, { ...read, id: "b", location_id: null }], ["b", row.id], scope),
+    verifyAlertAcknowledgements(
+      [read, { ...read, id: "b", location_id: null }],
+      ["b", row.id],
+      scope,
+    ),
     true,
   );
 });
