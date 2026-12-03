@@ -1,5 +1,5 @@
 import { Redirect } from "expo-router";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Pressable,
@@ -17,7 +17,11 @@ import { useFocusedEvidence } from "@/lib/use-focused-evidence";
 import { readEvidencePages } from "@/lib/evidence-pages";
 import { operationalDay, operationalDate } from "@/lib/operational-day";
 import {
-  cleaningResultLabel,
+  cleaningEvidenceOverview,
+  cleaningReviewFilters,
+  cleaningReviewLabel,
+  matchesCleaningReview,
+  type CleaningReviewFilter,
   latestCleaningCompletions,
   validCleaningNote,
   type CleaningCompletion,
@@ -50,6 +54,7 @@ function SiteCleaning() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [queued, setQueued] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [filter, setFilter] = useState<CleaningReviewFilter>("all");
   const lock = useRef(false);
   const load = useCallback(
     async (isCurrent: () => boolean) => {
@@ -98,9 +103,35 @@ function SiteCleaning() {
   const latest = useMemo(() => latestCleaningCompletions(data?.completions ?? []), [data]);
   const pending = (id: string) =>
     Boolean(queued[id] && !data?.completions.some((row) => row.idempotency_key === queued[id]));
+  const current = status === "ready" && data.day === operationalDate(new Date(), "Europe/London");
+  const overview = cleaningEvidenceOverview(
+    tasks,
+    latest,
+    new Set(tasks.filter((task) => pending(task.id)).map((task) => task.id)),
+  );
+  const visibleTasks = tasks.filter((task) =>
+    matchesCleaningReview(overview.statuses.get(task.id) ?? "missing", filter),
+  );
+  useEffect(() => {
+    if (!data) return;
+    const checkDay = () => {
+      if (data.day !== operationalDate(new Date(), "Europe/London")) refresh();
+    };
+    const timer = setInterval(checkDay, 60_000);
+    return () => clearInterval(timer);
+  }, [data, refresh]);
 
   const complete = async (task: Task, result: CleaningResult) => {
-    if (!session || !organizationId || !locationId || !data || lock.current || pending(task.id))
+    if (
+      !session ||
+      !organizationId ||
+      !locationId ||
+      !data ||
+      status !== "ready" ||
+      !tasks.some((row) => row.id === task.id) ||
+      lock.current ||
+      pending(task.id)
+    )
       return;
     if (data.day !== operationalDate(new Date(), "Europe/London")) {
       refresh();
@@ -161,7 +192,49 @@ function SiteCleaning() {
         </Text>
       )}
       {status === "loading" && <Text style={styles.intro}>Loading cleaning evidence…</Text>}
-      {tasks.map((task) => {
+      {current && (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Today’s evidence overview</Text>
+          <View style={styles.overview}>
+            {[
+              ["Satisfactory", overview.counts.satisfactory],
+              ["Recleaned", overview.counts.recleaned],
+              ["Latest issue", overview.counts.issue_reported],
+              ["Needs review", overview.counts.review],
+              ["No result today", overview.counts.missing],
+              ["Queued", overview.counts.pending],
+            ].map(([label, count]) => (
+              <View key={label} style={styles.metric}>
+                <Text style={styles.meta}>{label}</Text>
+                <Text style={styles.metricValue}>{count}</Text>
+              </View>
+            ))}
+          </View>
+          <View style={styles.actions}>
+            {cleaningReviewFilters.map((item) => (
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: filter === item.id }}
+                style={[styles.filter, filter === item.id && styles.selectedFilter]}
+                onPress={() => setFilter(item.id)}
+              >
+                <Text style={styles.filterText}>{item.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={styles.meta} accessibilityLiveRegion="polite">
+            Showing {visibleTasks.length} of {overview.total} active methods. Latest results are
+            not schedule sign-off or closure of corrective actions.
+          </Text>
+        </View>
+      )}
+      {status === "ready" && !current && (
+        <Text accessibilityRole="alert" style={styles.intro}>
+          UK operating day changed. Pull to refresh before reviewing or recording.
+        </Text>
+      )}
+      {current && visibleTasks.map((task) => {
         const last = latest.get(task.id);
         return (
           <View key={task.id} style={styles.card}>
@@ -185,7 +258,7 @@ function SiteCleaning() {
               {task.colour_code ? ` · ${task.colour_code}` : ""}
             </Text>
             <Text style={styles.meta}>
-              {last ? cleaningResultLabel(last.result) : "No evidence recorded today"}
+              {cleaningReviewLabel(overview.statuses.get(task.id) ?? "missing")}
             </Text>
             {last?.notes && <Text style={styles.meta}>{last.notes}</Text>}
             {pending(task.id) && (
@@ -196,7 +269,7 @@ function SiteCleaning() {
             <TextInput
               accessibilityLabel="Actual cleaning outcome or corrective action"
               maxLength={2000}
-              editable={!busy && !pending(task.id)}
+              editable={current && !busy && !pending(task.id)}
               style={styles.input}
               value={notes[task.id] || ""}
               onChangeText={(value) => setNotes((current) => ({ ...current, [task.id]: value }))}
@@ -204,21 +277,21 @@ function SiteCleaning() {
             />
             <View style={styles.actions}>
               <Pressable
-                disabled={!!busy || pending(task.id) || status !== "ready"}
+                disabled={!!busy || pending(task.id) || !current}
                 style={styles.done}
                 onPress={() => void complete(task, "satisfactory")}
               >
                 <Text style={styles.doneText}>{busy === task.id ? "Saving…" : "Satisfactory"}</Text>
               </Pressable>
               <Pressable
-                disabled={!!busy || pending(task.id) || status !== "ready"}
+                disabled={!!busy || pending(task.id) || !current}
                 style={styles.issue}
                 onPress={() => void complete(task, "recleaned")}
               >
                 <Text style={styles.issueText}>Recleaned</Text>
               </Pressable>
               <Pressable
-                disabled={!!busy || pending(task.id) || status !== "ready"}
+                disabled={!!busy || pending(task.id) || !current}
                 style={styles.issue}
                 onPress={() => void complete(task, "issue_reported")}
               >
@@ -228,7 +301,10 @@ function SiteCleaning() {
           </View>
         );
       })}
-      {status === "ready" && tasks.length === 0 && (
+      {current && tasks.length > 0 && visibleTasks.length === 0 && (
+        <Text style={styles.intro}>No methods match this review filter.</Text>
+      )}
+      {current && tasks.length === 0 && (
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>No cleaning schedule yet</Text>
           <Text style={styles.emptyText}>
@@ -275,6 +351,26 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  overview: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  metric: {
+    flexBasis: "46%",
+    flexGrow: 1,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: "#e1e1e1",
+    padding: 10,
+  },
+  metricValue: { fontSize: 22, fontWeight: "800" },
+  filter: {
+    minHeight: 44,
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#ddd",
+    borderRadius: 9,
+    paddingHorizontal: 10,
+  },
+  selectedFilter: { borderColor: "#b42318", backgroundColor: "#fef2f2" },
+  filterText: { fontSize: 12, fontWeight: "700", color: "#333" },
   done: {
     alignItems: "center",
     backgroundColor: "#176b3a",
