@@ -1,12 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import {
-  ALERT_PAGE_SIZE,
-  validAlertCount,
-  verifyAlertPage,
-  verifyAlertAcknowledgements,
-} from "../src/lib/alert-inbox-evidence.ts";
+import ts from "typescript";
+
+const source = readFileSync(new URL("../src/lib/alert-inbox-evidence.ts", import.meta.url), "utf8");
+const code = ts.transpileModule(source, {
+  compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const { ALERT_PAGE_SIZE, validAlertCount, verifyAlertPage, verifyAlertAcknowledgements } =
+  await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
 
 const scope = { userId: "user-a", organizationId: "company-a", locationId: "site-a" };
 const row = {
@@ -31,7 +33,13 @@ test("web and native use identical evidence rules", () => {
 });
 
 test("site and company-wide personal alerts are projected without scope fields", () => {
-  const result = verifyAlertPage([row, { ...row, id: "b", location_id: null }], 2, scope, "unread", 0);
+  const result = verifyAlertPage(
+    [row, { ...row, id: "b", location_id: null }],
+    2,
+    scope,
+    "unread",
+    0,
+  );
   assert.equal(result.length, 2);
   assert.equal(result[0].id, row.id);
   assert.ok(!Object.hasOwn(result[0], "user_id"));
@@ -60,7 +68,10 @@ test("page size, count, identity and filter must agree", () => {
   assert.throws(() => verifyAlertPage([row, row], 2, scope, "all", 0));
   assert.throws(() => verifyAlertPage([read], 1, scope, "unread", 0));
   assert.throws(() => verifyAlertPage([row], 1, scope, "critical", 0));
-  assert.equal(verifyAlertPage([{ ...row, severity: "critical" }], 1, scope, "critical", 0).length, 1);
+  assert.equal(
+    verifyAlertPage([{ ...row, severity: "critical" }], 1, scope, "critical", 0).length,
+    1,
+  );
   assert.deepEqual(verifyAlertPage([], 0, scope, "all", 0), []);
   for (const count of [null, -1, 1.5, NaN, "1"]) {
     assert.equal(validAlertCount(count), false);
@@ -84,10 +95,20 @@ test("malformed alert fields cannot be displayed as verified", () => {
 
 test("acknowledgement requires exactly the requested IDs and recorded timestamps", () => {
   assert.equal(verifyAlertAcknowledgements([read], [row.id], scope), true);
-  for (const response of [null, [], [row], [{ ...read, id: "other" }], [read, read], [{ ...read, read_at: "bad" }]]) {
+  for (const response of [
+    null,
+    [],
+    [row],
+    [{ ...read, id: "other" }],
+    [read, read],
+    [{ ...read, read_at: "bad" }],
+  ]) {
     assert.equal(verifyAlertAcknowledgements(response, [row.id], scope), false);
   }
   assert.equal(verifyAlertAcknowledgements([read, read], [row.id, row.id], scope), false);
   assert.equal(verifyAlertAcknowledgements([read], [], scope), false);
-  assert.equal(verifyAlertAcknowledgements([read, { ...read, id: "b", location_id: null }], ["b", row.id], scope), true);
+  assert.equal(
+    verifyAlertAcknowledgements([read, { ...read, id: "b", location_id: null }], ["b", row.id], scope),
+    true,
+  );
 });
