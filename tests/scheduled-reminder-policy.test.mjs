@@ -25,20 +25,47 @@ test("scheduled delivery rejects revoked access, inactive companies and missing 
   assert.equal(allowed("open_issues", "email", null), false);
   assert.equal(allowed("open_issues", "email", { ...member, status: "revoked" }), false);
   assert.equal(allowed("open_issues", "email", { ...member, role: "inspector" }), false);
-  assert.equal(allowed("open_issues", "email", member, { ...org, service_status: "suspended" }), false);
-  assert.equal(allowed("open_issues", "email", member, { ...org, archived_at: "2026-12-03" }), false);
+  assert.equal(
+    allowed("open_issues", "email", member, { ...org, service_status: "suspended" }),
+    false,
+  );
+  assert.equal(
+    allowed("open_issues", "email", member, { ...org, archived_at: "2026-12-03" }),
+    false,
+  );
   assert.equal(allowed("open_issues", "email", member, null), false);
   assert.equal(allowed("open_issues", "email", member, org, null), false);
 });
 
 test("current channel and category preferences are enforced at delivery", () => {
-  assert.equal(allowed("compliance_expiry", "push", member, org, { ...pref, push_enabled: false }), false);
-  assert.equal(allowed("compliance_expiry", "email", member, org, { ...pref, email_enabled: false }), false);
-  assert.equal(allowed("compliance_expiry", "in_app", member, org, { ...pref, email_enabled: false, push_enabled: false }), true);
-  assert.equal(allowed("equipment_service_due", "in_app", member, org, { ...pref, expiry_alerts_enabled: false }), false);
-  assert.equal(allowed("open_issues", "in_app", member, org, { ...pref, issue_alerts_enabled: false }), false);
-  assert.equal(allowed("start_of_day", "in_app", member, org, { ...pref, start_of_day_enabled: false }), false);
-  assert.equal(allowed("weekly_digest", "email", member, org, { ...pref, weekly_digest: false }), false);
+  assert.equal(
+    allowed("compliance_expiry", "push", member, org, { ...pref, push_enabled: false }),
+    false,
+  );
+  assert.equal(
+    allowed("compliance_expiry", "email", member, org, { ...pref, email_enabled: false }),
+    false,
+  );
+  assert.equal(
+    allowed("compliance_expiry", "in_app", member, org, { ...pref, email_enabled: false, push_enabled: false }),
+    true,
+  );
+  assert.equal(
+    allowed("equipment_service_due", "in_app", member, org, { ...pref, expiry_alerts_enabled: false }),
+    false,
+  );
+  assert.equal(
+    allowed("open_issues", "in_app", member, org, { ...pref, issue_alerts_enabled: false }),
+    false,
+  );
+  assert.equal(
+    allowed("start_of_day", "in_app", member, org, { ...pref, start_of_day_enabled: false }),
+    false,
+  );
+  assert.equal(
+    allowed("weekly_digest", "email", member, org, { ...pref, weekly_digest: false }),
+    false,
+  );
   assert.equal(allowed("weekly_digest", "push"), false);
   assert.equal(allowed("open_issues", "sms"), false);
 });
@@ -57,7 +84,10 @@ test("critical-only users receive critical manager reminders, not warnings or di
     assert.equal(allowed(template, "email", member, org, critical), false);
   }
   assert.equal(allowed("fitness_to_work_review", "email", member, org, critical), true);
-  assert.equal(allowed("fitness_to_work_review", "email", { ...member, role: "staff" }, org, critical), false);
+  assert.equal(
+    allowed("fitness_to_work_review", "email", { ...member, role: "staff" }, org, critical),
+    false,
+  );
   assert.equal(allowed("rejected_delivery_review", "in_app", { ...member, role: "chef" }), false);
 });
 
