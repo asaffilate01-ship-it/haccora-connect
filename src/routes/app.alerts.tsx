@@ -83,9 +83,10 @@ function SiteAlerts({ userId, organizationId, locationId }: AlertScope) {
     try {
       let query = supabase
         .from("alerts")
-        .select("id,kind,severity,title,message,read_at,created_at,user_id,organization_id,location_id", {
-          count: "exact",
-        })
+        .select(
+          "id,kind,severity,title,message,read_at,created_at,user_id,organization_id,location_id",
+          { count: "exact" },
+        )
         .eq("organization_id", organizationId)
         .eq("user_id", userId)
         .or(scope)
@@ -215,7 +216,10 @@ function SiteAlerts({ userId, organizationId, locationId }: AlertScope) {
         .in("id", ids)
         .is("read_at", null)
         .select("id,read_at,user_id,organization_id,location_id");
-      if (error || !verifyAlertAcknowledgements(data, ids, { userId, organizationId, locationId })) {
+      if (
+        error ||
+        !verifyAlertAcknowledgements(data, ids, { userId, organizationId, locationId })
+      ) {
         throw new Error("Read status not fully confirmed");
       }
       if (mounted.current) setNotice("Read status saved.");
