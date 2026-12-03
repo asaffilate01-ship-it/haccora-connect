@@ -13,6 +13,7 @@ type Props = StockScope & {
   itemId: string;
   itemName: string;
   userId: string;
+  refreshVersion: number;
   onClose: () => void;
 };
 
@@ -22,7 +23,7 @@ function balance(snapshot: StockSnapshot) {
   return `${snapshot.qty} ${snapshot.unit} · par ${snapshot.par}`;
 }
 
-export function StockHistory({ organizationId, locationId, itemId, itemName, userId, onClose }: Props) {
+export function StockHistory({ organizationId, locationId, itemId, itemName, userId, refreshVersion, onClose }: Props) {
   const [rows, setRows] = useState<StockAuditEvent[]>([]);
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState(0);
@@ -84,7 +85,7 @@ export function StockHistory({ organizationId, locationId, itemId, itemName, use
       window.removeEventListener("focus", load);
       window.removeEventListener("online", load);
     };
-  }, [load]);
+  }, [load, refreshVersion]);
 
   return (
     <section className="surface space-y-4 p-5" aria-label="Stock audit history">
