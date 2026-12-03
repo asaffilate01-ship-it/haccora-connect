@@ -53,7 +53,11 @@ export function scheduledReminderAllowed(
   return preference.expiry_alerts_enabled === true;
 }
 
-/** Derive service-side scope from the membership, never the selected profile site. */
+/**
+ * Derive service-side scope from membership, never the selected profile site.
+ * @param {{status?: string, role?: string, role_profile_id?: string | null, default_location_id?: string | null} | null} membership
+ * @param {{active: boolean, action_permissions: string[]} | null} [profile]
+ */
 export function reminderScope(membership, profile = null) {
   if (
     membership?.status !== "active" ||
