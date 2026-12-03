@@ -44,7 +44,9 @@ test("audit history projects only quantities, targets and units from matching sn
 });
 
 test("old kitchen snapshots are redacted rather than displayed in the selected site", () => {
-  const [row] = verify([{ ...event, before_data: { ...snapshot, location_id: "other", qty: 999 } }]);
+  const [row] = verify([
+    { ...event, before_data: { ...snapshot, location_id: "other", qty: 999 } },
+  ]);
   assert.equal(row.before, "outside");
   assert.equal(stockAuditLabel(row), "Kitchen assignment changed");
   assert.ok(!JSON.stringify(row).includes("999"));
