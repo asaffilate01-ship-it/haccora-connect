@@ -7,6 +7,10 @@ import {
 } from "../_shared/http.ts";
 import { recordJobHeartbeat } from "../_shared/job-heartbeat.ts";
 import { serviceClient } from "../_shared/supabase.ts";
+import {
+  isScheduledReminder,
+  scheduledReminderAllowed,
+} from "../_shared/scheduled-reminder-policy.mjs";
 
 type Payload = {
   title?: string;
@@ -27,6 +31,7 @@ type ReminderPreference = {
   organization_id: string;
   email_enabled: boolean;
   push_enabled: boolean;
+  critical_only: boolean;
   start_of_day_enabled: boolean;
   issue_alerts_enabled: boolean;
   expiry_alerts_enabled: boolean;
@@ -57,6 +62,7 @@ async function enqueueReminder(
   payload: Payload,
   dateKey: string,
 ) {
+  if (preference.critical_only && payload.severity !== "critical") return 0;
   const channels = [
     "in_app",
     ...(preference.email_enabled ? ["email"] : []),
@@ -86,13 +92,13 @@ async function enqueueComplianceReminders(
   const { data: preferences, error } = await supabase
     .from("notification_preferences")
     .select(
-      "user_id,organization_id,email_enabled,push_enabled,start_of_day_enabled,issue_alerts_enabled,expiry_alerts_enabled,start_of_day_local_time",
+      "user_id,organization_id,email_enabled,push_enabled,critical_only,start_of_day_enabled,issue_alerts_enabled,expiry_alerts_enabled,start_of_day_local_time",
     );
   if (error) throw error;
   let queued = 0;
 
   for (const preference of (preferences ?? []) as ReminderPreference[]) {
-    const [{ data: membership }, { data: organization }] = await Promise.all([
+    const [memberResult, orgResult] = await Promise.all([
       supabase
         .from("organization_memberships")
         .select("role,status,default_location_id")
@@ -101,12 +107,22 @@ async function enqueueComplianceReminders(
         .maybeSingle(),
       supabase
         .from("organizations")
-        .select("timezone")
+        .select("timezone,service_status,archived_at")
         .eq("id", preference.organization_id)
         .maybeSingle(),
     ]);
-    if (!membership || membership.status !== "active") continue;
-    const clock = localClock(now, organization?.timezone ?? "Europe/London");
+    if (memberResult.error || orgResult.error) {
+      throw memberResult.error ?? orgResult.error;
+    }
+    const membership = memberResult.data;
+    const organization = orgResult.data;
+    if (
+      !membership || membership.status !== "active" ||
+      !["owner", "manager", "chef", "staff"].includes(membership.role) ||
+      organization?.service_status !== "active" ||
+      organization.archived_at !== null
+    ) continue;
+    const clock = localClock(now, organization.timezone ?? "Europe/London");
     const reminderHour = Number(preference.start_of_day_local_time.slice(0, 2));
 
     if (preference.start_of_day_enabled && clock.hour === reminderHour) {
@@ -118,7 +134,7 @@ async function enqueueComplianceReminders(
       if (membership.role === "staff") {
         checksQuery = checksQuery.eq("user_id", preference.user_id);
       }
-      const [{ count }, { count: cleaningCount }] = await Promise.all([
+      const [checksResult, cleaningResult] = await Promise.all([
         checksQuery,
         supabase
           .from("cleaning_tasks")
@@ -126,6 +142,11 @@ async function enqueueComplianceReminders(
           .eq("organization_id", preference.organization_id)
           .eq("active", true),
       ]);
+      if (checksResult.error || cleaningResult.error) {
+        throw checksResult.error ?? cleaningResult.error;
+      }
+      const count = checksResult.count;
+      const cleaningCount = cleaningResult.count;
       queued += await enqueueReminder(
         supabase,
         preference,
@@ -152,7 +173,8 @@ async function enqueueComplianceReminders(
       if (!(["owner", "manager"] as string[]).includes(membership.role)) {
         actionsQuery = actionsQuery.eq("owner_id", preference.user_id);
       }
-      const { count } = await actionsQuery;
+      const { count, error: actionsError } = await actionsQuery;
+      if (actionsError) throw actionsError;
       if (count) {
         queued += await enqueueReminder(
           supabase,
@@ -172,11 +194,12 @@ async function enqueueComplianceReminders(
       }
 
       if ((["owner", "manager"] as string[]).includes(membership.role)) {
-        const { count: exclusionCount } = await supabase
+        const { count: exclusionCount, error: exclusionError } = await supabase
           .from("health_register")
           .select("id", { count: "exact", head: true })
           .eq("organization_id", preference.organization_id)
           .eq("status", "excluded");
+        if (exclusionError) throw exclusionError;
         if (exclusionCount) {
           queued += await enqueueReminder(
             supabase,
@@ -196,12 +219,14 @@ async function enqueueComplianceReminders(
         }
 
         const dayStart = new Date(now.getTime() - 24 * 86400000).toISOString();
-        const { count: rejectedDeliveryCount } = await supabase
-          .from("goods_in_logs")
-          .select("id", { count: "exact", head: true })
-          .eq("organization_id", preference.organization_id)
-          .in("status", ["rejected", "partial"])
-          .gte("received_at", dayStart);
+        const { count: rejectedDeliveryCount, error: deliveryError } =
+          await supabase
+            .from("goods_in_logs")
+            .select("id", { count: "exact", head: true })
+            .eq("organization_id", preference.organization_id)
+            .in("status", ["rejected", "partial"])
+            .gte("received_at", dayStart);
+        if (deliveryError) throw deliveryError;
         if (rejectedDeliveryCount) {
           queued += await enqueueReminder(
             supabase,
@@ -249,6 +274,9 @@ async function enqueueComplianceReminders(
         documentsQuery,
         trainingQuery,
       ]);
+      if (documents.error || training.error) {
+        throw documents.error ?? training.error;
+      }
       const total = (documents.count ?? 0) + (training.count ?? 0);
       if (total) {
         queued += await enqueueReminder(
@@ -284,7 +312,9 @@ async function enqueueComplianceReminders(
           membership.default_location_id,
         );
       }
-      const { count: equipmentCount } = await equipmentQuery;
+      const { count: equipmentCount, error: equipmentError } =
+        await equipmentQuery;
+      if (equipmentError) throw equipmentError;
       if (equipmentCount) {
         queued += await enqueueReminder(
           supabase,
@@ -315,7 +345,9 @@ async function enqueueComplianceReminders(
       if (!(["owner", "manager"] as string[]).includes(membership.role)) {
         inductionsQuery = inductionsQuery.eq("user_id", preference.user_id);
       }
-      const { count: inductionCount } = await inductionsQuery;
+      const { count: inductionCount, error: inductionError } =
+        await inductionsQuery;
+      if (inductionError) throw inductionError;
       if (inductionCount) {
         queued += await enqueueReminder(
           supabase,
@@ -355,7 +387,8 @@ async function enqueueWeeklyDigests(
     .from("notification_preferences")
     .select("user_id,organization_id")
     .eq("weekly_digest", true)
-    .eq("email_enabled", true);
+    .eq("email_enabled", true)
+    .eq("critical_only", false);
   if (error) throw error;
 
   const week = utcWeekKey(now);
@@ -424,6 +457,45 @@ async function enqueueWeeklyDigests(
     queued += 1;
   }
   return queued;
+}
+
+async function revalidateScheduledReminder(
+  supabase: ReturnType<typeof serviceClient>,
+  job: {
+    organization_id: string;
+    recipient_id: string;
+    template: string;
+    channel: string;
+  },
+) {
+  const [membership, organization, preference] = await Promise.all([
+    supabase.from("organization_memberships")
+      .select("role,status")
+      .eq("organization_id", job.organization_id)
+      .eq("user_id", job.recipient_id)
+      .maybeSingle(),
+    supabase.from("organizations")
+      .select("service_status,archived_at")
+      .eq("id", job.organization_id)
+      .maybeSingle(),
+    supabase.from("notification_preferences")
+      .select(
+        "email_enabled,push_enabled,critical_only,weekly_digest,start_of_day_enabled,issue_alerts_enabled,expiry_alerts_enabled",
+      )
+      .eq("organization_id", job.organization_id)
+      .eq("user_id", job.recipient_id)
+      .maybeSingle(),
+  ]);
+  if (membership.error || organization.error || preference.error) {
+    throw membership.error ?? organization.error ?? preference.error;
+  }
+  return scheduledReminderAllowed(
+    job.template,
+    job.channel,
+    membership.data,
+    organization.data,
+    preference.data,
+  );
 }
 
 async function processPushReceipts(
@@ -699,38 +771,52 @@ Deno.serve(async (request) => {
   let remindersQueued = 0;
   let qualificationsQueued = 0;
   let receiptSummary = { checked: 0, delivered: 0, failed: 0 };
+  let generationFailures = 0;
   try {
     remindersQueued = await enqueueComplianceReminders(supabase);
+  } catch (error) {
+    generationFailures += 1;
+    console.error("compliance_reminder_generation_failed", error);
+  }
+  try {
     const qualification = await supabase.rpc("queue_food_hygiene_reminders");
     if (qualification.error) throw qualification.error;
     if (!Number.isSafeInteger(qualification.data) || qualification.data < 0) {
       throw new Error("Qualification reminder queue count unavailable");
     }
     qualificationsQueued = qualification.data;
+  } catch (error) {
+    generationFailures += 1;
+    console.error("qualification_reminder_generation_failed", error);
+  }
+  try {
     digestQueued = await enqueueWeeklyDigests(supabase);
-  } catch (digestError) {
-    console.error(digestError);
-    await recordJobHeartbeat(
-      supabase,
-      "notification-dispatch",
-      "failed",
-      startedAt,
-      {
-        error: "digest_generation_failed",
-      },
-    );
-    return json(request, { error: "digest_generation_failed" }, 500);
+  } catch (error) {
+    generationFailures += 1;
+    console.error("digest_generation_failed", error);
   }
   try {
     receiptSummary = await processPushReceipts(supabase);
   } catch (receiptError) {
     console.error("push_receipt_check_failed", receiptError);
   }
-  await supabase
+  const recovery = await supabase
     .from("notification_outbox")
     .update({ status: "pending", processing_at: null })
     .eq("status", "processing")
     .lt("processing_at", new Date(Date.now() - 15 * 60_000).toISOString());
+  if (recovery.error) {
+    await recordJobHeartbeat(
+      supabase,
+      "notification-dispatch",
+      "failed",
+      startedAt,
+      {
+        error: "queue_recovery_failed",
+      },
+    );
+    return json(request, { error: "queue_recovery_failed" }, 500);
+  }
 
   const { data: jobs, error } = await supabase
     .from("notification_outbox")
@@ -753,6 +839,8 @@ Deno.serve(async (request) => {
   }
 
   let sent = 0;
+  let suppressed = 0;
+  let stateErrors = 0;
   for (const job of jobs ?? []) {
     const claimed = await supabase
       .from("notification_outbox")
@@ -763,11 +851,35 @@ Deno.serve(async (request) => {
       })
       .eq("id", job.id)
       .eq("status", "pending")
+      .eq("attempts", job.attempts)
+      .lte("next_attempt_at", new Date().toISOString())
       .select("id")
       .maybeSingle();
+    if (claimed.error) {
+      stateErrors += 1;
+      continue;
+    }
     if (!claimed.data) continue;
     try {
       const payload = (job.payload ?? {}) as Payload;
+      if (
+        isScheduledReminder(job.template) &&
+        !await revalidateScheduledReminder(supabase, job)
+      ) {
+        const { error: suppressionError } = await supabase
+          .from("notification_outbox")
+          .update({
+            status: "dead_letter",
+            processing_at: null,
+            last_error: "Scheduled reminder no longer eligible",
+          })
+          .eq("id", job.id)
+          .eq("status", "processing")
+          .eq("attempts", job.attempts + 1);
+        if (suppressionError) throw suppressionError;
+        suppressed += 1;
+        continue;
+      }
       if (job.template === "food_hygiene_review") {
         const eligibility = await supabase.rpc("food_hygiene_reminder_needed", {
           p_organization: job.organization_id,
@@ -784,8 +896,10 @@ Deno.serve(async (request) => {
               last_error: "Qualification reminder no longer eligible",
             })
             .eq("id", job.id)
-            .eq("status", "processing");
+            .eq("status", "processing")
+            .eq("attempts", job.attempts + 1);
           if (suppressedError) throw suppressedError;
+          suppressed += 1;
           continue;
         }
       }
@@ -819,7 +933,7 @@ Deno.serve(async (request) => {
       } else {
         throw new Error("Unsupported notification channel");
       }
-      await supabase
+      const persisted = await supabase
         .from("notification_outbox")
         .update({
           status: "sent",
@@ -827,11 +941,19 @@ Deno.serve(async (request) => {
           processing_at: null,
           last_error: null,
         })
-        .eq("id", job.id);
+        .eq("id", job.id)
+        .eq("status", "processing")
+        .eq("attempts", job.attempts + 1)
+        .select("id")
+        .maybeSingle();
+      if (persisted.error || !persisted.data) {
+        stateErrors += 1;
+        continue;
+      }
       sent += 1;
     } catch (jobError) {
       const attempts = job.attempts + 1;
-      await supabase
+      const retry = await supabase
         .from("notification_outbox")
         .update({
           status: attempts >= 5 ? "dead_letter" : "pending",
@@ -843,12 +965,20 @@ Deno.serve(async (request) => {
             ? jobError.message.slice(0, 500)
             : "unknown",
         })
-        .eq("id", job.id);
+        .eq("id", job.id)
+        .eq("status", "processing")
+        .eq("attempts", attempts)
+        .select("id")
+        .maybeSingle();
+      if (retry.error || !retry.data) stateErrors += 1;
     }
   }
   const result = {
     processed: jobs?.length ?? 0,
     sent,
+    suppressed,
+    stateErrors,
+    generationFailures,
     digestQueued,
     remindersQueued,
     qualificationsQueued,
@@ -856,12 +986,13 @@ Deno.serve(async (request) => {
     receiptsDelivered: receiptSummary.delivered,
     receiptsFailed: receiptSummary.failed,
   };
+  const failed = generationFailures > 0 || stateErrors > 0;
   await recordJobHeartbeat(
     supabase,
     "notification-dispatch",
-    "succeeded",
+    failed ? "failed" : "succeeded",
     startedAt,
     result,
   );
-  return json(request, result);
+  return json(request, result, failed ? 500 : 200);
 });
