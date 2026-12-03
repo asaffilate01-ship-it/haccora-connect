@@ -411,7 +411,10 @@ test("Phase 16 wires compact offline delivery checks and manager alerts", () => 
   assert.match(web, /allergen_label_ok/);
   assert.match(queue, /"goods_in_logs"/);
   assert.match(dispatch, /rejected_delivery_review/);
-  assert.equal(scheduledReminderPayload("rejected_delivery_review", "push").nativeRoute, "/goods-in");
+  assert.equal(
+    scheduledReminderPayload("rejected_delivery_review", "push").nativeRoute,
+    "/goods-in",
+  );
 });
 
 test("Phase 17 persists configurable cleaning schedules and immutable evidence", () => {
