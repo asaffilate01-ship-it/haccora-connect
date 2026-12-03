@@ -76,7 +76,7 @@ export function reminderScope(membership, profile = null) {
 }
 
 export function reminderScopeAllows(template, scope) {
-  if (!scope) return false;
+  if (!scope || !isScheduledReminder(template)) return false;
   if (template === "fitness_to_work_review") return scope.companyWide;
   if (template === "rejected_delivery_review") return scope.reviewDeliveries;
   if (template === "start_of_day") {
@@ -134,7 +134,7 @@ const reminderContent = {
     "/inductions",
   ],
   weekly_digest: [
-    "Your weekly Haccora summary",
+    "Your weekly Haccora review",
     "info",
     "/app/control-centre",
     "/actions",
@@ -146,14 +146,14 @@ export function scheduledReminderPayload(template, channel) {
   const [title, severity, route, nativeRoute] = reminderContent[template];
   // External notification previews must not disclose the subject of a
   // confidential health review. Details stay in the authenticated workspace.
+  const privatePreview = template === "fitness_to_work_review" &&
+    channel !== "in_app";
   return {
-    title: template === "fitness_to_work_review" && channel !== "in_app"
-      ? "Haccora: confidential review"
-      : title,
+    title: privatePreview ? "Haccora: review needed" : title,
     message: "Open Haccora to review records available in your workspace.",
     severity,
-    route,
-    nativeRoute,
+    route: privatePreview ? "/app/alerts" : route,
+    nativeRoute: privatePreview ? "/alerts" : nativeRoute,
   };
 }
 
