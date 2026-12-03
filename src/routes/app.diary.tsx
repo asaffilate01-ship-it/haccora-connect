@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useAuth } from "@/lib/auth";
+import { canAccess, useAuth } from "@/lib/auth";
+import DiaryRoutineEvidence from "@/components/DiaryRoutineEvidence";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { operationalDate } from "@/lib/operational-day";
 import {
@@ -30,6 +31,7 @@ function Diary() {
       locationId={user.locationId}
       userId={user.id}
       role={user.role}
+      canReadRoutines={canAccess(user.role, "routines", user.inspectorScopes)}
     />
   );
 }
@@ -39,11 +41,13 @@ function SiteDiary({
   locationId,
   userId,
   role,
+  canReadRoutines,
 }: {
   organizationId: string;
   locationId: string;
   userId: string;
   role: string;
+  canReadRoutines: boolean;
 }) {
   const [date, setDate] = useState(() => operationalDate(new Date(), "Europe/London"));
   const [draft, setDraft] = useState<DiaryDraft>(emptyDiary);
@@ -180,6 +184,15 @@ function SiteDiary({
           Record actual checks, unusual events and corrective action for this premises.
         </p>
       </header>
+      {canReadRoutines && validDiaryDate(date, today) && (
+        <DiaryRoutineEvidence
+          key={date}
+          organizationId={organizationId}
+          locationId={locationId}
+          date={date}
+          today={today}
+        />
+      )}
       <section className="surface p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <label className="block text-sm font-bold">

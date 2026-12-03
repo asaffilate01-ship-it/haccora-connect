@@ -4,16 +4,18 @@ import { canAccess, useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { operationalDate, operationalDay } from "@/lib/operational-day";
 import {
+  ROUTINE_REVIEW_FIELDS,
+  validateRoutineReviews,
   routineKey,
   routineSteps,
   routineTitle,
   type RoutinePhase,
   type RoutineStep,
+  type SavedRoutineReview,
 } from "@/lib/kitchen-routines";
 
 export const Route = createFileRoute("/app/routines")({ component: RoutinesPage });
 
-type SavedReview = { id: string; title: string; note: string | null; completed_at: string | null };
 const phases: { id: RoutinePhase; label: string }[] = [
   { id: "open", label: "1. Opening" },
   { id: "service", label: "2. Service" },
@@ -34,7 +36,7 @@ function SiteRoutine() {
   const locationId = user?.locationId;
   const [day, setDay] = useState(() => operationalDate(new Date(), "Europe/London"));
   const [phase, setPhase] = useState<RoutinePhase>("open");
-  const [reviews, setReviews] = useState<SavedReview[]>([]);
+  const [reviews, setReviews] = useState<SavedRoutineReview[]>([]);
   const [loadedDay, setLoadedDay] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -44,6 +46,9 @@ function SiteRoutine() {
   const [busy, setBusy] = useState(false);
   const requestId = useRef(0);
   const lock = useRef(false);
+  const currentDay = useRef(day);
+  currentDay.current = day;
+  const mounted = useRef(false);
   const ready = !loading && loadedDay === day;
   const load = useCallback(async () => {
     const request = ++requestId.current;
@@ -56,7 +61,7 @@ function SiteRoutine() {
       const period = operationalDay(new Date(day + "T12:00:00Z"), "Europe/London");
       const result = await supabase
         .from("checks")
-        .select("id,title,note,completed_at", { count: "exact" })
+        .select(ROUTINE_REVIEW_FIELDS, { count: "exact" })
         .eq("organization_id", organizationId)
         .eq("location_id", locationId)
         .eq("kind", "routine")
@@ -71,7 +76,14 @@ function SiteRoutine() {
       if (result.error || !result.data || result.count !== result.data.length) {
         throw new Error("Routine evidence unavailable");
       }
-      setReviews(result.data);
+      setReviews(
+        validateRoutineReviews(result.data, result.count, {
+          organizationId,
+          locationId,
+          day,
+          ...period,
+        }),
+      );
       setLoadedDay(day);
     } catch {
       if (request === requestId.current)
@@ -81,13 +93,24 @@ function SiteRoutine() {
     }
   }, [organizationId, locationId, day]);
   useEffect(() => {
+    mounted.current = true;
     void load();
     return () => {
+      mounted.current = false;
       requestId.current += 1;
     };
   }, [load]);
   useEffect(() => {
-    const checkDay = () => setDay(operationalDate(new Date(), "Europe/London"));
+    const checkDay = () => {
+      const next = operationalDate(new Date(), "Europe/London");
+      if (next === currentDay.current) return;
+      currentDay.current = next;
+      requestId.current += 1;
+      setSelected(null);
+      setNote("");
+      setMessage("");
+      setDay(next);
+    };
     const timer = window.setInterval(checkDay, 60000);
     window.addEventListener("focus", checkDay);
     return () => {
@@ -134,17 +157,22 @@ function SiteRoutine() {
         })
         .select("id")
         .single();
+      if (!mounted.current || currentDay.current !== day) return;
       if (error || !data?.id) throw new Error("Routine review not confirmed");
       setSelected(null);
       setNote("");
       setMessage("Review saved to this kitchen.");
       await load();
     } catch {
-      await load();
-      setError("Review not confirmed. Check the saved records before retrying.");
+      if (mounted.current && currentDay.current === day) {
+        await load();
+        if (mounted.current && currentDay.current === day) {
+          setError("Review not confirmed. Check the saved records before retrying.");
+        }
+      }
     } finally {
       lock.current = false;
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   };
   if (!user) return null;
