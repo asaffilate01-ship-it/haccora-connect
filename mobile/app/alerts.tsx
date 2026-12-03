@@ -36,7 +36,9 @@ const routes: Record<string, string> = {
 
 async function openAlertSource(kind: string) {
   if (kind !== "recall") {
-    router.push((Object.prototype.hasOwnProperty.call(routes, kind) ? routes[kind] : "/actions") as never);
+    router.push(
+      (Object.prototype.hasOwnProperty.call(routes, kind) ? routes[kind] : "/actions") as never,
+    );
     return;
   }
   try {
@@ -172,14 +174,16 @@ function SiteAlerts({ userId, organizationId, locationId }: AlertScope) {
       setRows([]);
       const scope = `location_id.eq.${locationId},location_id.is.null`;
       const epoch = ++readEpoch.current;
-      const isCurrent = () => active && focused.current && foreground.current && epoch === readEpoch.current;
+      const isCurrent = () =>
+        active && focused.current && foreground.current && epoch === readEpoch.current;
       async function load() {
         try {
           let query = supabase
             .from("alerts")
-            .select("id,kind,severity,title,message,read_at,created_at,user_id,organization_id,location_id", {
-              count: "exact",
-            })
+            .select(
+              "id,kind,severity,title,message,read_at,created_at,user_id,organization_id,location_id",
+              { count: "exact" },
+            )
             .eq("organization_id", organizationId)
             .eq("user_id", userId)
             .or(scope)
@@ -217,7 +221,13 @@ function SiteAlerts({ userId, organizationId, locationId }: AlertScope) {
             return;
           }
           setRows(
-            verifyAlertPage(list.data, list.count, { userId, organizationId, locationId }, filter, page),
+            verifyAlertPage(
+              list.data,
+              list.count,
+              { userId, organizationId, locationId },
+              filter,
+              page,
+            ),
           );
           setTotal(list.count);
           setUnread(count.count);
@@ -241,7 +251,8 @@ function SiteAlerts({ userId, organizationId, locationId }: AlertScope) {
 
   const unreadInView = rows.filter((row) => !row.read_at);
   const markRead = async (ids: string[]) => {
-    if (!focused.current || !foreground.current || !available || writeLock.current || !ids.length) return;
+    if (!focused.current || !foreground.current || !available || writeLock.current || !ids.length)
+      return;
     const visibleIds = new Set(unreadInView.map((row) => row.id));
     if (ids.some((id) => !visibleIds.has(id))) return;
     writeLock.current = true;
@@ -257,7 +268,10 @@ function SiteAlerts({ userId, organizationId, locationId }: AlertScope) {
         .in("id", ids)
         .is("read_at", null)
         .select("id,read_at,user_id,organization_id,location_id");
-      if (writeError || !verifyAlertAcknowledgements(data, ids, { userId, organizationId, locationId })) {
+      if (
+        writeError ||
+        !verifyAlertAcknowledgements(data, ids, { userId, organizationId, locationId })
+      ) {
         throw new Error("Read status not fully confirmed");
       }
       if (focused.current) setNotice("Read status saved.");
@@ -385,11 +399,25 @@ function SiteAlerts({ userId, organizationId, locationId }: AlertScope) {
       })}
       {available && total > ALERT_PAGE_SIZE && (
         <View style={styles.pagination}>
-          <Pressable accessibilityRole="button" disabled={busy || page === 0} accessibilityState={{ disabled: busy || page === 0 }} onPress={() => setPage((value) => value - 1)} style={styles.pageButton}>
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy || page === 0}
+            accessibilityState={{ disabled: busy || page === 0 }}
+            onPress={() => setPage((value) => value - 1)}
+            style={styles.pageButton}
+          >
             <Text style={styles.filterText}>Previous</Text>
           </Pressable>
-          <Text style={styles.intro}>Page {page + 1} of {Math.ceil(total / ALERT_PAGE_SIZE)}</Text>
-          <Pressable accessibilityRole="button" disabled={busy || offset + ALERT_PAGE_SIZE >= total} accessibilityState={{ disabled: busy || offset + ALERT_PAGE_SIZE >= total }} onPress={() => setPage((value) => value + 1)} style={styles.pageButton}>
+          <Text style={styles.intro}>
+            Page {page + 1} of {Math.ceil(total / ALERT_PAGE_SIZE)}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy || offset + ALERT_PAGE_SIZE >= total}
+            accessibilityState={{ disabled: busy || offset + ALERT_PAGE_SIZE >= total }}
+            onPress={() => setPage((value) => value + 1)}
+            style={styles.pageButton}
+          >
             <Text style={styles.filterText}>Next</Text>
           </Pressable>
         </View>
@@ -414,8 +442,21 @@ const styles = StyleSheet.create({
   readAll: { backgroundColor: "#111", borderRadius: 10, paddingHorizontal: 11, paddingVertical: 9 },
   readAllText: { color: "white", fontSize: 11, fontWeight: "800" },
   filters: { flexDirection: "row", flexWrap: "wrap", gap: 7, marginVertical: 3 },
-  pagination: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  pageButton: { minHeight: 44, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: "#ccc", borderRadius: 10 },
+  pagination: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  pageButton: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#ccc",
+    borderRadius: 10,
+  },
   filter: {
     borderColor: "#ccc",
     borderRadius: 999,
