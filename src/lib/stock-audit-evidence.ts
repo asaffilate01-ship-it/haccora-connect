@@ -62,7 +62,8 @@ export function verifyStockHistory(
     page < 0 ||
     !Number.isSafeInteger(page * STOCK_HISTORY_PAGE_SIZE) ||
     !Array.isArray(value) ||
-    value.length !== Math.max(0, Math.min(STOCK_HISTORY_PAGE_SIZE, count - page * STOCK_HISTORY_PAGE_SIZE))
+    value.length !==
+      Math.max(0, Math.min(STOCK_HISTORY_PAGE_SIZE, count - page * STOCK_HISTORY_PAGE_SIZE))
   ) {
     throw new Error("Incomplete stock history");
   }
