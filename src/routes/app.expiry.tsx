@@ -20,7 +20,8 @@ import { CalendarClock, Package, AlertTriangle, CheckCircle2, Plus, Loader2 } fr
 
 export const Route = createFileRoute("/app/expiry")({ component: ExpiryPage });
 
-const fields = "id,user_id,organization_id,location_id,name,location,batch,qty,unit,expires_on,status";
+const fields =
+  "id,user_id,organization_id,location_id,name,location,batch,qty,unit,expires_on,status";
 const emptyForm = { name: "", location: "", batch: "", qty: "", unit: "kg", expires_on: "" };
 const bands = ["expired", "soon", "ok"] as const;
 type Band = (typeof bands)[number];
@@ -98,7 +99,10 @@ function SiteExpiry({ userId, organizationId, locationId, readOnly }: Workspace)
       if (tab === "soon") list = list.gte("expires_on", day).lte("expires_on", through);
       if (tab === "ok") list = list.gt("expires_on", through);
       const [result, expired, soon, ok] = await Promise.all([
-        list.order("expires_on").order("id").range(offset, offset + EXPIRY_PAGE_SIZE - 1),
+        list
+          .order("expires_on")
+          .order("id")
+          .range(offset, offset + EXPIRY_PAGE_SIZE - 1),
         countFor("expired"),
         countFor("soon"),
         countFor("ok"),
@@ -177,7 +181,8 @@ function SiteExpiry({ userId, organizationId, locationId, readOnly }: Workspace)
   }, [day, load]);
 
   const quantity = expiryQuantity(form.qty);
-  const validForm = !!form.name.trim() && validExpiryDate(form.expires_on) && quantity !== undefined;
+  const validForm =
+    !!form.name.trim() && validExpiryDate(form.expires_on) && quantity !== undefined;
   const add = async () => {
     if (readOnly || !ready || writeLock.current || !validForm || quantity === undefined) return;
     writeLock.current = true;
@@ -199,7 +204,11 @@ function SiteExpiry({ userId, organizationId, locationId, readOnly }: Workspace)
       status: "active",
     };
     try {
-      const result = await supabase.from("expiry_items").insert(values).select(fields).maybeSingle();
+      const result = await supabase
+        .from("expiry_items")
+        .insert(values)
+        .select(fields)
+        .maybeSingle();
       let saved = result.data;
       if (result.error || !saved) {
         const existing = await supabase
@@ -216,7 +225,9 @@ function SiteExpiry({ userId, organizationId, locationId, readOnly }: Workspace)
       if (
         !confirmsExpiryWrite(saved, id, scope, "active") ||
         !saved ||
-        Object.entries(values).some(([field, value]) => saved[field as keyof typeof saved] !== value)
+        Object.entries(values).some(
+          ([field, value]) => saved[field as keyof typeof saved] !== value,
+        )
       ) {
         throw new Error("Expiry save not confirmed");
       }
@@ -228,7 +239,9 @@ function SiteExpiry({ userId, organizationId, locationId, readOnly }: Workspace)
       }
     } catch {
       if (mounted.current) {
-        setNotice("Save not confirmed. Refresh and retry the same entry; do not create a duplicate.");
+        setNotice(
+          "Save not confirmed. Refresh and retry the same entry; do not create a duplicate.",
+        );
       }
     } finally {
       if (mounted.current) {
@@ -241,7 +254,12 @@ function SiteExpiry({ userId, organizationId, locationId, readOnly }: Workspace)
 
   const archive = async (row: ExpiryRow) => {
     if (readOnly || !ready || writeLock.current || !rows.some((item) => item.id === row.id)) return;
-    if (!window.confirm("Archive this use-by record? Confirm physical stock has been checked separately.")) return;
+    if (
+      !window.confirm(
+        "Archive this use-by record? Confirm physical stock has been checked separately.",
+      )
+    )
+      return;
     writeLock.current = true;
     setBusy(true);
     setNotice("");
@@ -284,7 +302,11 @@ function SiteExpiry({ userId, organizationId, locationId, readOnly }: Workspace)
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button className="btn-secondary min-h-11 px-3" disabled={loading || busy} onClick={() => void load()}>
+          <button
+            className="btn-secondary min-h-11 px-3"
+            disabled={loading || busy}
+            onClick={() => void load()}
+          >
             Refresh
           </button>
           {!readOnly && (
@@ -299,17 +321,23 @@ function SiteExpiry({ userId, organizationId, locationId, readOnly }: Workspace)
         </div>
       </div>
       {readOnly && <p className="surface p-3 text-sm">Inspection access is read-only.</p>}
-      {notice && <p role="status" className="surface p-3 text-sm">{notice}</p>}
+      {notice && (
+        <p role="status" className="surface p-3 text-sm">
+          {notice}
+        </p>
+      )}
       {open && !readOnly && (
         <div className="surface grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-3">
-          {([
-            ["name", "Food / item", "text"],
-            ["location", "Storage area", "text"],
-            ["batch", "Batch / lot", "text"],
-            ["qty", "Quantity (optional)", "text"],
-            ["unit", "Unit", "text"],
-            ["expires_on", "Use-by date", "date"],
-          ] as const).map(([field, label, type]) => (
+          {(
+            [
+              ["name", "Food / item", "text"],
+              ["location", "Storage area", "text"],
+              ["batch", "Batch / lot", "text"],
+              ["qty", "Quantity (optional)", "text"],
+              ["unit", "Unit", "text"],
+              ["expires_on", "Use-by date", "date"],
+            ] as const
+          ).map(([field, label, type]) => (
             <label key={field} className="grid gap-1 text-sm font-medium">
               {label}
               <input
@@ -324,17 +352,29 @@ function SiteExpiry({ userId, organizationId, locationId, readOnly }: Workspace)
             </label>
           ))}
           {quantity === undefined && (
-            <p role="alert" className="text-sm text-destructive">Enter a positive decimal quantity.</p>
+            <p role="alert" className="text-sm text-destructive">
+              Enter a positive decimal quantity.
+            </p>
           )}
           <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-3">
-            <button className="btn-alert-solid min-h-11 px-4 text-sm" disabled={busy || !ready || !validForm} onClick={() => void add()}>
+            <button
+              className="btn-alert-solid min-h-11 px-4 text-sm"
+              disabled={busy || !ready || !validForm}
+              onClick={() => void add()}
+            >
               {busy ? "Saving…" : pendingId ? "Retry same entry" : "Save record"}
             </button>
             <button
               className="btn-secondary min-h-11 px-4 text-sm"
               disabled={busy}
               onClick={() => {
-                if (pendingId && !window.confirm("Check the refreshed register for the previous save before starting a new entry.")) return;
+                if (
+                  pendingId &&
+                  !window.confirm(
+                    "Check the refreshed register for the previous save before starting a new entry.",
+                  )
+                )
+                  return;
                 setPendingId(null);
                 setForm(emptyForm);
                 setOpen(false);
@@ -346,9 +386,24 @@ function SiteExpiry({ userId, organizationId, locationId, readOnly }: Workspace)
         </div>
       )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Tile tone="critical" icon={AlertTriangle} value={ready ? counts?.expired : undefined} label="Expired" />
-        <Tile tone="warning" icon={CalendarClock} value={ready ? counts?.soon : undefined} label="Due today or in 3 days" />
-        <Tile tone="ok" icon={CheckCircle2} value={ready ? counts?.ok : undefined} label="Later dates" />
+        <Tile
+          tone="critical"
+          icon={AlertTriangle}
+          value={ready ? counts?.expired : undefined}
+          label="Expired"
+        />
+        <Tile
+          tone="warning"
+          icon={CalendarClock}
+          value={ready ? counts?.soon : undefined}
+          label="Due today or in 3 days"
+        />
+        <Tile
+          tone="ok"
+          icon={CheckCircle2}
+          value={ready ? counts?.ok : undefined}
+          label="Later dates"
+        />
       </div>
       <div className="flex flex-wrap gap-2" aria-label="Use-by filters">
         {(["all", ...bands] as const).map((filter) => (
@@ -356,10 +411,19 @@ function SiteExpiry({ userId, organizationId, locationId, readOnly }: Workspace)
             key={filter}
             aria-pressed={tab === filter}
             disabled={busy}
-            onClick={() => { setPage(0); setTab(filter); }}
+            onClick={() => {
+              setPage(0);
+              setTab(filter);
+            }}
             className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${tab === filter ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
           >
-            {filter === "all" ? "All" : filter === "expired" ? "Expired" : filter === "soon" ? "Due soon" : "Later"}
+            {filter === "all"
+              ? "All"
+              : filter === "expired"
+                ? "Expired"
+                : filter === "soon"
+                  ? "Due soon"
+                  : "Later"}
           </button>
         ))}
       </div>
@@ -378,29 +442,55 @@ function SiteExpiry({ userId, organizationId, locationId, readOnly }: Workspace)
           </div>
         ) : (
           <div className="divide-y divide-border">
-            <p className="p-3 text-xs text-muted-foreground">Showing {offset + 1}–{offset + rows.length} of {total} matching active records.</p>
+            <p className="p-3 text-xs text-muted-foreground">
+              Showing {offset + 1}–{offset + rows.length} of {total} matching active records.
+            </p>
             {rows.map((row) => {
               const days = expiryDays(row.expires_on, day);
               const band = expiryBand(row.expires_on, day);
               return (
-                <div key={row.id} className="grid grid-cols-1 items-center gap-3 px-5 py-4 md:grid-cols-12">
+                <div
+                  key={row.id}
+                  className="grid grid-cols-1 items-center gap-3 px-5 py-4 md:grid-cols-12"
+                >
                   <div className="flex items-center gap-3 md:col-span-4">
                     <Package size={18} className="shrink-0 text-primary" />
                     <div>
                       <div className="text-sm font-medium">{row.name}</div>
-                      <div className="text-xs text-muted-foreground">Batch: {row.batch ?? "Not recorded"}</div>
+                      <div className="text-xs text-muted-foreground">
+                        Batch: {row.batch ?? "Not recorded"}
+                      </div>
                     </div>
                   </div>
-                  <div className="text-xs md:col-span-2">{row.location ?? "Storage not recorded"}</div>
-                  <div className="text-xs md:col-span-2">{row.qty === null ? "—" : `${row.qty} ${row.unit ?? ""}`}</div>
+                  <div className="text-xs md:col-span-2">
+                    {row.location ?? "Storage not recorded"}
+                  </div>
+                  <div className="text-xs md:col-span-2">
+                    {row.qty === null ? "—" : `${row.qty} ${row.unit ?? ""}`}
+                  </div>
                   <div className="text-xs md:col-span-2">
                     <div>{row.expires_on}</div>
-                    <span className={`mt-1 inline-flex rounded-full px-2 py-1 font-semibold ${band === "expired" ? "bg-destructive/10 text-destructive" : band === "soon" ? "bg-amber-100 text-amber-800" : "bg-secondary text-muted-foreground"}`}>
-                      {days < 0 ? `Expired ${-days}d ago` : days === 0 ? "Use by today" : `In ${days}d`}
+                    <span
+                      className={`mt-1 inline-flex rounded-full px-2 py-1 font-semibold ${band === "expired" ? "bg-destructive/10 text-destructive" : band === "soon" ? "bg-amber-100 text-amber-800" : "bg-secondary text-muted-foreground"}`}
+                    >
+                      {days < 0
+                        ? `Expired ${-days}d ago`
+                        : days === 0
+                          ? "Use by today"
+                          : `In ${days}d`}
                     </span>
                   </div>
                   <div className="md:col-span-2 md:text-right">
-                    {!readOnly && <button className="btn-secondary min-h-11 px-3 text-sm" disabled={busy} onClick={() => void archive(row)} aria-label={`Archive ${row.name}`}>Archive</button>}
+                    {!readOnly && (
+                      <button
+                        className="btn-secondary min-h-11 px-3 text-sm"
+                        disabled={busy}
+                        onClick={() => void archive(row)}
+                        aria-label={`Archive ${row.name}`}
+                      >
+                        Archive
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -410,25 +500,51 @@ function SiteExpiry({ userId, organizationId, locationId, readOnly }: Workspace)
       </div>
       {ready && total > EXPIRY_PAGE_SIZE && (
         <nav className="flex items-center justify-between gap-2" aria-label="Expiry pages">
-          <button className="btn-secondary min-h-11 px-3" disabled={busy || page === 0} onClick={() => setPage((current) => current - 1)}>Previous</button>
-          <span className="text-sm">Page {page + 1} of {Math.ceil(total / EXPIRY_PAGE_SIZE)}</span>
-          <button className="btn-secondary min-h-11 px-3" disabled={busy || offset + EXPIRY_PAGE_SIZE >= total} onClick={() => setPage((current) => current + 1)}>Next</button>
+          <button
+            className="btn-secondary min-h-11 px-3"
+            disabled={busy || page === 0}
+            onClick={() => setPage((current) => current - 1)}
+          >
+            Previous
+          </button>
+          <span className="text-sm">
+            Page {page + 1} of {Math.ceil(total / EXPIRY_PAGE_SIZE)}
+          </span>
+          <button
+            className="btn-secondary min-h-11 px-3"
+            disabled={busy || offset + EXPIRY_PAGE_SIZE >= total}
+            onClick={() => setPage((current) => current + 1)}
+          >
+            Next
+          </button>
         </nav>
       )}
     </div>
   );
 }
 
-function Tile({ tone, icon: Icon, value, label }: {
+function Tile({
+  tone,
+  icon: Icon,
+  value,
+  label,
+}: {
   tone: "critical" | "warning" | "ok";
   icon: typeof AlertTriangle;
   value: number | undefined;
   label: string;
 }) {
-  const cls = tone === "critical" ? "bg-destructive/10 text-destructive" : tone === "warning" ? "bg-amber-100 text-amber-800" : "bg-secondary text-muted-foreground";
+  const cls =
+    tone === "critical"
+      ? "bg-destructive/10 text-destructive"
+      : tone === "warning"
+        ? "bg-amber-100 text-amber-800"
+        : "bg-secondary text-muted-foreground";
   return (
     <div className="surface flex items-center gap-4 p-5">
-      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${cls}`}><Icon size={20} /></span>
+      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${cls}`}>
+        <Icon size={20} />
+      </span>
       <div>
         <div className="font-display text-2xl leading-none">{value ?? "—"}</div>
         <div className="mt-1 text-xs text-muted-foreground">{label}</div>
