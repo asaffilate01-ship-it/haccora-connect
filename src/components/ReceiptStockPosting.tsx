@@ -145,11 +145,7 @@ export function ReceiptStockPosting({ receipt, onClose }: Props) {
           >
             Refresh
           </button>
-          <button
-            className="btn-secondary min-h-11 px-3 text-sm"
-            disabled={busy}
-            onClick={onClose}
-          >
+          <button className="btn-secondary min-h-11 px-3 text-sm" disabled={busy} onClick={onClose}>
             Close
           </button>
         </div>
