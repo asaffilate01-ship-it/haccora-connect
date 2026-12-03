@@ -133,7 +133,7 @@ async function enqueueComplianceReminders(
       if (membership.role === "staff") {
         checksQuery = checksQuery.eq("user_id", preference.user_id);
       }
-      const [{ count }, { count: cleaningCount }] = await Promise.all([
+      const [checksResult, cleaningResult] = await Promise.all([
         checksQuery,
         supabase
           .from("cleaning_tasks")
@@ -141,6 +141,11 @@ async function enqueueComplianceReminders(
           .eq("organization_id", preference.organization_id)
           .eq("active", true),
       ]);
+      if (checksResult.error || cleaningResult.error) {
+        throw checksResult.error ?? cleaningResult.error;
+      }
+      const count = checksResult.count;
+      const cleaningCount = cleaningResult.count;
       queued += await enqueueReminder(
         supabase,
         preference,
@@ -167,7 +172,8 @@ async function enqueueComplianceReminders(
       if (!(["owner", "manager"] as string[]).includes(membership.role)) {
         actionsQuery = actionsQuery.eq("owner_id", preference.user_id);
       }
-      const { count } = await actionsQuery;
+      const { count, error: actionsError } = await actionsQuery;
+      if (actionsError) throw actionsError;
       if (count) {
         queued += await enqueueReminder(
           supabase,
@@ -187,11 +193,12 @@ async function enqueueComplianceReminders(
       }
 
       if ((["owner", "manager"] as string[]).includes(membership.role)) {
-        const { count: exclusionCount } = await supabase
+        const { count: exclusionCount, error: exclusionError } = await supabase
           .from("health_register")
           .select("id", { count: "exact", head: true })
           .eq("organization_id", preference.organization_id)
           .eq("status", "excluded");
+        if (exclusionError) throw exclusionError;
         if (exclusionCount) {
           queued += await enqueueReminder(
             supabase,
@@ -211,12 +218,13 @@ async function enqueueComplianceReminders(
         }
 
         const dayStart = new Date(now.getTime() - 24 * 86400000).toISOString();
-        const { count: rejectedDeliveryCount } = await supabase
+        const { count: rejectedDeliveryCount, error: deliveryError } = await supabase
           .from("goods_in_logs")
           .select("id", { count: "exact", head: true })
           .eq("organization_id", preference.organization_id)
           .in("status", ["rejected", "partial"])
           .gte("received_at", dayStart);
+        if (deliveryError) throw deliveryError;
         if (rejectedDeliveryCount) {
           queued += await enqueueReminder(
             supabase,
@@ -264,6 +272,7 @@ async function enqueueComplianceReminders(
         documentsQuery,
         trainingQuery,
       ]);
+      if (documents.error || training.error) throw documents.error ?? training.error;
       const total = (documents.count ?? 0) + (training.count ?? 0);
       if (total) {
         queued += await enqueueReminder(
@@ -299,7 +308,8 @@ async function enqueueComplianceReminders(
           membership.default_location_id,
         );
       }
-      const { count: equipmentCount } = await equipmentQuery;
+      const { count: equipmentCount, error: equipmentError } = await equipmentQuery;
+      if (equipmentError) throw equipmentError;
       if (equipmentCount) {
         queued += await enqueueReminder(
           supabase,
@@ -330,7 +340,8 @@ async function enqueueComplianceReminders(
       if (!(["owner", "manager"] as string[]).includes(membership.role)) {
         inductionsQuery = inductionsQuery.eq("user_id", preference.user_id);
       }
-      const { count: inductionCount } = await inductionsQuery;
+      const { count: inductionCount, error: inductionError } = await inductionsQuery;
+      if (inductionError) throw inductionError;
       if (inductionCount) {
         queued += await enqueueReminder(
           supabase,
@@ -817,6 +828,8 @@ Deno.serve(async (request) => {
       })
       .eq("id", job.id)
       .eq("status", "pending")
+      .eq("attempts", job.attempts)
+      .lte("next_attempt_at", new Date().toISOString())
       .select("id")
       .maybeSingle();
     if (claimed.error) {
@@ -857,7 +870,8 @@ Deno.serve(async (request) => {
               last_error: "Qualification reminder no longer eligible",
             })
             .eq("id", job.id)
-            .eq("status", "processing");
+            .eq("status", "processing")
+            .eq("attempts", job.attempts + 1);
           if (suppressedError) throw suppressedError;
           suppressed += 1;
           continue;
