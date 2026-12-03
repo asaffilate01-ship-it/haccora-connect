@@ -124,7 +124,13 @@ function SiteAlerts({ userId, organizationId, locationId }: AlertScope) {
         return;
       }
       setRows(
-        verifyAlertPage(list.data, list.count, { userId, organizationId, locationId }, filter, page),
+        verifyAlertPage(
+          list.data,
+          list.count,
+          { userId, organizationId, locationId },
+          filter,
+          page,
+        ),
       );
       setTotal(list.count);
       setUnread(unreadCount.count);
