@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { canAccess, useAuth } from "@/lib/auth";
 import { can } from "@/lib/permissions";
+import { StockHistory } from "@/components/StockHistory";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import {
   STOCK_FETCH_SIZE,
@@ -71,6 +72,8 @@ function SiteStock({
   const [form, setForm] = useState(emptyForm);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [counting, setCounting] = useState<StockRow | null>(null);
+  const [history, setHistory] = useState<StockRow | null>(null);
+  const [historyVersion, setHistoryVersion] = useState(0);
   const [count, setCount] = useState("");
   const [busy, setBusy] = useState(false);
   const mounted = useRef(false);
@@ -177,6 +180,7 @@ function SiteStock({
   const finish = async () => {
     if (mounted.current) {
       await load();
+      setHistoryVersion((value) => value + 1);
       setBusy(false);
     }
     writeLock.current = false;
@@ -465,6 +469,18 @@ function SiteStock({
           </div>
         </section>
       )}
+      {history && (
+        <StockHistory
+          key={`${organizationId}:${locationId}:${history.id}`}
+          organizationId={organizationId}
+          locationId={locationId}
+          itemId={history.id}
+          itemName={history.name}
+          userId={userId}
+          refreshVersion={historyVersion}
+          onClose={() => setHistory(null)}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex min-h-11 flex-1 items-center gap-2 rounded-lg border border-border px-3">
           <Search size={16} className="text-muted-foreground" />
@@ -542,7 +558,14 @@ function SiteStock({
                       </div>
                     )}
                   </div>
-                  <div className="md:col-span-2 md:text-right">
+                  <div className="flex flex-wrap gap-2 md:col-span-2 md:justify-end">
+                    <button
+                      className="btn-secondary min-h-11 px-3 text-sm"
+                      aria-label={`View history for ${row.name}`}
+                      onClick={() => setHistory(row)}
+                    >
+                      History
+                    </button>
                     {canEdit && (
                       <button
                         className="btn-secondary min-h-11 px-3 text-sm"
