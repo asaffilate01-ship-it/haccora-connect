@@ -46,7 +46,10 @@ export function validateDelivery(input: DeliveryInput, status: DeliveryStatus, t
     temperature === undefined ||
     (temperature !== null && (temperature < -100 || temperature > 300))
   ) {
-    return { ok: false, error: "Check the actual temperature, positive quantity and unit." } as const;
+    return {
+      ok: false,
+      error: "Check the actual temperature, positive quantity and unit.",
+    } as const;
   }
   if (
     !validDeliveryDate(today) ||
@@ -63,7 +66,10 @@ export function validateDelivery(input: DeliveryInput, status: DeliveryStatus, t
     status === "accepted" &&
     (!input.packaging_ok || !input.condition_ok || !input.allergen_label_ok || tempOk === false)
   ) {
-    return { ok: false, error: "A delivery with a failed or unconfirmed check cannot be accepted." } as const;
+    return {
+      ok: false,
+      error: "A delivery with a failed or unconfirmed check cannot be accepted.",
+    } as const;
   }
   if (status !== "accepted" && (action.length < 3 || action.length > 2000)) {
     return { ok: false, error: "Record a corrective action of 3–2,000 characters." } as const;
@@ -77,10 +83,7 @@ export function validateDelivery(input: DeliveryInput, status: DeliveryStatus, t
   } as const;
 }
 
-export function confirmsDeliveryWrite(
-  value: unknown,
-  expected: Record<string, unknown>,
-): boolean {
+export function confirmsDeliveryWrite(value: unknown, expected: Record<string, unknown>): boolean {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const row = value as Record<string, unknown>;
   return (
