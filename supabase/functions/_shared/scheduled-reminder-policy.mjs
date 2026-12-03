@@ -156,3 +156,30 @@ export function scheduledReminderPayload(template, channel) {
     nativeRoute,
   };
 }
+
+/** Pending site-dependent work must not follow a staff member to another site. */
+export function reminderScopeKey(template, scope) {
+  if (!reminderScopeAllows(template, scope)) return null;
+  if (template === "start_of_day") {
+    return scope.companyWide ? "company" : `site:${scope.locationId}`;
+  }
+  if (template === "equipment_service_due") {
+    return scope.manageEquipment ? "company" : `site:${scope.locationId}`;
+  }
+  if (
+    template === "open_issues" || template === "compliance_expiry" ||
+    template === "staff_induction_due"
+  ) {
+    return scope.companyWide ? "company" : "personal";
+  }
+  return "eligible";
+}
+
+export function queuedScopeMatches(template, scope, payload) {
+  const key = reminderScopeKey(template, scope);
+  if (key === null) return false;
+  // Legacy jobs have no scope stamp. They can only be delivered with the
+  // new generic payload and after the current permission check.
+  if (payload?.scope_key === undefined) return true;
+  return payload.scope_key === key;
+}
