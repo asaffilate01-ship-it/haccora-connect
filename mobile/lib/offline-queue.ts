@@ -170,6 +170,18 @@ export async function flush(organizationId?: string) {
           remaining.push(job);
           continue;
         }
+        // Receipt evidence must be uploaded in its original selected kitchen
+        // while the receiving permission is still effective.
+        if (
+          job.table === "goods_in_logs" &&
+          (workspace.location_id !== job.payload.location_id ||
+            !job.payload.location_id ||
+            !Array.isArray(workspace.action_permissions) ||
+            !workspace.action_permissions.includes("purchasing.receive"))
+        ) {
+          remaining.push(job);
+          continue;
+        }
         const { data: current, error: currentError } = await supabase.auth.getSession();
         if (currentError || current.session?.user.id !== data.session.user.id) {
           remaining.push(job);
