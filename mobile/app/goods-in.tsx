@@ -81,7 +81,8 @@ function GoodsInWorkspace({
   };
   const save = async (status: "accepted" | "rejected") => {
     if (writeLock.current) return;
-    const validation = validateDelivery(input, status, operationalDate(new Date(), "Europe/London"));
+    const today = operationalDate(new Date(), "Europe/London");
+    const validation = validateDelivery(input, status, today);
     if (!validation.ok) {
       return Alert.alert(
         status === "rejected"
@@ -136,7 +137,8 @@ function GoodsInWorkspace({
     }
   };
 
-  const accepted = validateDelivery(input, "accepted", operationalDate(new Date(), "Europe/London"));
+  const today = operationalDate(new Date(), "Europe/London");
+  const accepted = validateDelivery(input, "accepted", today);
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <Text style={styles.eyebrow}>TRACEABILITY</Text>
