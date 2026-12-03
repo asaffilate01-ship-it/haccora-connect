@@ -1,5 +1,5 @@
 import { Redirect } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Alert,
   Pressable,
@@ -12,10 +12,20 @@ import {
 } from "react-native";
 import { enqueue } from "@/lib/offline-queue";
 import { useSession } from "@/lib/session";
+import { operationalDate } from "@/lib/operational-day";
+import { validateDelivery } from "@/lib/goods-in-evidence";
 
 export default function GoodsIn() {
-  const { session, workspaceReady, organizationId, locationId, actionPermissions, loading } =
-    useSession();
+  const { session, workspaceReady, organizationId, locationId, actionPermissions, loading, role, serviceStatus } = useSession();
+  if (loading) return null;
+  if (!session) return <Redirect href="/login" />;
+  if (!workspaceReady || !organizationId || !locationId) return <Redirect href="/onboarding" />;
+  if (serviceStatus !== "active") return <Redirect href="/account-status" />;
+  if (role === "inspector" || !actionPermissions.includes("purchasing.receive")) return <Redirect href="/more" />;
+  return <GoodsInWorkspace key={`${session.user.id}:${organizationId}:${locationId}:${role}`} userId={session.user.id} organizationId={organizationId} locationId={locationId} />;
+}
+
+function GoodsInWorkspace({ userId, organizationId, locationId }: { userId: string; organizationId: string; locationId: string }) {
   const [supplier, setSupplier] = useState("");
   const [product, setProduct] = useState("");
   const [reference, setReference] = useState("");
@@ -24,63 +34,56 @@ export default function GoodsIn() {
   const [unit, setUnit] = useState("kg");
   const [temperature, setTemperature] = useState("");
   const [useBy, setUseBy] = useState("");
-  const [packagingOk, setPackagingOk] = useState(true);
-  const [conditionOk, setConditionOk] = useState(true);
-  const [allergenLabelOk, setAllergenLabelOk] = useState(true);
+  const [packagingOk, setPackagingOk] = useState(false);
+  const [conditionOk, setConditionOk] = useState(false);
+  const [allergenLabelOk, setAllergenLabelOk] = useState(false);
   const [correctiveAction, setCorrectiveAction] = useState("");
   const [busy, setBusy] = useState(false);
 
-  if (loading) return null;
-  if (!session) return <Redirect href="/login" />;
-  if (!workspaceReady) return <Redirect href="/onboarding" />;
-  if (!actionPermissions.includes("purchasing.receive")) return <Redirect href="/more" />;
-
+  const writeLock = useRef(false);
+  const input = {
+    supplier,
+    product,
+    quantity,
+    unit,
+    delivery_temp_c: temperature,
+    use_by: useBy,
+    delivery_reference: reference,
+    packaging_ok: packagingOk,
+    condition_ok: conditionOk,
+    allergen_label_ok: allergenLabelOk,
+    corrective_action: correctiveAction,
+  };
   const save = async (status: "accepted" | "rejected") => {
-    const temp = temperature.trim() ? Number(temperature.replace(",", ".")) : null;
-    const qty = quantity.trim() ? Number(quantity.replace(",", ".")) : null;
-    const tempOk = temp === null ? null : temp <= 8;
-    const failed = !packagingOk || !conditionOk || !allergenLabelOk || tempOk === false;
-    if (!organizationId || supplier.trim().length < 2 || product.trim().length < 2) {
-      return Alert.alert("Add delivery details", "Supplier and product are required.");
-    }
-    if (
-      (temp !== null && !Number.isFinite(temp)) ||
-      (qty !== null && (!Number.isFinite(qty) || qty <= 0))
-    ) {
-      return Alert.alert("Check the values", "Temperature and quantity must be valid numbers.");
-    }
-    if (useBy && !/^\d{4}-\d{2}-\d{2}$/.test(useBy))
-      return Alert.alert("Check use-by date", "Use YYYY-MM-DD.");
-    if (status === "accepted" && failed)
+    if (writeLock.current) return;
+    const validation = validateDelivery(input, status, operationalDate(new Date(), "Europe/London"));
+    if (!validation.ok) {
       return Alert.alert(
-        "Delivery cannot be accepted",
-        "A failed check must be rejected and have a corrective action.",
+        status === "rejected" ? "Corrective action required or check details" : "Check delivery details",
+        validation.error,
       );
-    if (status === "rejected" && correctiveAction.trim().length < 3)
-      return Alert.alert(
-        "Corrective action required",
-        "Record what happened to the rejected delivery or affected items.",
-      );
+    }
+    writeLock.current = true;
     setBusy(true);
     try {
       await enqueue("goods_in_logs", {
         organization_id: organizationId,
         location_id: locationId,
-        user_id: session.user.id,
+        user_id: userId,
         supplier: supplier.trim(),
         product: product.trim(),
         delivery_reference: reference.trim() || null,
         batch_lot: lot.trim() || null,
-        quantity: qty,
+        quantity: validation.quantity,
         unit: unit.trim() || null,
-        delivery_temp_c: temp,
-        temp_ok: tempOk,
+        delivery_temp_c: validation.temperature,
+        temp_ok: validation.tempOk,
         packaging_ok: packagingOk,
         condition_ok: conditionOk,
         allergen_label_ok: allergenLabelOk,
         use_by: useBy || null,
         status,
-        corrective_action: status === "rejected" ? correctiveAction.trim() : null,
+        corrective_action: validation.correctiveAction,
         received_at: new Date().toISOString(),
       });
       setSupplier("");
@@ -91,22 +94,19 @@ export default function GoodsIn() {
       setTemperature("");
       setUseBy("");
       setCorrectiveAction("");
-      setPackagingOk(true);
-      setConditionOk(true);
-      setAllergenLabelOk(true);
-      Alert.alert("Delivery recorded", "The evidence is saved or securely queued for sync.");
+      setPackagingOk(false);
+      setConditionOk(false);
+      setAllergenLabelOk(false);
+      Alert.alert("Delivery queued", "Evidence is stored locally for sync. Server acceptance and stock adjustment are not confirmed.");
     } catch {
       Alert.alert("Not saved", "Encrypted app storage was unavailable. Please try again.");
     } finally {
+      writeLock.current = false;
       setBusy(false);
     }
   };
 
-  const failed =
-    !packagingOk ||
-    !conditionOk ||
-    !allergenLabelOk ||
-    (temperature.trim() !== "" && Number(temperature.replace(",", ".")) > 8);
+  const accepted = validateDelivery(input, "accepted", operationalDate(new Date(), "Europe/London"));
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <Text style={styles.eyebrow}>TRACEABILITY</Text>
@@ -144,11 +144,7 @@ export default function GoodsIn() {
           setValue={setAllergenLabelOk}
         />
       </View>
-      {failed && (
-        <Text style={styles.warning}>
-          One or more checks failed. Reject the affected delivery and record the action taken.
-        </Text>
-      )}
+      {!accepted.ok && <Text style={styles.warning}>{accepted.error}</Text>}
       <TextInput
         style={[styles.input, styles.area]}
         multiline
@@ -158,8 +154,8 @@ export default function GoodsIn() {
       />
       <View style={styles.actions}>
         <Pressable
-          disabled={busy || failed}
-          style={[styles.accept, failed && styles.disabled]}
+          disabled={busy || !accepted.ok}
+          style={[styles.accept, !accepted.ok && styles.disabled]}
           onPress={() => void save("accepted")}
         >
           <Text style={styles.actionText}>Accept delivery</Text>
@@ -169,8 +165,9 @@ export default function GoodsIn() {
         </Pressable>
       </View>
       <Text style={styles.disclaimer}>
-        The business must set suitable acceptance limits for each product and follow its HACCP-based
-        procedures and current official guidance.
+        Confirm each check against approved product-specific acceptance limits. The existing
+        temperature guard is 8 °C, not a universal limit. Leave the reading blank only when the
+        approved method does not require measurement.
       </Text>
     </ScrollView>
   );
