@@ -7,7 +7,11 @@ import { readEvidencePages } from "@/lib/evidence-pages";
 import { operationalDate, operationalDay } from "@/lib/operational-day";
 import {
   cleaningContactMinutes,
-  cleaningResultLabel,
+  cleaningEvidenceOverview,
+  cleaningReviewFilters,
+  cleaningReviewLabel,
+  matchesCleaningReview,
+  type CleaningReviewFilter,
   latestCleaningCompletions,
   validCleaningNote,
   type CleaningCompletion,
@@ -54,6 +58,7 @@ function SiteCleaning() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [filter, setFilter] = useState<CleaningReviewFilter>("all");
   const [form, setForm] = useState({
     area: "",
     instruction: "",
@@ -132,6 +137,10 @@ function SiteCleaning() {
     };
   }, []);
   const latest = useMemo(() => latestCleaningCompletions(completions), [completions]);
+  const overview = useMemo(() => cleaningEvidenceOverview(tasks, latest), [tasks, latest]);
+  const visibleTasks = tasks.filter((task) =>
+    matchesCleaningReview(overview.statuses.get(task.id) ?? "missing", filter),
+  );
 
   const write = async (id: string, task: () => Promise<void>) => {
     if (!ready || writeLock.current || !canRecord) return;
@@ -353,6 +362,43 @@ function SiteCleaning() {
         Today’s records do not determine weekly, monthly or per-shift due status. A recorded result
         is not automatic sign-off of the cleaning schedule.
       </p>
+      {ready && (
+        <section className="surface space-y-3 p-4" aria-label="Daily cleaning evidence">
+          <h2 className="text-sm font-extrabold">Today’s evidence overview</h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {[
+              ["Satisfactory", overview.counts.satisfactory],
+              ["Recleaned", overview.counts.recleaned],
+              ["Latest issue", overview.counts.issue_reported],
+              ["Needs review", overview.counts.review],
+              ["No result today", overview.counts.missing],
+              ["Active methods", overview.total],
+            ].map(([label, count]) => (
+              <div key={label} className="rounded-lg border p-3">
+                <p className="text-xs text-muted-foreground">{label}</p>
+                <strong className="text-xl tabular-nums">{count}</strong>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2" aria-label="Filter cleaning evidence">
+            {cleaningReviewFilters.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={filter === item.id}
+                className={`btn-secondary min-h-11 ${filter === item.id ? "ring-2 ring-red-700" : ""}`}
+                onClick={() => setFilter(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <p role="status" className="text-xs text-muted-foreground">
+            Showing {visibleTasks.length} of {overview.total} active methods. These are the latest
+            recorded results for today, not schedule sign-off or closure of corrective actions.
+          </p>
+        </section>
+      )}
       {loading ? (
         <div className="p-10 text-center text-xs text-slate-500">
           <Loader2 className="mr-2 inline h-4 w-4 animate-spin" />
@@ -360,7 +406,7 @@ function SiteCleaning() {
         </div>
       ) : !ready ? null : (
         <section className="grid gap-3 md:grid-cols-2">
-          {tasks.map((task) => {
+          {visibleTasks.map((task) => {
             const last = latest.get(task.id);
             return (
               <article
@@ -392,7 +438,7 @@ function SiteCleaning() {
                   {task.colour_code ? ` · ${task.colour_code}` : ""}
                 </p>
                 <p className="mt-3 text-sm font-semibold">
-                  {last ? cleaningResultLabel(last.result) : "No evidence recorded today"}
+                  {cleaningReviewLabel(overview.statuses.get(task.id) ?? "missing")}
                 </p>
                 {last?.notes && <p className="mt-1 break-words text-xs">{last.notes}</p>}
                 {canRecord && (
@@ -448,6 +494,9 @@ function SiteCleaning() {
               </article>
             );
           })}
+          {tasks.length > 0 && visibleTasks.length === 0 && (
+            <p className="surface p-4 text-sm md:col-span-2">No methods match this review filter.</p>
+          )}
           {tasks.length === 0 && (
             <div className="rounded-xl border border-dashed p-10 text-center text-xs text-slate-500 md:col-span-2">
               No cleaning tasks configured. Add the methods used at this premises.
