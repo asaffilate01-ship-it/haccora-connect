@@ -73,6 +73,7 @@ function SiteStock({
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [counting, setCounting] = useState<StockRow | null>(null);
   const [history, setHistory] = useState<StockRow | null>(null);
+  const [historyVersion, setHistoryVersion] = useState(0);
   const [count, setCount] = useState("");
   const [busy, setBusy] = useState(false);
   const mounted = useRef(false);
@@ -179,6 +180,7 @@ function SiteStock({
   const finish = async () => {
     if (mounted.current) {
       await load();
+      setHistoryVersion((value) => value + 1);
       setBusy(false);
     }
     writeLock.current = false;
@@ -475,6 +477,7 @@ function SiteStock({
           itemId={history.id}
           itemName={history.name}
           userId={userId}
+          refreshVersion={historyVersion}
           onClose={() => setHistory(null)}
         />
       )}
