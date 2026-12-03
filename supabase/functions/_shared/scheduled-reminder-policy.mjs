@@ -52,3 +52,107 @@ export function scheduledReminderAllowed(
   }
   return preference.expiry_alerts_enabled === true;
 }
+
+/** Derive service-side scope from the membership, never the selected profile site. */
+export function reminderScope(membership, profile = null) {
+  if (
+    membership?.status !== "active" ||
+    !["owner", "manager", "chef", "staff"].includes(membership.role)
+  ) return null;
+  const custom = membership.role_profile_id != null;
+  if (
+    custom &&
+    (profile?.active !== true || !Array.isArray(profile.action_permissions))
+  ) return null;
+  const supervisor = ["owner", "manager"].includes(membership.role);
+  const allows = (permission) =>
+    supervisor && (!custom || profile.action_permissions.includes(permission));
+  return {
+    companyWide: allows("records.signOff"),
+    reviewDeliveries: allows("purchasing.receive"),
+    manageEquipment: allows("assets.manage"),
+    locationId: membership.default_location_id ?? null,
+  };
+}
+
+export function reminderScopeAllows(template, scope) {
+  if (!scope) return false;
+  if (template === "fitness_to_work_review") return scope.companyWide;
+  if (template === "rejected_delivery_review") return scope.reviewDeliveries;
+  if (template === "start_of_day") {
+    return scope.companyWide || scope.locationId !== null;
+  }
+  if (template === "equipment_service_due") {
+    return scope.manageEquipment || scope.locationId !== null;
+  }
+  return true;
+}
+
+// These are the only fields exposed to delivery providers. Never include
+// counts, health details, staff names, or stale service-role query results.
+const reminderContent = {
+  start_of_day: [
+    "Start today's food-safety routine",
+    "info",
+    "/app/routines",
+    "/checks",
+  ],
+  open_issues: [
+    "Food-safety issues need attention",
+    "warning",
+    "/app/control-centre",
+    "/actions",
+  ],
+  fitness_to_work_review: [
+    "A confidential review needs attention",
+    "critical",
+    "/app/health",
+    "/fitness-to-work",
+  ],
+  rejected_delivery_review: [
+    "Delivery review needed",
+    "warning",
+    "/app/goodsin",
+    "/goods-in",
+  ],
+  compliance_expiry: [
+    "Compliance evidence needs review",
+    "warning",
+    "/app/documents",
+    "/documents",
+  ],
+  equipment_service_due: [
+    "Equipment check or service is due",
+    "warning",
+    "/app/assets",
+    "/assets",
+  ],
+  staff_induction_due: [
+    "Staff instruction needs acknowledgement",
+    "warning",
+    "/app/inductions",
+    "/inductions",
+  ],
+  weekly_digest: [
+    "Your weekly Haccora summary",
+    "info",
+    "/app/control-centre",
+    "/actions",
+  ],
+};
+
+export function scheduledReminderPayload(template, channel) {
+  if (!isScheduledReminder(template)) return null;
+  const [title, severity, route, nativeRoute] = reminderContent[template];
+  // External notification previews must not disclose the subject of a
+  // confidential health review. Details stay in the authenticated workspace.
+  return {
+    title: template === "fitness_to_work_review" && channel !== "in_app"
+      ? "Haccora: confidential review"
+      : title,
+    message: "Open Haccora to review records available in your workspace.",
+    severity,
+    route,
+    nativeRoute,
+  };
+}
