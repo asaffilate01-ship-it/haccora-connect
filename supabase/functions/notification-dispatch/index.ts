@@ -153,7 +153,11 @@ async function enqueueComplianceReminders(
       organization?.service_status !== "active" ||
       organization.archived_at !== null
     ) continue;
-    const scope = await loadReminderScope(supabase, preference.organization_id, membership);
+    const scope = await loadReminderScope(
+      supabase,
+      preference.organization_id,
+      membership,
+    );
     if (!scope) continue;
     const clock = localClock(now, organization.timezone ?? "Europe/London");
     const reminderHour = Number(preference.start_of_day_local_time.slice(0, 2));
@@ -208,7 +212,6 @@ async function enqueueComplianceReminders(
             scope,
           );
         }
-
       }
       if (scope.reviewDeliveries) {
         const dayStart = new Date(now.getTime() - 24 * 86400000).toISOString();
@@ -430,14 +433,20 @@ async function revalidateScheduledReminder(
   if (membership.error || organization.error || preference.error) {
     throw membership.error ?? organization.error ?? preference.error;
   }
-  if (!scheduledReminderAllowed(
-    job.template,
-    job.channel,
+  if (
+    !scheduledReminderAllowed(
+      job.template,
+      job.channel,
+      membership.data,
+      organization.data,
+      preference.data,
+    )
+  ) return false;
+  const scope = await loadReminderScope(
+    supabase,
+    job.organization_id,
     membership.data,
-    organization.data,
-    preference.data,
-  )) return false;
-  const scope = await loadReminderScope(supabase, job.organization_id, membership.data);
+  );
   return queuedScopeMatches(job.template, scope, job.payload);
 }
 
@@ -810,7 +819,7 @@ Deno.serve(async (request) => {
         isScheduledReminder(job.template) &&
         !await revalidateScheduledReminder(supabase, job)
       ) {
-        const { error: suppressionError } = await supabase
+        const { data: suppressionData, error: suppressionError } = await supabase
           .from("notification_outbox")
           .update({
             status: "dead_letter",
@@ -819,8 +828,14 @@ Deno.serve(async (request) => {
           })
           .eq("id", job.id)
           .eq("status", "processing")
-          .eq("attempts", job.attempts + 1);
+          .eq("attempts", job.attempts + 1)
+          .select("id")
+          .maybeSingle();
         if (suppressionError) throw suppressionError;
+        if (!suppressionData) {
+          stateErrors += 1;
+          continue;
+        }
         suppressed += 1;
         continue;
       }
@@ -832,7 +847,7 @@ Deno.serve(async (request) => {
         });
         if (eligibility.error) throw eligibility.error;
         if (eligibility.data !== true) {
-          const { error: suppressedError } = await supabase
+          const { data: suppressedData, error: suppressedError } = await supabase
             .from("notification_outbox")
             .update({
               status: "dead_letter",
@@ -841,8 +856,14 @@ Deno.serve(async (request) => {
             })
             .eq("id", job.id)
             .eq("status", "processing")
-            .eq("attempts", job.attempts + 1);
+            .eq("attempts", job.attempts + 1)
+            .select("id")
+            .maybeSingle();
           if (suppressedError) throw suppressedError;
+          if (!suppressedData) {
+            stateErrors += 1;
+            continue;
+          }
           suppressed += 1;
           continue;
         }
