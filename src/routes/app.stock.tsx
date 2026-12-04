@@ -264,7 +264,16 @@ function SiteStock({
     currentTarget?.unit === target.unit &&
     currentTarget?.par === target.par;
   const saveTarget = async () => {
-    if (!canEdit || !ready || writeLock.current || !target || !targetUnchanged || targetPar === null) return;
+    if (
+      !canEdit ||
+      !ready ||
+      writeLock.current ||
+      !target ||
+      !targetUnchanged ||
+      targetPar === null
+    ) {
+      return;
+    }
     if (targetPar === target.par) {
       setTarget(null);
       setNotice("The replenishment target is unchanged.");
@@ -286,7 +295,14 @@ function SiteStock({
         .eq("updated_at", target.updated_at)
         .select(fields)
         .maybeSingle();
-      if (result.error || !confirmsStockWrite(result.data, { id: target.id, qty: target.qty, unit: target.unit, par: targetPar }, scope)) {
+      if (
+        result.error ||
+        !confirmsStockWrite(
+          result.data,
+          { id: target.id, qty: target.qty, unit: target.unit, par: targetPar },
+          scope,
+        )
+      ) {
         throw new Error("Target update not confirmed");
       }
       if (mounted.current) {
@@ -534,7 +550,9 @@ function SiteStock({
       {target && canEdit && (
         <section className="surface space-y-3 p-5" aria-label="Edit replenishment target">
           <h2 className="font-display text-xl">Par target · {target.name}</h2>
-          <p className="text-sm">Current recorded target: {target.par > 0 ? `${target.par} ${target.unit}` : "Not set"}</p>
+          <p className="text-sm">
+            Current recorded target: {target.par > 0 ? `${target.par} ${target.unit}` : "Not set"}
+          </p>
           <label className="grid max-w-xs gap-1 text-sm font-medium">
             New target ({target.unit})
             <input
@@ -551,13 +569,25 @@ function SiteStock({
             demand separately. This only changes the recorded par level.
           </p>
           {ready && !targetUnchanged && (
-            <p role="alert" className="text-sm text-destructive">The item changed. Close and review the current target.</p>
+            <p role="alert" className="text-sm text-destructive">
+              The item changed. Close and review the current target.
+            </p>
           )}
           <div className="flex flex-wrap gap-2">
-            <button className="btn-alert-solid min-h-11 px-4 text-sm" disabled={!ready || busy || !targetUnchanged || targetPar === null} onClick={() => void saveTarget()}>
+            <button
+              className="btn-alert-solid min-h-11 px-4 text-sm"
+              disabled={!ready || busy || !targetUnchanged || targetPar === null}
+              onClick={() => void saveTarget()}
+            >
               {busy ? "Saving…" : "Save target"}
             </button>
-            <button className="btn-secondary min-h-11 px-4 text-sm" disabled={busy} onClick={() => setTarget(null)}>Cancel</button>
+            <button
+              className="btn-secondary min-h-11 px-4 text-sm"
+              disabled={busy}
+              onClick={() => setTarget(null)}
+            >
+              Cancel
+            </button>
           </div>
         </section>
       )}
@@ -634,7 +664,10 @@ function SiteStock({
               const band = stockBand(row);
               const shortfall = stockShortfall(row);
               return (
-                <li key={row.id} className="grid gap-3 px-4 py-4 sm:grid-cols-2 lg:grid-cols-12 lg:items-center">
+                <li
+                  key={row.id}
+                  className="grid gap-3 px-4 py-4 sm:grid-cols-2 lg:grid-cols-12 lg:items-center"
+                >
                   <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-4">
                     <Boxes size={18} className="shrink-0 text-muted-foreground" />
                     <div>
