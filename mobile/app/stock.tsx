@@ -104,7 +104,7 @@ function StockView({
     [organizationId, locationId],
   );
   const evidence = useFocusedEvidence(load);
-  const rows = evidence.data?.rows ?? [];
+  const rows = useMemo(() => evidence.data?.rows ?? [], [evidence.data]);
   const summary = useMemo(
     () => ({
       total: rows.length,
@@ -201,7 +201,11 @@ function StockView({
                 }}
               >
                 <Text style={styles.buttonText}>
-                  {value === "all" ? "All items" : value === "attention" ? "Needs review" : "No stock"}
+                  {value === "all"
+                    ? "All items"
+                    : value === "attention"
+                      ? "Needs review"
+                      : "No stock"}
                 </Text>
               </Pressable>
             ))}
@@ -236,10 +240,20 @@ function StockView({
                     </View>
                   </View>
                   <Text style={band === "empty" ? styles.error : styles.detail}>
-                    {band === "empty" ? "Zero or negative stock" : band === "below" ? "Below par" : "No recorded shortage against target"}
-                    {shortfall !== null && shortfall > 0 ? ` · Short by ${shortfall} ${row.unit}` : ""}
+                    {band === "empty"
+                      ? "Zero or negative stock"
+                      : band === "below"
+                        ? "Below par"
+                        : "No recorded shortage against target"}
+                    {shortfall !== null && shortfall > 0
+                      ? ` · Short by ${shortfall} ${row.unit}`
+                      : ""}
                   </Text>
-                  {row.par === 0 && <Text style={styles.detail}>Review the missing par target with your manager.</Text>}
+                  {row.par === 0 && (
+                    <Text style={styles.detail}>
+                      Review the missing par target with your manager.
+                    </Text>
+                  )}
                 </View>
               );
             })
@@ -288,7 +302,14 @@ const styles = StyleSheet.create({
   },
   metrics: { flexDirection: "column", gap: 8 },
   metricsWide: { flexDirection: "row", flexWrap: "wrap" },
-  metric: { flexGrow: 1, flexBasis: 0, minWidth: 120, padding: 10, backgroundColor: colours.canvas, borderRadius: 10 },
+  metric: {
+    flexGrow: 1,
+    flexBasis: 0,
+    minWidth: 120,
+    padding: 10,
+    backgroundColor: colours.canvas,
+    borderRadius: 10,
+  },
   number: { fontSize: 23, fontWeight: "900", color: colours.ink },
   quantity: { fontSize: 15, fontWeight: "800", color: colours.ink },
   itemTitle: { fontSize: 16, fontWeight: "800", color: colours.ink },
