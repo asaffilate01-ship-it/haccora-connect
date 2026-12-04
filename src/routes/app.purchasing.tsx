@@ -240,7 +240,11 @@ function SitePurchasing({
 
   const markSent = async (order: PurchaseOrder) => {
     if (!canApprove || !ready || lock.current || order.status !== "draft" || review) return;
-    if (!window.confirm("Confirm this order has already been approved and sent to the supplier outside Haccora.")) {
+    if (
+      !window.confirm(
+        "Confirm this order has already been approved and sent to the supplier outside Haccora.",
+      )
+    ) {
       return;
     }
     lock.current = true;
@@ -257,16 +261,20 @@ function SitePurchasing({
         .eq("updated_at", order.updated_at)
         .select(fields)
         .maybeSingle();
-      if (result.error || !confirmsPurchaseWrite(result.data, {
-        id: order.id,
-        organization_id: organizationId,
-        location_id: locationId,
-        status: "sent",
-      })) {
+      if (
+        result.error ||
+        !confirmsPurchaseWrite(result.data, {
+          id: order.id,
+          organization_id: organizationId,
+          location_id: locationId,
+          status: "sent",
+        })
+      ) {
         throw new Error("Dispatch record unconfirmed");
       }
       verifyPurchaseOrder(result.data, scope);
-      if (mounted.current) setNotice("Recorded as sent externally. Haccora did not send a message.");
+      if (mounted.current)
+        setNotice("Recorded as sent externally. Haccora did not send a message.");
     } catch {
       if (mounted.current) setNotice("Dispatch update unconfirmed. Review the refreshed order.");
     } finally {
@@ -318,10 +326,14 @@ function SitePurchasing({
         </Link>
       )}
       <p className="text-xs text-muted-foreground">
-        Header values are recorded order amounts, not verified spend. Receipt associations do
-        not establish full order fulfilment. Historical statuses remain as recorded.
+        Header values are recorded order amounts, not verified spend. Receipt associations do not
+        establish full order fulfilment. Historical statuses remain as recorded.
       </p>
-      {notice && <p role="status" className="surface p-3 text-sm">{notice}</p>}
+      {notice && (
+        <p role="status" className="surface p-3 text-sm">
+          {notice}
+        </p>
+      )}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           ["Matching visible orders", total],
@@ -385,7 +397,13 @@ function SitePurchasing({
               className="btn-secondary min-h-11 px-4 text-sm"
               disabled={busy}
               onClick={() => {
-                if (pending && !window.confirm("Review the register for the previous draft before creating another.")) return;
+                if (
+                  pending &&
+                  !window.confirm(
+                    "Review the register for the previous draft before creating another.",
+                  )
+                )
+                  return;
                 setPending(null);
                 setShowForm(false);
                 setForm(emptyForm);
@@ -418,7 +436,9 @@ function SitePurchasing({
         >
           <option value="all">All orders</option>
           {PO_STATUSES.map((status) => (
-            <option key={status} value={status}>{labels[status]}</option>
+            <option key={status} value={status}>
+              {labels[status]}
+            </option>
           ))}
         </select>
       </label>
@@ -428,7 +448,9 @@ function SitePurchasing({
             <Loader2 size={16} className="mr-2 inline animate-spin" /> Checking orders…
           </p>
         ) : !ready ? (
-          <p role="alert" className="p-6 text-sm text-destructive">{error}</p>
+          <p role="alert" className="p-6 text-sm text-destructive">
+            {error}
+          </p>
         ) : rows.length === 0 ? (
           <p className="p-10 text-center text-sm text-muted-foreground">
             No visible matching purchase orders in this kitchen.
@@ -438,7 +460,10 @@ function SitePurchasing({
             {rows.map((order) => (
               <li className="grid gap-3 px-5 py-4 md:grid-cols-12 md:items-center" key={order.id}>
                 <div className="min-w-0 md:col-span-4">
-                  <p className="font-semibold"><ShoppingCart size={14} className="mr-1 inline" />{order.supplier}</p>
+                  <p className="font-semibold">
+                    <ShoppingCart size={14} className="mr-1 inline" />
+                    {order.supplier}
+                  </p>
                   <p className="break-all text-xs text-muted-foreground">{order.po_number}</p>
                 </div>
                 <div className="text-sm md:col-span-2">
@@ -477,10 +502,27 @@ function SitePurchasing({
         )}
       </div>
       {ready && total > PO_PAGE_SIZE && (
-        <nav className="flex flex-wrap items-center justify-between gap-2 text-sm" aria-label="Purchase order pages">
-          <button className="btn-secondary min-h-11 px-3" disabled={page === 0 || busy} onClick={() => setPage((value) => value - 1)}>Previous</button>
-          <span>Page {page + 1} of {Math.ceil(total / PO_PAGE_SIZE)}</span>
-          <button className="btn-secondary min-h-11 px-3" disabled={offset + PO_PAGE_SIZE >= total || busy} onClick={() => setPage((value) => value + 1)}>Next</button>
+        <nav
+          className="flex flex-wrap items-center justify-between gap-2 text-sm"
+          aria-label="Purchase order pages"
+        >
+          <button
+            className="btn-secondary min-h-11 px-3"
+            disabled={page === 0 || busy}
+            onClick={() => setPage((value) => value - 1)}
+          >
+            Previous
+          </button>
+          <span>
+            Page {page + 1} of {Math.ceil(total / PO_PAGE_SIZE)}
+          </span>
+          <button
+            className="btn-secondary min-h-11 px-3"
+            disabled={offset + PO_PAGE_SIZE >= total || busy}
+            onClick={() => setPage((value) => value + 1)}
+          >
+            Next
+          </button>
         </nav>
       )}
       <BusinessServicePrompt
