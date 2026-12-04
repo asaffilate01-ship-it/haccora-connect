@@ -49,7 +49,7 @@ test("par updates use the scoped compare-and-set contract and leave quantity unc
   const end = route.indexOf("const saveCount = async () =>", start);
   assert.ok(start >= 0 && end > start);
   const save = route.slice(start, end);
-  assert.match(save, /!canEdit \|\| !ready/);
+  assert.match(save, /!canEdit\s*\|\|\s*!ready/);
   assert.match(save, /!targetUnchanged/);
   assert.match(save, /\.update\(\{ par: targetPar \}\)/);
   assert.match(save, /\.eq\("organization_id", organizationId\)/);
