@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { canAccess, useAuth } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { StockHistory } from "@/components/StockHistory";
+import { StockMovementRegister } from "@/components/StockMovementRegister";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import {
   STOCK_FETCH_SIZE,
@@ -30,6 +31,7 @@ type Workspace = StockScope & {
   canEdit: boolean;
   canReviewBatches: boolean;
   canReviewExpiry: boolean;
+  canReviewReceipts: boolean;
 };
 
 function StockPage() {
@@ -49,6 +51,7 @@ function StockPage() {
       canEdit={canEdit}
       canReviewBatches={canAccess(user.role, "recalls", user.inspectorScopes)}
       canReviewExpiry={canAccess(user.role, "expiry", user.inspectorScopes)}
+      canReviewReceipts={canAccess(user.role, "goodsin", user.inspectorScopes)}
     />
   );
 }
@@ -60,6 +63,7 @@ function SiteStock({
   canEdit,
   canReviewBatches,
   canReviewExpiry,
+  canReviewReceipts,
 }: Workspace) {
   const [rows, setRows] = useState<StockRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -73,6 +77,7 @@ function SiteStock({
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [counting, setCounting] = useState<StockRow | null>(null);
   const [history, setHistory] = useState<StockRow | null>(null);
+  const [showMovements, setShowMovements] = useState(false);
   const [historyVersion, setHistoryVersion] = useState(0);
   const [count, setCount] = useState("");
   const [busy, setBusy] = useState(false);
@@ -328,7 +333,14 @@ function SiteStock({
           )}
         </div>
       </div>
-      <div className="flex flex-wrap gap-3 text-sm">
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <button
+          className="btn-secondary min-h-11 px-3 text-sm"
+          aria-expanded={showMovements}
+          onClick={() => setShowMovements((value) => !value)}
+        >
+          {showMovements ? "Hide movement register" : "Review stock movements"}
+        </button>
         {canReviewExpiry && (
           <Link to="/app/expiry" className="font-semibold underline underline-offset-4">
             Use-by dates
@@ -468,6 +480,18 @@ function SiteStock({
             </button>
           </div>
         </section>
+      )}
+      {showMovements && (
+        <StockMovementRegister
+          organizationId={organizationId}
+          locationId={locationId}
+          userId={userId}
+          items={ready ? rows : []}
+          stockReady={ready}
+          canReviewReceipts={canReviewReceipts}
+          refreshVersion={historyVersion}
+          onClose={() => setShowMovements(false)}
+        />
       )}
       {history && (
         <StockHistory
