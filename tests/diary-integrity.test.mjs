@@ -8,8 +8,19 @@ const source = await read("src/lib/diary-integrity.ts");
 const code = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { draftFromDiary, diaryLocked, diaryProblem, diaryValues, validDiaryDate, canSignDiary } =
-  await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
+const {
+  draftFromDiary,
+  diaryLocked,
+  diaryProblem,
+  diaryValues,
+  validDiaryDate,
+  canSignDiary,
+  diaryEditorReducer: reduce,
+  initialDiaryEditor,
+  changedDiaryFields,
+  canRecoverDiary,
+  confirmsDiaryWrite,
+} = await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
 
 const record = {
   id: "saved",
@@ -84,4 +95,105 @@ test("web and native forms read current site evidence and conditionally save uns
   const native = await read("mobile/app/diary.tsx");
   assert.match(native, /role === "inspector"/);
   assert.match(native, /useFocusEffect\(/);
+});
+
+const day = record.diary_date;
+const readDay = (state, date = day) => reduce(state, { type: "read", day: date });
+const loaded = (state, saved, date = day) =>
+  reduce(state, { type: "loaded", day: date, record: saved });
+const edit = (state, patch) => reduce(state, { type: "edit", patch });
+const resolve = (state, use) => reduce(state, { type: "resolve", use });
+const firstRead = () => loaded(readDay(initialDiaryEditor), record);
+
+test("a failed write and failed reread retain local fields until a staff member reconciles them", () => {
+  const local = edit(firstRead(), { problems: "Observed alarm", actions: "Called engineer" });
+  let pending = readDay(local);
+  assert.equal(pending.ready, false);
+  assert.equal(canRecoverDiary(pending), false);
+  assert.equal(resolve(pending, ["problems"]), pending);
+  pending = readDay(pending);
+  assert.deepEqual(pending.recovery.fields, ["problems", "actions"]);
+  const newer = {
+    ...record,
+    problems: "Other shift's note",
+    corrective_actions: "Other shift's action",
+    closing_checks: { completed: true },
+    updated_at: "2026-11-27T11:00:00Z",
+  };
+  const comparison = loaded(pending, newer);
+  assert.equal(comparison.record.updated_at, newer.updated_at);
+  assert.equal(edit(comparison, { actions: "unreviewed overwrite" }), comparison);
+  const chosen = resolve(comparison, ["actions", "opening"]);
+  assert.equal(chosen.record, newer);
+  assert.deepEqual(changedDiaryFields(chosen), ["actions"]);
+  assert.equal(chosen.draft.problems, newer.problems);
+  assert.equal(chosen.draft.actions, "Called engineer");
+  assert.equal(chosen.draft.closing, true);
+  assert.deepEqual(resolve(comparison, []).draft, draftFromDiary(newer));
+});
+
+test("edits already present after a lost acknowledgement clear without another write", () => {
+  const initial = loaded(readDay(initialDiaryEditor), null);
+  const local = edit(initial, { opening: true, problems: "  Alarm  ", actions: "Reported" });
+  const saved = { ...record, problems: "Alarm", corrective_actions: "Reported" };
+  assert.equal(loaded(readDay(local), saved).recovery, null);
+  assert.deepEqual(
+    loaded(readDay(local), { ...saved, corrective_actions: "Different action" }).recovery.fields,
+    ["actions"],
+  );
+  assert.deepEqual(changedDiaryFields(loaded(readDay(local), saved)), []);
+});
+
+test("signed and partially signed entries keep prior edits available only for copying", () => {
+  const pending = readDay(edit(firstRead(), { actions: "Local note" }));
+  for (const patch of [
+    { signed_off_at: record.updated_at },
+    { signed_off_by: "manager" },
+    { signed_off_at: record.updated_at, signed_off_by: "manager" },
+  ]) {
+    const state = loaded(pending, { ...record, ...patch });
+    assert.equal(state.recovery.values.actions, "Local note");
+    assert.equal(canRecoverDiary(state), false);
+    assert.equal(resolve(state, ["actions"]), state);
+    assert.equal(edit(state, { closing: true }), state);
+    assert.equal(resolve(state, []).recovery, null);
+  }
+});
+
+test("a UK date rollover and workspace reset isolate yesterday's edits", () => {
+  const local = edit(firstRead(), { opening: false, problems: "" });
+  const next = "2026-11-28";
+  const pending = readDay(local, next);
+  assert.equal(loaded(pending, record), pending);
+  const today = loaded(pending, null, next);
+  assert.equal(today.recovery.day, day);
+  assert.equal(canRecoverDiary(today), false);
+  assert.equal(resolve(today, ["opening", "problems"]), today);
+  assert.deepEqual(today.draft, draftFromDiary(null));
+  assert.deepEqual(reduce(local, { type: "reset" }), initialDiaryEditor);
+  const sameDay = resolve(loaded(readDay(local), record), ["opening", "problems"]);
+  assert.equal(sameDay.draft.opening, false);
+  assert.equal(sameDay.draft.problems, "");
+});
+
+test("confirmed writes match the reviewed entry, content and signature", () => {
+  const draft = { ...draftFromDiary(record), problems: " " + record.problems + " " };
+  assert.equal(confirmsDiaryWrite(record, null, day, draft, null), true);
+  for (const patch of [
+    { id: "wrong" },
+    { diary_date: "2026-11-28" },
+    { corrective_actions: "Different" },
+    { opening_checks: {} },
+    { updated_at: "invalid" },
+    { signed_off_by: "manager" },
+  ]) {
+    assert.equal(confirmsDiaryWrite({ ...record, ...patch }, record, day, draft, null), false);
+  }
+  const signed = { ...record, signed_off_by: "manager", signed_off_at: record.updated_at };
+  assert.equal(confirmsDiaryWrite(signed, record, day, draft, "manager"), true);
+  assert.equal(confirmsDiaryWrite(signed, record, day, draft, "different"), false);
+  assert.equal(
+    confirmsDiaryWrite({ ...signed, signed_off_at: "invalid" }, record, day, draft, "manager"),
+    false,
+  );
 });
