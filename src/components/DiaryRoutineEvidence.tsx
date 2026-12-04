@@ -93,9 +93,8 @@ export default function DiaryRoutineEvidence({
         </button>
       </div>
       <p className="text-sm text-muted-foreground">
-        Review attestations are not passed safety checks or proof of sign-off. This is the current
-        register, not an immutable snapshot of evidence at the time of a diary signature. Review
-        actual source readings, exceptions and approved site methods before signing.
+        These are the reviews currently recorded for this date. Check readings, exceptions and
+        approved site methods before signing the diary.
       </p>
       {loading && <p role="status">Checking saved routine reviews…</p>}
       {error && (
@@ -108,35 +107,38 @@ export default function DiaryRoutineEvidence({
         <div className="grid gap-2 sm:grid-cols-3">
           {phases.map((phase) => {
             const steps = routineSteps.filter((step) => step.phase === phase.id);
-            const recorded = steps.flatMap((step) => {
-              const review = rows.find((row) => row.title === routineTitle(step));
-              return review ? [{ step, review }] : [];
-            });
+            const entries = steps.map((step) => ({
+              step,
+              review: rows.find((row) => row.title === routineTitle(step)),
+            }));
+            const recorded = entries.filter((entry) => entry.review).length;
             return (
               <details key={phase.id} className="min-w-0 rounded-lg border border-border p-3">
                 <summary className="min-h-11 cursor-pointer font-semibold">
-                  {phase.label} · {recorded.length}/{steps.length} recorded
+                  {phase.label} · {recorded}/{steps.length} recorded
                 </summary>
-                {recorded.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">No matching review records.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {recorded.map(({ step, review }) => (
-                      <article key={review.id} className="space-y-1 border-t border-border pt-2">
-                        <h3 className="text-sm font-semibold">{step.label}</h3>
-                        <p className="text-xs text-muted-foreground">
-                          {new Date(review.completed_at).toLocaleTimeString("en-GB", {
-                            timeZone: "Europe/London",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}{" "}
-                          UK · Review recorded
-                        </p>
-                        <p className="whitespace-pre-wrap break-words text-sm">{review.note}</p>
-                      </article>
-                    ))}
-                  </div>
-                )}
+                <ul className="space-y-3">
+                  {entries.map(({ step, review }) => (
+                    <li key={step.id} className="space-y-1 border-t border-border pt-2">
+                      <h3 className="text-sm font-semibold">{step.label}</h3>
+                      {review ? (
+                        <>
+                          <p className="text-xs text-muted-foreground">
+                            {new Date(review.completed_at).toLocaleTimeString("en-GB", {
+                              timeZone: "Europe/London",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}{" "}
+                            UK · Review recorded
+                          </p>
+                          <p className="whitespace-pre-wrap break-words text-sm">{review.note}</p>
+                        </>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">No review recorded</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
               </details>
             );
           })}

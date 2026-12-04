@@ -17,22 +17,31 @@ test("web alert reads and writes use recipient, organisation and premises scope"
 });
 
 test("alert filters and pagination use server totals rather than the current page", () => {
-  assert.match(source, /const PAGE_SIZE = 50/);
+  assert.match(source, /const PAGE_SIZE = ALERT_PAGE_SIZE/);
   assert.match(source, /\.range\(offset, offset \+ PAGE_SIZE - 1\)/);
   assert.match(source, /if \(filter === "unread"\) query = query\.is\("read_at", null\)/);
   assert.match(source, /if \(filter === "critical"\) query = query\.eq\("severity", "critical"\)/);
   assert.match(source, /count: "exact", head: true/);
-  assert.match(source, /unreadCount\.count === null/);
+  assert.match(source, /!validAlertCount\(unreadCount\.count\)/);
   assert.match(source, /list\.status === 416/);
   assert.match(source, /loadedKey === viewKey/);
+  assert.match(source, /!validAlertCount\(list\.count\)/);
+  assert.match(source, /verifyAlertPage\(\s*list\.data,\s*list\.count,/);
+  assert.match(source, /user\.serviceStatus !== "active"/);
   assert.doesNotMatch(source, /All clear/);
 });
 
 test("read status requires a confirmed write against visible unread records", () => {
   assert.match(source, /ids\.some\(\(id\) => !visibleIds\.has\(id\)\)/);
   assert.match(source, /\.in\("id", ids\)/);
-  assert.match(source, /\.is\("read_at", null\)\s*\.select\("id,read_at"\)/);
-  assert.match(source, /ids\.some\(\(id\) => !confirmed\.has\(id\)\)/);
+  assert.match(
+    source,
+    /\.is\("read_at", null\)\s*\.select\("id,read_at,user_id,organization_id,location_id"\)/,
+  );
+  assert.match(
+    source,
+    /!verifyAlertAcknowledgements\(data, ids, \{ userId, organizationId, locationId \}\)/,
+  );
   assert.match(source, /writeLock\.current/);
   assert.match(source, /Read status is not resolution/);
   assert.doesNotMatch(source, /markAllRead/);

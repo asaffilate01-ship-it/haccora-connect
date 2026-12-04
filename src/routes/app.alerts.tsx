@@ -1,8 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/haccora-client";
-import { useAuth } from "@/lib/auth";
+import { canAccess, useAuth, type Role } from "@/lib/auth";
 import { createRefreshQueue } from "@/lib/refresh-queue";
+import {
+  ALERT_PAGE_SIZE,
+  validAlertCount,
+  verifyAlertPage,
+  verifyAlertAcknowledgements,
+  type AlertScope,
+  type AlertRow,
+  type AlertFilter,
+} from "@/lib/alert-inbox-evidence";
 import {
   AlertTriangle,
   Bell,
@@ -16,27 +25,58 @@ import {
 
 export const Route = createFileRoute("/app/alerts")({ component: AlertsPage });
 
-interface Row {
-  id: string;
-  kind: string;
-  severity: string;
-  title: string;
-  message: string | null;
-  read_at: string | null;
-  created_at: string;
-}
-
 const ICON: Record<string, typeof Bell> = {
   temperature: Thermometer,
   cleaning: Sparkles,
   haccp: ShieldCheck,
   training: Users,
   food_hygiene_review: Users,
+  start_of_day: Sparkles,
+  staff_induction_due: Users,
+  fitness_to_work_review: ShieldCheck,
 };
+
+function scheduledSource(kind: string, role: Role, permissions: string[]) {
+  const manager = role === "owner" || role === "manager";
+  switch (kind) {
+    case "start_of_day":
+      return { to: "/app/routines", nav: "routines", label: "Review daily routines" } as const;
+    case "open_issues":
+    case "weekly_digest":
+      return { to: "/app/control-centre", nav: "control", label: "Review actions" } as const;
+    case "fitness_to_work_review":
+      return manager && permissions.includes("records.signOff")
+        ? ({ to: "/app/health", nav: "health", label: "Review confidential records" } as const)
+        : null;
+    case "rejected_delivery_review":
+      return manager && permissions.includes("purchasing.receive")
+        ? ({ to: "/app/goodsin", nav: "goodsin", label: "Review deliveries" } as const)
+        : null;
+    case "compliance_expiry":
+      return canAccess(role, "documents")
+        ? ({ to: "/app/documents", nav: "documents", label: "Review evidence" } as const)
+        : ({ to: "/app/training", nav: "training", label: "Review training evidence" } as const);
+    case "equipment_service_due":
+      return { to: "/app/assets", nav: "assets", label: "Review equipment" } as const;
+    case "staff_induction_due":
+      return {
+        to: "/app/inductions",
+        nav: "training",
+        label: "Review staff instructions",
+      } as const;
+    default:
+      return null;
+  }
+}
 
 function AlertsPage() {
   const { user } = useAuth();
-  if (!user?.organizationId || !user.locationId || user.role === "inspector") {
+  if (
+    !user?.organizationId ||
+    !user.locationId ||
+    user.role === "inspector" ||
+    user.serviceStatus !== "active"
+  ) {
     return <p className="p-5 text-sm">Select an authorised site to review personal alerts.</p>;
   }
   return (
@@ -45,17 +85,19 @@ function AlertsPage() {
       userId={user.id}
       organizationId={user.organizationId}
       locationId={user.locationId}
+      role={user.role}
+      permissions={user.actionPermissions}
     />
   );
 }
 
-type Scope = { userId: string; organizationId: string; locationId: string };
-const PAGE_SIZE = 50;
+type Scope = AlertScope & { role: Role; permissions: string[] };
+const PAGE_SIZE = ALERT_PAGE_SIZE;
 
-function SiteAlerts({ userId, organizationId, locationId }: Scope) {
-  const [rows, setRows] = useState<Row[]>([]);
+function SiteAlerts({ userId, organizationId, locationId, role, permissions }: Scope) {
+  const [rows, setRows] = useState<AlertRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"all" | "unread" | "critical">("unread");
+  const [filter, setFilter] = useState<AlertFilter>("unread");
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState(0);
   const [unread, setUnread] = useState(0);
@@ -80,7 +122,10 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
     try {
       let query = supabase
         .from("alerts")
-        .select("id,kind,severity,title,message,read_at,created_at", { count: "exact" })
+        .select(
+          "id,kind,severity,title,message,read_at,created_at,user_id,organization_id,location_id",
+          { count: "exact" },
+        )
         .eq("organization_id", organizationId)
         .eq("user_id", userId)
         .or(scope)
@@ -107,9 +152,9 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
       if (
         list.error ||
         !list.data ||
-        list.count === null ||
+        !validAlertCount(list.count) ||
         unreadCount.error ||
-        unreadCount.count === null
+        !validAlertCount(unreadCount.count)
       ) {
         throw new Error("Alert evidence unavailable");
       }
@@ -117,7 +162,15 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
         setPage(Math.max(0, Math.ceil(list.count / PAGE_SIZE) - 1));
         return;
       }
-      setRows(list.data);
+      setRows(
+        verifyAlertPage(
+          list.data,
+          list.count,
+          { userId, organizationId, locationId },
+          filter,
+          page,
+        ),
+      );
       setTotal(list.count);
       setUnread(unreadCount.count);
       setLoadedKey(viewKey);
@@ -129,7 +182,7 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
     } finally {
       if (request === requestId.current) setLoading(false);
     }
-  }, [organizationId, userId, scope, offset, page, filter, viewKey]);
+  }, [organizationId, userId, locationId, scope, offset, page, filter, viewKey]);
 
   useEffect(() => {
     mounted.current = true;
@@ -207,9 +260,11 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
         .or(scope)
         .in("id", ids)
         .is("read_at", null)
-        .select("id,read_at");
-      const confirmed = new Set((data ?? []).filter((row) => row.read_at).map((row) => row.id));
-      if (error || ids.some((id) => !confirmed.has(id))) {
+        .select("id,read_at,user_id,organization_id,location_id");
+      if (
+        error ||
+        !verifyAlertAcknowledgements(data, ids, { userId, organizationId, locationId })
+      ) {
         throw new Error("Read status not fully confirmed");
       }
       if (mounted.current) setNotice("Read status saved.");
@@ -299,7 +354,10 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
         ) : (
           <ul className="divide-y divide-border">
             {rows.map((a) => {
-              const Icon = ICON[a.kind] ?? AlertTriangle;
+              const Icon = Object.prototype.hasOwnProperty.call(ICON, a.kind)
+                ? ICON[a.kind]
+                : AlertTriangle;
+              const source = scheduledSource(a.kind, role, permissions);
               const sevCls =
                 a.severity === "critical"
                   ? "bg-[color:var(--color-alert-red)]/15 text-[color:var(--color-alert-red)]"
@@ -335,6 +393,14 @@ function SiteAlerts({ userId, organizationId, locationId }: Scope) {
                         className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
                       >
                         Review food hygiene qualifications
+                      </Link>
+                    )}
+                    {source && canAccess(role, source.nav) && (
+                      <Link
+                        to={source.to}
+                        className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4"
+                      >
+                        {source.label}
                       </Link>
                     )}
                     <div className="mt-1 text-xs text-muted-foreground">

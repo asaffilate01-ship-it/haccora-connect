@@ -2402,6 +2402,7 @@ export type Database = {
           quantity: number | null
           received_at: string
           status: string
+          stock_posting_eligible: boolean
           supplier: string
           temp_ok: boolean | null
           unit: string | null
@@ -2429,6 +2430,7 @@ export type Database = {
           quantity?: number | null
           received_at?: string
           status?: string
+          stock_posting_eligible?: boolean
           supplier: string
           temp_ok?: boolean | null
           unit?: string | null
@@ -2456,6 +2458,7 @@ export type Database = {
           quantity?: number | null
           received_at?: string
           status?: string
+          stock_posting_eligible?: boolean
           supplier?: string
           temp_ok?: boolean | null
           unit?: string | null
@@ -5475,6 +5478,7 @@ export type Database = {
           created_by: string | null
           id: string
           idempotency_key: string | null
+          last_stock_receipt_id: string | null
           location_id: string | null
           name: string
           organization_id: string | null
@@ -5490,6 +5494,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           idempotency_key?: string | null
+          last_stock_receipt_id?: string | null
           location_id?: string | null
           name: string
           organization_id?: string | null
@@ -5505,6 +5510,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           idempotency_key?: string | null
+          last_stock_receipt_id?: string | null
           location_id?: string | null
           name?: string
           organization_id?: string | null
@@ -5515,6 +5521,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "stock_items_last_stock_receipt_id_fkey"
+            columns: ["last_stock_receipt_id"]
+            isOneToOne: false
+            referencedRelation: "goods_in_logs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "fk_stock_items_location_organization"
             columns: ["location_id", "organization_id"]
@@ -5540,6 +5553,8 @@ export type Database = {
       }
       stock_movements: {
         Row: {
+          balance_after: number | null
+          balance_before: number | null
           id: string
           idempotency_key: string | null
           location_id: string | null
@@ -5551,8 +5566,11 @@ export type Database = {
           reference_id: string | null
           reference_table: string | null
           stock_item_id: string
+          unit_snapshot: string | null
         }
         Insert: {
+          balance_after?: number | null
+          balance_before?: number | null
           id?: string
           idempotency_key?: string | null
           location_id?: string | null
@@ -5564,8 +5582,11 @@ export type Database = {
           reference_id?: string | null
           reference_table?: string | null
           stock_item_id: string
+          unit_snapshot?: string | null
         }
         Update: {
+          balance_after?: number | null
+          balance_before?: number | null
           id?: string
           idempotency_key?: string | null
           location_id?: string | null
@@ -5577,6 +5598,7 @@ export type Database = {
           reference_id?: string | null
           reference_table?: string | null
           stock_item_id?: string
+          unit_snapshot?: string | null
         }
         Relationships: [
           {
@@ -7722,6 +7744,20 @@ export type Database = {
       }
       tenant_capacity_changes_allowed: {
         Args: { p_organization_id: string }
+        Returns: boolean
+      }
+      post_goods_in_to_stock: {
+        Args: {
+          p_receipt_id: string
+          p_stock_item_id: string
+          p_expected_balance: number
+          p_expected_updated_at: string
+          p_confirm_unposted: boolean
+        }
+        Returns: Json
+      }
+      stock_site_access: {
+        Args: { p_location: string; p_organization: string; p_write: boolean }
         Returns: boolean
       }
       transition_corrective_action: {

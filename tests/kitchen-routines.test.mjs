@@ -96,7 +96,8 @@ test("diary routine panel is read-only and does not infer a safety pass or histo
   assert.match(page, /\.eq\("organization_id", organizationId\)/);
   assert.match(page, /\.eq\("location_id", locationId\)/);
   assert.match(page, /validateRoutineReviews\(result.data, result.count/);
-  assert.match(page, /not an immutable snapshot/);
+  assert.match(page, /reviews currently recorded for this date/);
+  assert.match(page, /No review recorded/);
   assert.doesNotMatch(page, /\.(insert|update|upsert|delete)\(/);
   const diary = await read("src/routes/app.diary.tsx");
   assert.match(diary, /canAccess\(user.role, "routines", user.inspectorScopes\)/);

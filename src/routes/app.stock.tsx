@@ -1,297 +1,638 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
-import { useI18n } from "@/lib/i18n";
-import { useAuth } from "@/lib/auth";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { canAccess, useAuth } from "@/lib/auth";
+import { can } from "@/lib/permissions";
+import { StockHistory } from "@/components/StockHistory";
+import { StockMovementRegister } from "@/components/StockMovementRegister";
 import { supabase } from "@/integrations/supabase/haccora-client";
-import { Boxes, ClipboardList, Loader2, Plus, Trash2, X } from "lucide-react";
+import {
+  STOCK_FETCH_SIZE,
+  STOCK_MAX_ROWS,
+  STOCK_PAGE_SIZE,
+  confirmsStockWrite,
+  parseStockQuantity,
+  stockBand,
+  stockShortfall,
+  validStockCount,
+  verifyStockPage,
+  type StockRow,
+  type StockScope,
+} from "@/lib/stock-evidence";
+import { Boxes, Loader2, Plus, Search } from "lucide-react";
 
 export const Route = createFileRoute("/app/stock")({ component: StockPage });
 
-interface Item {
-  id: string;
-  name: string;
-  category: string | null;
-  qty: number;
-  unit: string;
-  par: number;
-  supplier: string | null;
-}
+const fields =
+  "id,organization_id,location_id,created_by,name,category,supplier,qty,par,unit,updated_at";
+const emptyForm = { name: "", category: "", supplier: "", qty: "", par: "", unit: "kg" };
+type Filter = "all" | "attention" | "empty";
+type Workspace = StockScope & {
+  userId: string;
+  canEdit: boolean;
+  canReviewBatches: boolean;
+  canReviewExpiry: boolean;
+  canReviewReceipts: boolean;
+};
 
 function StockPage() {
-  const { lang } = useI18n();
   const { user } = useAuth();
-  const role = user?.role ?? "staff";
-  const t = (_legacy: string, english: string) => english;
-  const canEdit = role === "owner" || role === "manager" || role === "chef";
+  if (!user?.organizationId || !user.locationId) {
+    return <p className="p-5 text-sm">Select an authorised kitchen to review its stock.</p>;
+  }
+  const canEdit =
+    ["owner", "manager", "chef"].includes(user.role) &&
+    can(user.role, "purchasing.receive", user.actionPermissions);
+  return (
+    <SiteStock
+      key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}:${canEdit}`}
+      userId={user.id}
+      organizationId={user.organizationId}
+      locationId={user.locationId}
+      canEdit={canEdit}
+      canReviewBatches={canAccess(user.role, "recalls", user.inspectorScopes)}
+      canReviewExpiry={canAccess(user.role, "expiry", user.inspectorScopes)}
+      canReviewReceipts={canAccess(user.role, "goodsin", user.inspectorScopes)}
+    />
+  );
+}
 
-  const [rows, setRows] = useState<Item[]>([]);
+function SiteStock({
+  userId,
+  organizationId,
+  locationId,
+  canEdit,
+  canReviewBatches,
+  canReviewExpiry,
+  canReviewReceipts,
+}: Workspace) {
+  const [rows, setRows] = useState<StockRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [page, setPage] = useState(0);
+  const [formOpen, setFormOpen] = useState(false);
+  const [form, setForm] = useState(emptyForm);
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [counting, setCounting] = useState<StockRow | null>(null);
+  const [history, setHistory] = useState<StockRow | null>(null);
+  const [showMovements, setShowMovements] = useState(false);
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const [count, setCount] = useState("");
+  const [busy, setBusy] = useState(false);
+  const mounted = useRef(false);
+  const requestId = useRef(0);
+  const writeLock = useRef(false);
+  const ready = !loading && !error;
+  const scope = { organizationId, locationId };
 
   const load = useCallback(async () => {
+    const request = ++requestId.current;
     setLoading(true);
-    const { data } = await supabase.from("stock_items").select("*").order("name");
-    setRows((data ?? []) as Item[]);
-    setLoading(false);
-  }, []);
+    setError("");
+    setRows([]);
+    try {
+      const all: StockRow[] = [];
+      const seen = new Set<string>();
+      let expected = 0;
+      for (let offset = 0; offset === 0 || offset < expected; offset += STOCK_FETCH_SIZE) {
+        const result = await supabase
+          .from("stock_items")
+          .select(fields, { count: "exact" })
+          .eq("organization_id", organizationId)
+          .eq("location_id", locationId)
+          .order("name")
+          .order("id")
+          .range(offset, offset + STOCK_FETCH_SIZE - 1);
+        if (request !== requestId.current) return;
+        if (result.error || !validStockCount(result.count)) throw new Error("Stock unavailable");
+        if (offset === 0) {
+          expected = result.count;
+          if (expected > STOCK_MAX_ROWS) {
+            throw new Error("This kitchen exceeds the 5,000-item review limit.");
+          }
+        }
+        all.push(
+          ...verifyStockPage(
+            result.data,
+            result.count,
+            expected,
+            offset,
+            { organizationId, locationId },
+            seen,
+          ),
+        );
+      }
+      if (all.length !== expected) throw new Error("Stock evidence is incomplete");
+      if (request === requestId.current) {
+        setRows(all);
+        setPage(0);
+      }
+    } catch (e) {
+      if (request === requestId.current) {
+        setError(
+          e instanceof Error && e.message.includes("review limit")
+            ? e.message
+            : "Stock evidence unavailable or changed during refresh. Refresh before relying on it.",
+        );
+      }
+    } finally {
+      if (request === requestId.current) setLoading(false);
+    }
+  }, [organizationId, locationId]);
+
   useEffect(() => {
-    load();
+    mounted.current = true;
+    void load();
+    const refresh = () => {
+      if (!writeLock.current) void load();
+    };
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    return () => {
+      mounted.current = false;
+      requestId.current += 1;
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
+    };
   }, [load]);
 
-  const remove = async (id: string) => {
-    if (!confirm("Delete item?")) return;
-    await supabase.from("stock_items").delete().eq("id", id);
-    load();
+  const summary = useMemo(
+    () => ({
+      items: rows.length,
+      attention: rows.filter((row) => stockBand(row) !== "ok").length,
+      empty: rows.filter((row) => stockBand(row) === "empty").length,
+    }),
+    [rows],
+  );
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return rows.filter((row) => {
+      const band = stockBand(row);
+      return (
+        (filter === "all" || (filter === "attention" ? band !== "ok" : band === "empty")) &&
+        [row.name, row.category, row.supplier].some((v) => (v ?? "").toLowerCase().includes(query))
+      );
+    });
+  }, [rows, search, filter]);
+  const visible = filtered.slice(page * STOCK_PAGE_SIZE, (page + 1) * STOCK_PAGE_SIZE);
+
+  const qty = parseStockQuantity(form.qty);
+  const par = parseStockQuantity(form.par);
+  const validForm = !!form.name.trim() && !!form.unit.trim() && qty !== null && par !== null;
+
+  const finish = async () => {
+    if (mounted.current) {
+      await load();
+      setHistoryVersion((value) => value + 1);
+      setBusy(false);
+    }
+    writeLock.current = false;
   };
 
-  const lowCount = rows.filter((r) => Number(r.qty) < Number(r.par) * 0.5).length;
+  const saveItem = async () => {
+    if (!canEdit || !ready || writeLock.current || !validForm || qty === null || par === null) {
+      return;
+    }
+    writeLock.current = true;
+    setBusy(true);
+    setNotice("");
+    try {
+      const id = pendingId ?? crypto.randomUUID();
+      setPendingId(id);
+      const values = {
+        id,
+        organization_id: organizationId,
+        location_id: locationId,
+        created_by: userId,
+        name: form.name.trim(),
+        category: form.category.trim() || null,
+        supplier: form.supplier.trim() || null,
+        unit: form.unit.trim(),
+        qty,
+        par,
+      };
+      const result = await supabase.from("stock_items").insert(values).select(fields).maybeSingle();
+      let saved = result.data;
+      if (result.error || !saved) {
+        const previous = await supabase
+          .from("stock_items")
+          .select(fields)
+          .eq("id", id)
+          .eq("organization_id", organizationId)
+          .eq("location_id", locationId)
+          .eq("created_by", userId)
+          .maybeSingle();
+        if (previous.error) throw previous.error;
+        saved = previous.data;
+      }
+      if (!confirmsStockWrite(saved, values, scope)) throw new Error("Save unconfirmed");
+      if (mounted.current) {
+        setPendingId(null);
+        setForm(emptyForm);
+        setFormOpen(false);
+        setNotice("Stock item saved.");
+      }
+    } catch {
+      if (mounted.current) {
+        setNotice(
+          "Save not confirmed. Refresh and retry the same item rather than creating another.",
+        );
+      }
+    } finally {
+      await finish();
+    }
+  };
+
+  const counted = parseStockQuantity(count);
+  const current = rows.find((row) => row.id === counting?.id);
+  const unchanged =
+    !!counting &&
+    current?.updated_at === counting.updated_at &&
+    current?.qty === counting.qty &&
+    current?.unit === counting.unit &&
+    current?.par === counting.par;
+  const saveCount = async () => {
+    if (!canEdit || !ready || writeLock.current || !counting || !unchanged || counted === null) {
+      return;
+    }
+    if (counted === counting.qty) {
+      setCounting(null);
+      setNotice("The physical count matches the recorded quantity. No adjustment was made.");
+      return;
+    }
+    writeLock.current = true;
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await supabase
+        .from("stock_items")
+        .update({ qty: counted })
+        .eq("id", counting.id)
+        .eq("organization_id", organizationId)
+        .eq("location_id", locationId)
+        .eq("qty", counting.qty)
+        .eq("par", counting.par)
+        .eq("unit", counting.unit)
+        .eq("updated_at", counting.updated_at)
+        .select(fields)
+        .maybeSingle();
+      if (
+        result.error ||
+        !confirmsStockWrite(
+          result.data,
+          { id: counting.id, qty: counted, unit: counting.unit, par: counting.par },
+          scope,
+        )
+      ) {
+        throw new Error("Count not confirmed");
+      }
+      if (mounted.current) {
+        setCounting(null);
+        setCount("");
+        setNotice("Recorded quantity updated to the physical count.");
+      }
+    } catch {
+      if (mounted.current) {
+        setNotice("Quantity update not confirmed. Review the refreshed stock and count again.");
+        setCounting(null);
+        setCount("");
+      }
+    } finally {
+      await finish();
+    }
+  };
 
   return (
-    <div className="p-6 md:p-10 space-y-8">
-      <div className="flex items-end justify-between gap-4 flex-wrap">
+    <div className="space-y-6 p-6 md:p-10">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="eyebrow">{"Inventory"}</div>
-          <h1 className="mt-1 text-3xl md:text-4xl">{"Stock & stock-take"}</h1>
-          <p className="text-muted-foreground mt-1">
-            {"Live stock, par-level alerts and stock-take reconciliation."}
+          <div className="eyebrow">Inventory · selected kitchen</div>
+          <h1 className="mt-1 text-3xl md:text-4xl">Stock & stocktake</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Review physical quantities, replenishment targets and shortages.
           </p>
         </div>
-        {canEdit && (
-          <button onClick={() => setShowForm(true)} className="btn-alert-solid text-sm">
-            <Plus size={16} className="inline mr-1.5" />
-            {"Add item"}
+        <div className="flex flex-wrap gap-2">
+          <button
+            className="btn-secondary min-h-11 px-3"
+            disabled={loading || busy}
+            onClick={() => void load()}
+          >
+            Refresh
           </button>
+          {canEdit && (
+            <button
+              className="btn-alert-solid inline-flex min-h-11 items-center gap-2 text-sm"
+              disabled={!ready || busy || formOpen || counting !== null}
+              onClick={() => setFormOpen(true)}
+            >
+              <Plus size={16} /> Add item
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 text-sm">
+        <button
+          className="btn-secondary min-h-11 px-3 text-sm"
+          aria-expanded={showMovements}
+          onClick={() => setShowMovements((value) => !value)}
+        >
+          {showMovements ? "Hide movement register" : "Review stock movements"}
+        </button>
+        {canReviewExpiry && (
+          <Link to="/app/expiry" className="font-semibold underline underline-offset-4">
+            Use-by dates
+          </Link>
+        )}
+        {canReviewBatches && (
+          <Link to="/app/traceability" className="font-semibold underline underline-offset-4">
+            Batch traceability
+          </Link>
         )}
       </div>
-
-      <div className="grid md:grid-cols-3 gap-4">
-        <Kpi label={"Items"} value={String(rows.length)} />
-        <Kpi
-          label={"Low stock"}
-          value={String(lowCount)}
-          tone={lowCount > 0 ? "warning" : "success"}
-        />
-        <Kpi label={"Categories"} value={String(new Set(rows.map((r) => r.category || "")).size)} />
+      {!canEdit && <p className="surface p-3 text-sm">Stock review is read-only for your role.</p>}
+      {notice && (
+        <p role="status" className="surface p-3 text-sm">
+          {notice}
+        </p>
+      )}
+      <div className="grid gap-3 sm:grid-cols-3">
+        {(
+          [
+            ["Stock items", summary.items],
+            ["Need replenishment", summary.attention],
+            ["Zero or negative stock", summary.empty],
+          ] as const
+        ).map(([label, value]) => (
+          <div key={label} className="surface p-5">
+            <div className="text-xs text-muted-foreground">{label}</div>
+            <div className="mt-2 font-display text-3xl">{ready ? value : "—"}</div>
+          </div>
+        ))}
       </div>
-
+      {formOpen && canEdit && (
+        <section className="surface space-y-4 p-5" aria-label="New stock item">
+          <h2 className="font-display text-xl">New stock item</h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {(
+              [
+                ["name", "Item name"],
+                ["category", "Category"],
+                ["supplier", "Supplier"],
+                ["qty", "On hand (required)"],
+                ["unit", "Unit (required)"],
+                ["par", "Par target (0 if not set)"],
+              ] as const
+            ).map(([field, label]) => (
+              <label key={field} className="grid gap-1 text-sm font-medium">
+                {label}
+                <input
+                  className="min-h-11 rounded-lg border border-border bg-card px-3 py-2"
+                  value={form[field]}
+                  inputMode={field === "qty" || field === "par" ? "decimal" : undefined}
+                  maxLength={field === "unit" ? 20 : 160}
+                  disabled={busy || pendingId !== null}
+                  onChange={(event) =>
+                    setForm((previous) => ({ ...previous, [field]: event.target.value }))
+                  }
+                />
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Enter non-negative quantities with no more than two decimal places.
+          </p>
+          <div className="flex gap-2">
+            <button
+              className="btn-alert-solid min-h-11 px-4 text-sm"
+              disabled={!ready || !validForm || busy}
+              onClick={() => void saveItem()}
+            >
+              {busy ? "Saving…" : pendingId ? "Retry same item" : "Save item"}
+            </button>
+            <button
+              className="btn-secondary min-h-11 px-4 text-sm"
+              disabled={busy}
+              onClick={() => {
+                if (
+                  pendingId &&
+                  !window.confirm("Check whether the previous item was saved first.")
+                ) {
+                  return;
+                }
+                setFormOpen(false);
+                setPendingId(null);
+                setForm(emptyForm);
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </section>
+      )}
+      {counting && canEdit && (
+        <section className="surface space-y-3 p-5" aria-label="Record physical count">
+          <h2 className="font-display text-xl">Count {counting.name}</h2>
+          <p className="text-sm">
+            Recorded: {counting.qty} {counting.unit}
+          </p>
+          <label className="grid max-w-xs gap-1 text-sm font-medium">
+            Actual quantity ({counting.unit})
+            <input
+              className="min-h-11 rounded-lg border border-border bg-card px-3 py-2"
+              inputMode="decimal"
+              value={count}
+              maxLength={14}
+              disabled={busy}
+              onChange={(event) => setCount(event.target.value)}
+            />
+          </label>
+          {counted !== null && (
+            <p className="text-sm">
+              Difference: {Math.round((counted - counting.qty) * 100) / 100} {counting.unit}
+            </p>
+          )}
+          {ready && !unchanged && (
+            <p role="alert" className="text-sm text-destructive">
+              The recorded item changed. Close this count and review the latest quantity.
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            This updates the recorded balance. It is not a signed stocktake or a delivery, waste or
+            transfer record.
+          </p>
+          <div className="flex gap-2">
+            <button
+              className="btn-alert-solid min-h-11 px-4 text-sm"
+              disabled={!ready || !unchanged || counted === null || busy}
+              onClick={() => void saveCount()}
+            >
+              {busy ? "Saving…" : "Confirm count"}
+            </button>
+            <button
+              className="btn-secondary min-h-11 px-4 text-sm"
+              disabled={busy}
+              onClick={() => setCounting(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </section>
+      )}
+      {showMovements && (
+        <StockMovementRegister
+          organizationId={organizationId}
+          locationId={locationId}
+          userId={userId}
+          items={ready ? rows : []}
+          stockReady={ready}
+          canReviewReceipts={canReviewReceipts}
+          refreshVersion={historyVersion}
+          onClose={() => setShowMovements(false)}
+        />
+      )}
+      {history && (
+        <StockHistory
+          key={`${organizationId}:${locationId}:${history.id}`}
+          organizationId={organizationId}
+          locationId={locationId}
+          itemId={history.id}
+          itemName={history.name}
+          userId={userId}
+          refreshVersion={historyVersion}
+          onClose={() => setHistory(null)}
+        />
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex min-h-11 flex-1 items-center gap-2 rounded-lg border border-border px-3">
+          <Search size={16} className="text-muted-foreground" />
+          <input
+            className="w-full bg-transparent text-sm outline-none"
+            aria-label="Search stock"
+            placeholder="Search item, category or supplier"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(0);
+            }}
+          />
+        </label>
+        <div className="flex flex-wrap gap-2">
+          {(["all", "attention", "empty"] as const).map((value) => (
+            <button
+              key={value}
+              aria-pressed={filter === value}
+              className={`min-h-11 rounded-full border px-3 text-sm font-semibold ${filter === value ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+              onClick={() => {
+                setFilter(value);
+                setPage(0);
+              }}
+            >
+              {value === "all" ? "All" : value === "attention" ? "Replenish" : "No stock"}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="surface overflow-hidden">
         {loading ? (
           <div className="p-10 text-center text-sm text-muted-foreground">
-            <Loader2 size={16} className="inline animate-spin mr-2" />…
+            <Loader2 size={16} className="mr-2 inline animate-spin" /> Checking stock…
           </div>
-        ) : rows.length === 0 ? (
-          <div className="p-10 text-center text-sm text-muted-foreground">
-            <ClipboardList size={20} className="inline opacity-40 mr-2" />
-            {"No stock items yet."}
-          </div>
+        ) : error ? (
+          <p role="alert" className="p-6 text-sm text-destructive">
+            {error}
+          </p>
+        ) : visible.length === 0 ? (
+          <p className="p-10 text-center text-sm text-muted-foreground">
+            No matching stock records in this kitchen. Check physical stock separately.
+          </p>
         ) : (
-          <>
-            <div className="hidden md:grid grid-cols-12 text-xs uppercase tracking-widest text-muted-foreground bg-secondary/60 px-5 py-3">
-              <div className="col-span-4">{"Item"}</div>
-              <div className="col-span-2">{"Category"}</div>
-              <div className="col-span-2">{"On hand"}</div>
-              <div className="col-span-2">{"Par"}</div>
-              <div className="col-span-2">{"Supplier"}</div>
-            </div>
-            <ul className="divide-y divide-border">
-              {rows.map((s) => {
-                const low = Number(s.qty) < Number(s.par) * 0.5;
-                return (
-                  <li
-                    key={s.id}
-                    className="grid grid-cols-1 md:grid-cols-12 items-center gap-2 px-5 py-3 text-sm"
-                  >
-                    <div className="md:col-span-4 flex items-center gap-2">
-                      <Boxes size={14} className="text-muted-foreground" />
-                      <span className="font-medium">{s.name}</span>
+          <ul className="divide-y divide-border">
+            {visible.map((row) => {
+              const band = stockBand(row);
+              const shortfall = stockShortfall(row);
+              return (
+                <li key={row.id} className="grid gap-3 px-5 py-4 md:grid-cols-12 md:items-center">
+                  <div className="flex items-center gap-3 md:col-span-4">
+                    <Boxes size={18} className="shrink-0 text-muted-foreground" />
+                    <div>
+                      <div className="font-medium">{row.name}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {row.category || "Uncategorised"} · {row.supplier || "Supplier not set"}
+                      </div>
                     </div>
-                    <div className="md:col-span-2 text-xs text-muted-foreground">
-                      {s.category ?? "—"}
-                    </div>
-                    <div className="md:col-span-2">
-                      <span
-                        className={`font-mono text-sm ${low ? "text-destructive font-bold" : ""}`}
+                  </div>
+                  <div className="text-sm md:col-span-2">
+                    <div className="text-xs text-muted-foreground">On hand</div>
+                    <span className={band === "empty" ? "font-bold text-destructive" : ""}>
+                      {row.qty} {row.unit}
+                    </span>
+                  </div>
+                  <div className="text-sm md:col-span-2">
+                    <div className="text-xs text-muted-foreground">Par target</div>
+                    {row.par > 0 ? `${row.par} ${row.unit}` : "Not set"}
+                  </div>
+                  <div className="text-sm md:col-span-2">
+                    {band === "empty" ? "No stock" : band === "below" ? "Below par" : "Available"}
+                    {shortfall !== null && shortfall > 0 && (
+                      <div className="text-xs font-semibold text-amber-700">
+                        Short by {shortfall} {row.unit}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2 md:col-span-2 md:justify-end">
+                    <button
+                      className="btn-secondary min-h-11 px-3 text-sm"
+                      aria-label={`View history for ${row.name}`}
+                      onClick={() => setHistory(row)}
+                    >
+                      History
+                    </button>
+                    {canEdit && (
+                      <button
+                        className="btn-secondary min-h-11 px-3 text-sm"
+                        disabled={busy || formOpen || counting !== null}
+                        onClick={() => {
+                          setCounting(row);
+                          setCount("");
+                        }}
                       >
-                        {s.qty} {s.unit}
-                      </span>
-                      {low && (
-                        <span className="ml-2 text-[10px] font-bold uppercase text-destructive">
-                          {"Low"}
-                        </span>
-                      )}
-                    </div>
-                    <div className="md:col-span-2 font-mono text-xs text-muted-foreground">
-                      {s.par} {s.unit}
-                    </div>
-                    <div className="md:col-span-2 text-xs flex items-center justify-between">
-                      <span>{s.supplier ?? "—"}</span>
-                      {canEdit && (
-                        <button
-                          onClick={() => remove(s.id)}
-                          className="text-muted-foreground hover:text-destructive"
-                        >
-                          <Trash2 size={12} />
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </>
+                        Count stock
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </div>
-
-      {showForm && canEdit && (
-        <StockForm
-          onClose={() => setShowForm(false)}
-          onSaved={() => {
-            setShowForm(false);
-            load();
-          }}
-          t={t}
-        />
+      {ready && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span className="text-muted-foreground">
+            {filtered.length} matching items · page {page + 1} of{" "}
+            {Math.max(1, Math.ceil(filtered.length / STOCK_PAGE_SIZE))}
+          </span>
+          <div className="flex gap-2">
+            <button
+              className="btn-secondary min-h-11 px-3"
+              disabled={page === 0 || busy}
+              onClick={() => setPage((value) => value - 1)}
+            >
+              Previous
+            </button>
+            <button
+              className="btn-secondary min-h-11 px-3"
+              disabled={(page + 1) * STOCK_PAGE_SIZE >= filtered.length || busy}
+              onClick={() => setPage((value) => value + 1)}
+            >
+              Next
+            </button>
+          </div>
+        </div>
       )}
-    </div>
-  );
-}
-
-function StockForm({
-  onClose,
-  onSaved,
-  t,
-}: {
-  onClose: () => void;
-  onSaved: () => void;
-  t: (de: string, en: string) => string;
-}) {
-  const [name, setName] = useState("");
-  const [category, setCategory] = useState("");
-  const [qty, setQty] = useState("");
-  const [unit, setUnit] = useState("kg");
-  const [par, setPar] = useState("");
-  const [supplier, setSupplier] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    await supabase.from("stock_items").insert({
-      name,
-      category: category || null,
-      qty: Number(qty) || 0,
-      unit,
-      par: Number(par) || 0,
-      supplier: supplier || null,
-      created_by: user?.id,
-    });
-    setSaving(false);
-    onSaved();
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/40 backdrop-blur-sm p-4">
-      <form onSubmit={save} className="surface w-full max-w-md p-6 space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl">{"New item"}</h2>
-          <button type="button" onClick={onClose} className="text-muted-foreground">
-            <X size={18} />
-          </button>
-        </div>
-        <F label={"Name"}>
-          <input
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
-          />
-        </F>
-        <div className="grid grid-cols-2 gap-3">
-          <F label={"Category"}>
-            <input
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
-            />
-          </F>
-          <F label={"Supplier"}>
-            <input
-              value={supplier}
-              onChange={(e) => setSupplier(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
-            />
-          </F>
-        </div>
-        <div className="grid grid-cols-3 gap-3">
-          <F label={"Qty"}>
-            <input
-              type="number"
-              step="0.01"
-              value={qty}
-              onChange={(e) => setQty(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
-            />
-          </F>
-          <F label={"Unit"}>
-            <input
-              value={unit}
-              onChange={(e) => setUnit(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
-            />
-          </F>
-          <F label="Par">
-            <input
-              type="number"
-              step="0.01"
-              value={par}
-              onChange={(e) => setPar(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
-            />
-          </F>
-        </div>
-        <div className="flex justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-sm px-4 py-2 rounded-full border border-border"
-          >
-            {"Cancel"}
-          </button>
-          <button type="submit" disabled={saving} className="btn-alert-solid text-sm">
-            {saving ? <Loader2 size={14} className="inline animate-spin mr-1" /> : null}
-            {"Save"}
-          </button>
-        </div>
-      </form>
-    </div>
-  );
-}
-function F({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</label>
-      {children}
-    </div>
-  );
-}
-function Kpi({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: string;
-  tone?: "success" | "warning";
-}) {
-  const cls =
-    tone === "success" ? "text-success" : tone === "warning" ? "text-warning-foreground" : "";
-  return (
-    <div className="surface p-5">
-      <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</div>
-      <div className={`font-display text-3xl mt-2 ${cls}`}>{value}</div>
     </div>
   );
 }
