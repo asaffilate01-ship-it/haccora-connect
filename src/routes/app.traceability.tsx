@@ -198,7 +198,11 @@ function SiteTraceability() {
       if (!current()) return;
       setIngredients(ingredientRows);
       setReceipts(receiptRows);
-      if (batchRows.some((row) => row.organization_id !== organizationId || row.location_id !== locationId)) {
+      if (
+        batchRows.some(
+          (row) => row.organization_id !== organizationId || row.location_id !== locationId,
+        )
+      ) {
         throw new Error("Batch evidence scope not confirmed");
       }
       setBatches(batchRows);
@@ -491,8 +495,21 @@ function SiteTraceability() {
             disabled={saving || loading}
             onInspect={(id) => {
               if (id !== selectedBatch) {
-                const dirty = orderRef || orderItem || orderNote || orderOccurredAt || holdReason || recallId || portions !== "1";
-                if (dirty && !window.confirm("Discard the unsaved order or hold details before switching lots?")) return;
+                const dirty =
+                  orderRef ||
+                  orderItem ||
+                  orderNote ||
+                  orderOccurredAt ||
+                  holdReason ||
+                  recallId ||
+                  portions !== "1";
+                if (
+                  dirty &&
+                  !window.confirm(
+                    "Discard the unsaved order or hold details before switching lots?",
+                  )
+                )
+                  return;
                 chooseBatch(id);
               }
               document.getElementById("lot-investigation")?.scrollIntoView({ block: "start" });
