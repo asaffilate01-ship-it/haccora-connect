@@ -164,17 +164,19 @@ export function receiptSources(
   movements: StockMovement[],
   scope: StockScope,
 ): Map<string, ReceiptSource> {
-  const expected = new Map(
-    movements
-      .filter(
-        (row) =>
-          row.movement_type === "receipt" &&
-          row.reference_table === "goods_in_logs" &&
-          row.reference_id &&
-          row.balance_after !== null,
-      )
-      .map((row) => [row.reference_id, row]),
-  );
+  const expected = new Map<string, StockMovement>();
+  for (const row of movements) {
+    if (
+      row.movement_type !== "receipt" ||
+      row.reference_table !== "goods_in_logs" ||
+      !row.reference_id ||
+      row.balance_after === null
+    ) {
+      continue;
+    }
+    if (expected.has(row.reference_id)) throw new Error("Ambiguous receipt movement");
+    expected.set(row.reference_id, row);
+  }
   if (!Array.isArray(value) || value.length > expected.size) {
     throw new Error("Unexpected receipt sources");
   }
@@ -206,7 +208,7 @@ export function receiptSources(
     ) {
       continue;
     }
-    sources.set(row.id, {
+    sources.set(movement.id, {
       product: row.product,
       supplier: row.supplier,
       delivery_reference: row.delivery_reference,
