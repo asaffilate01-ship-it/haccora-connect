@@ -99,9 +99,7 @@ export function verifyMovement(value: unknown, scope: MovementScope): StockMovem
     }
     if (
       row.movement_type === "receipt" &&
-      (row.quantity <= 0 ||
-        row.reference_table !== "goods_in_logs" ||
-        !text(row.reference_id))
+      (row.quantity <= 0 || row.reference_table !== "goods_in_logs" || !text(row.reference_id))
     ) {
       throw new Error("Receipt source not confirmed");
     }
