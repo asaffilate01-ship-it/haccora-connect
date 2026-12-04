@@ -71,7 +71,10 @@ test("new receipts and adjustments reconcile exact hundredths including signed r
     verifyMovement({ ...movement, balance_before: 0.1, balance_after: 0.3, quantity: 0.2 }, scope),
   );
   assert.doesNotThrow(() =>
-    verifyMovement({ ...movement, balance_before: 99999999.97, balance_after: 99999999.99, quantity: 0.02 }, scope),
+    verifyMovement(
+      { ...movement, balance_before: 99999999.97, balance_after: 99999999.99, quantity: 0.02 },
+      scope,
+    ),
   );
 });
 
