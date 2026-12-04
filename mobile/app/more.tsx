@@ -2,6 +2,7 @@ import { Redirect, router } from "expo-router";
 import { useState } from "react";
 import {
   BellRing,
+  Boxes,
   BookOpenCheck,
   CreditCard,
   ChevronRight,
@@ -40,6 +41,10 @@ const groups: readonly Group[] = [
       ["Evidence readiness", "/inspection-readiness", ALL_WORKSPACE_ROLES, FileCheck2],
       ["Equipment & QR history", "/assets", ALL_WORKSPACE_ROLES, ScanLine],
     ],
+  ],
+  [
+    "Inventory",
+    [["Stock & replenishment", "/stock", ALL_TENANT_ROLES, Boxes]],
   ],
   [
     "People",
