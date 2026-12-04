@@ -8,7 +8,7 @@ const source = await read("src/lib/kitchen-routines.ts");
 const code = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { routineSteps, routineTitle, routineKey } = await import(
+const { routineSteps, routineTitle, routineKey, validateRoutineReviews } = await import(
   "data:text/javascript;base64," + Buffer.from(code).toString("base64")
 );
 
@@ -51,4 +51,54 @@ test("food readings include actual subject and approved limits", async () => {
   assert.match(page, /target_max: upper/);
   assert.match(page, /if \(error \|\| !data\?\.id\)/);
   assert.doesNotMatch(page, /parseFloat/);
+});
+
+test("routine evidence rejects mixed premises, dates, duplicated steps and incomplete reads", () => {
+  const scope = {
+    organizationId: "org-a",
+    locationId: "site-a",
+    day: "2026-10-25",
+    start: "2026-10-24T23:00:00.000Z",
+    end: "2026-10-26T00:00:00.000Z",
+  };
+  const step = routineSteps[0];
+  const row = {
+    id: "review-a",
+    title: routineTitle(step),
+    note: "Reviewed recorded refrigeration evidence.",
+    completed_at: "2026-10-25T23:30:00.000Z",
+    organization_id: scope.organizationId,
+    location_id: scope.locationId,
+    kind: "routine",
+    status: "completed",
+    idempotency_key: routineKey(scope.locationId, scope.day, step),
+    user_id: "actor-a",
+  };
+  assert.deepEqual(validateRoutineReviews([row], 1, scope), [row]);
+  assert.deepEqual(validateRoutineReviews([], 0, scope), []);
+  assert.throws(() => validateRoutineReviews([row], 2, scope));
+  assert.throws(() => validateRoutineReviews([row, { ...row, id: "another" }], 2, scope));
+  for (const change of [
+    { organization_id: "org-b" },
+    { location_id: "site-b" },
+    { completed_at: scope.end },
+    { completed_at: "invalid" },
+    { note: "short" },
+    { idempotency_key: "legacy" },
+    { status: "voided" },
+  ]) {
+    assert.throws(() => validateRoutineReviews([{ ...row, ...change }], 1, scope));
+  }
+});
+
+test("diary routine panel is read-only and does not infer a safety pass or historical snapshot", async () => {
+  const page = await read("src/components/DiaryRoutineEvidence.tsx");
+  assert.match(page, /\.eq\("organization_id", organizationId\)/);
+  assert.match(page, /\.eq\("location_id", locationId\)/);
+  assert.match(page, /validateRoutineReviews\(result.data, result.count/);
+  assert.match(page, /reviews currently recorded for this date/);
+  assert.match(page, /No review recorded/);
+  assert.doesNotMatch(page, /\.(insert|update|upsert|delete)\(/);
+  const diary = await read("src/routes/app.diary.tsx");
+  assert.match(diary, /canAccess\(user.role, "routines", user.inspectorScopes\)/);
 });

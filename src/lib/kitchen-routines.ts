@@ -149,3 +149,63 @@ export const routineSteps: RoutineStep[] = [
 export const routineTitle = (step: RoutineStep) => `routine:v2:${step.phase}:${step.id}`;
 export const routineKey = (locationId: string, day: string, step: RoutineStep) =>
   `routine-v2:${locationId}:${day}:${step.id}`;
+
+export const ROUTINE_REVIEW_FIELDS =
+  "id,title,note,completed_at,organization_id,location_id,kind,status,idempotency_key,user_id";
+
+export type SavedRoutineReview = {
+  id: string;
+  title: string;
+  note: string;
+  completed_at: string;
+  organization_id: string;
+  location_id: string;
+  kind: "routine";
+  status: "completed";
+  idempotency_key: string;
+  user_id: string;
+};
+
+/** A recorded review is evidence of an attestation, not a passed food-safety check. */
+export function validateRoutineReviews(
+  rows: unknown,
+  count: number | null,
+  scope: { organizationId: string; locationId: string; day: string; start: string; end: string },
+): SavedRoutineReview[] {
+  if (!Array.isArray(rows) || rows.length !== count || rows.length > routineSteps.length) {
+    throw new Error("Incomplete routine evidence");
+  }
+  const titles = new Map(routineSteps.map((step) => [routineTitle(step), step]));
+  const seen = new Set<string>();
+  const ids = new Set<string>();
+  for (const row of rows) {
+    if (!row || typeof row !== "object") throw new Error("Invalid routine evidence");
+    const step = titles.get(row.title);
+    const time = typeof row.completed_at === "string" ? Date.parse(row.completed_at) : NaN;
+    if (
+      !step ||
+      typeof row.id !== "string" ||
+      !row.id ||
+      ids.has(row.id) ||
+      seen.has(row.title) ||
+      row.organization_id !== scope.organizationId ||
+      row.location_id !== scope.locationId ||
+      row.kind !== "routine" ||
+      row.status !== "completed" ||
+      row.idempotency_key !== routineKey(scope.locationId, scope.day, step) ||
+      typeof row.user_id !== "string" ||
+      !row.user_id ||
+      typeof row.note !== "string" ||
+      row.note.trim().length < 12 ||
+      row.note.length > 2000 ||
+      !Number.isFinite(time) ||
+      time < Date.parse(scope.start) ||
+      time >= Date.parse(scope.end)
+    ) {
+      throw new Error("Unverified routine evidence");
+    }
+    seen.add(row.title);
+    ids.add(row.id);
+  }
+  return rows as SavedRoutineReview[];
+}
