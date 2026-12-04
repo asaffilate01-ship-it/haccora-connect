@@ -368,8 +368,14 @@ export function StockMovementRegister({
           <div className="grid gap-2 sm:grid-cols-3">
             {[
               ["Matching visible movements", review.count],
-              ["Receipts on this page", review.rows.filter((row) => row.movement_type === "receipt").length],
-              ["Legacy records on this page", review.rows.filter((row) => row.balance_after === null).length],
+              [
+                "Receipts on this page",
+                review.rows.filter((row) => row.movement_type === "receipt").length,
+              ],
+              [
+                "Legacy records on this page",
+                review.rows.filter((row) => row.balance_after === null).length,
+              ],
             ].map(([label, value]) => (
               <div key={label} className="rounded-lg border border-border p-3">
                 <p className="text-xs text-muted-foreground">{label}</p>
@@ -398,13 +404,16 @@ export function StockMovementRegister({
                   <li key={row.id} className="space-y-2 py-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <p className="font-semibold">{names.get(row.stock_item_id) || "Stock item"}</p>
+                        <p className="font-semibold">
+                          {names.get(row.stock_item_id) || "Stock item"}
+                        </p>
                         <p className="text-xs text-muted-foreground">
                           {labels[row.movement_type]} · {ukTime(row.recorded_at)}
                         </p>
                       </div>
                       <p className="font-mono text-sm font-semibold">
-                        {row.quantity > 0 ? "+" : ""}{row.quantity} {row.unit_snapshot || "unit not recorded"}
+                        {row.quantity > 0 ? "+" : ""}
+                        {row.quantity} {row.unit_snapshot || "unit not recorded"}
                       </p>
                     </div>
                     {legacy ? (
@@ -413,19 +422,28 @@ export function StockMovementRegister({
                       </p>
                     ) : (
                       <p className="text-sm">
-                        Recorded balance: {row.balance_before} → {row.balance_after} {row.unit_snapshot}
+                        Recorded balance: {row.balance_before} → {row.balance_after}{" "}
+                        {row.unit_snapshot}
                       </p>
                     )}
                     {source ? (
                       <div className="rounded-lg bg-secondary/40 p-3 text-xs">
                         <p className="font-semibold">Linked accepted receipt · {source.product}</p>
-                        <p>{source.supplier} · Note {source.delivery_reference} · Lot {source.batch_lot}</p>
-                        <Link to="/app/goodsin" className="font-semibold underline underline-offset-4">
+                        <p>
+                          {source.supplier} · Note {source.delivery_reference} · Lot{" "}
+                          {source.batch_lot}
+                        </p>
+                        <Link
+                          to="/app/goodsin"
+                          className="font-semibold underline underline-offset-4"
+                        >
                           Review goods-in register
                         </Link>
                       </div>
                     ) : row.movement_type === "receipt" ? (
-                      <p className="text-xs text-muted-foreground">Receipt link not confirmed in this view.</p>
+                      <p className="text-xs text-muted-foreground">
+                        Receipt link not confirmed in this view.
+                      </p>
                     ) : null}
                     <p className="break-all text-xs text-muted-foreground">
                       Actor: {row.recorded_by === userId ? "Your account" : row.recorded_by}
@@ -437,8 +455,13 @@ export function StockMovementRegister({
               })}
             </ul>
           )}
-          <nav className="flex flex-wrap items-center justify-between gap-2 text-sm" aria-label="Movement pages">
-            <span>Page {page + 1} of {Math.max(1, Math.ceil(review.count / MOVEMENT_PAGE_SIZE))}</span>
+          <nav
+            className="flex flex-wrap items-center justify-between gap-2 text-sm"
+            aria-label="Movement pages"
+          >
+            <span>
+              Page {page + 1} of {Math.max(1, Math.ceil(review.count / MOVEMENT_PAGE_SIZE))}
+            </span>
             <div className="flex gap-2">
               <button
                 className="btn-secondary min-h-11 px-3"
