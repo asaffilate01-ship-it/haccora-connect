@@ -236,10 +236,10 @@ function StockView({
                     </View>
                   </View>
                   <Text style={band === "empty" ? styles.error : styles.detail}>
-                    {band === "empty" ? "Zero or negative stock" : band === "below" ? "Below par" : "Recorded balance above or at target"}
+                    {band === "empty" ? "Zero or negative stock" : band === "below" ? "Below par" : "No recorded shortage against target"}
                     {shortfall !== null && shortfall > 0 ? ` · Short by ${shortfall} ${row.unit}` : ""}
                   </Text>
-                  {row.par === 0 && <Text style={styles.detail}>Set a reviewed par target on web.</Text>}
+                  {row.par === 0 && <Text style={styles.detail}>Review the missing par target with your manager.</Text>}
                 </View>
               );
             })
