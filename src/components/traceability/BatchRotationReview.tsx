@@ -58,16 +58,30 @@ export function BatchRotationReview({
       return null;
     }
   }, [lots, organizationId, locationId, today, now, mode]);
-  const names = useMemo(() => new Map(ingredients.map((item) => [item.id, item.name])), [ingredients]);
+  const names = useMemo(
+    () => new Map(ingredients.map((item) => [item.id, item.name])),
+    [ingredients],
+  );
   const matches = (review ?? []).filter(({ lot, band }) => {
     const query = search.trim().toLowerCase();
-    const matching = [lot.product_name, lot.supplier_name, lot.batch_code, names.get(lot.ingredient_id)]
-      .some((value) => value?.toLowerCase().includes(query));
-    return matching && (filter === "all" || (filter === "attention" ? band !== "dated" : band === "dated" || band === "soon"));
+    const matching = [
+      lot.product_name,
+      lot.supplier_name,
+      lot.batch_code,
+      names.get(lot.ingredient_id),
+    ].some((value) => value?.toLowerCase().includes(query));
+    return (
+      matching &&
+      (filter === "all" ||
+        (filter === "attention" ? band !== "dated" : band === "dated" || band === "soon"))
+    );
   });
   const pages = Math.max(1, Math.ceil(matches.length / ROTATION_PAGE_SIZE));
   const currentPage = Math.min(page, pages - 1);
-  const visible = matches.slice(currentPage * ROTATION_PAGE_SIZE, (currentPage + 1) * ROTATION_PAGE_SIZE);
+  const visible = matches.slice(
+    currentPage * ROTATION_PAGE_SIZE,
+    (currentPage + 1) * ROTATION_PAGE_SIZE,
+  );
 
   return (
     <section className="surface space-y-4 p-5" aria-label="Batch rotation review">
@@ -81,8 +95,8 @@ export function BatchRotationReview({
       </div>
       <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-xs">
         Recorded lots are not a live stock balance. Confirm actual remaining quantities, packaging,
-        storage conditions, recalls and your approved food safety procedures before use. A dated
-        lot is not a safety or release approval.
+        storage conditions, recalls and your approved food safety procedures before use. A dated lot
+        is not a safety or release approval.
       </p>
       {review === null ? (
         <p role="alert" className="text-sm text-destructive">
@@ -94,7 +108,10 @@ export function BatchRotationReview({
             {[
               ["Quarantined", review.filter((row) => row.band === "held").length],
               ["Past use-by", review.filter((row) => row.band === "expired").length],
-              ["Date review / missing", review.filter((row) => row.band === "date-review" || row.band === "undated").length],
+              [
+                "Date review / missing",
+                review.filter((row) => row.band === "date-review" || row.band === "undated").length,
+              ],
             ].map(([label, count]) => (
               <div key={label} className="rounded-lg border border-border p-3">
                 <p className="text-xs text-muted-foreground">{label}</p>
@@ -146,30 +163,51 @@ export function BatchRotationReview({
               </select>
             </label>
           </div>
-          <p className="text-xs text-muted-foreground">UK date: {today} · {matches.length} matching records</p>
+          <p className="text-xs text-muted-foreground">
+            UK date: {today} · {matches.length} matching records
+          </p>
           {visible.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No matching lot evidence. Check physical stock separately.</p>
+            <p className="text-sm text-muted-foreground">
+              No matching lot evidence. Check physical stock separately.
+            </p>
           ) : (
             <ul className="divide-y divide-border">
               {visible.map(({ lot, band, days }) => (
                 <li key={lot.id} className="grid gap-3 py-3 sm:grid-cols-12 sm:items-center">
                   <div className="min-w-0 break-words sm:col-span-5">
-                    <p className="text-sm font-semibold">{names.get(lot.ingredient_id) ?? "Ingredient not visible"}</p>
-                    <p className="text-sm">{lot.product_name} · {lot.batch_code}</p>
+                    <p className="text-sm font-semibold">
+                      {names.get(lot.ingredient_id) ?? "Ingredient not visible"}
+                    </p>
+                    <p className="text-sm">
+                      {lot.product_name} · {lot.batch_code}
+                    </p>
                     <p className="text-xs text-muted-foreground">{lot.supplier_name}</p>
                   </div>
                   <div className="text-sm sm:col-span-3">
                     <p className="text-xs text-muted-foreground">Recorded use-by</p>
                     <p>{lot.use_by ?? "Not recorded"}</p>
                     <p className="text-xs text-muted-foreground">
-                      Received: {Number.isFinite(Date.parse(lot.received_at)) ? new Date(lot.received_at).toLocaleDateString("en-GB", { timeZone: "Europe/London" }) : "Date unavailable"}
+                      Received:{" "}
+                      {Number.isFinite(Date.parse(lot.received_at))
+                        ? new Date(lot.received_at).toLocaleDateString("en-GB", {
+                            timeZone: "Europe/London",
+                          })
+                        : "Date unavailable"}
                     </p>
                   </div>
                   <div className="text-sm sm:col-span-2">
-                    <p className={band === "held" || band === "expired" ? "font-semibold text-destructive" : "font-medium"}>
+                    <p
+                      className={
+                        band === "held" || band === "expired"
+                          ? "font-semibold text-destructive"
+                          : "font-medium"
+                      }
+                    >
                       {labels[band]}
                     </p>
-                    {band === "soon" && <p className="text-xs">{days === 0 ? "Today" : `${days} days`}</p>}
+                    {band === "soon" && (
+                      <p className="text-xs">{days === 0 ? "Today" : `${days} days`}</p>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -185,11 +223,28 @@ export function BatchRotationReview({
             </ul>
           )}
           {pages > 1 && (
-            <nav className="flex flex-wrap items-center justify-between gap-2 text-sm" aria-label="Batch rotation pages">
-              <span>Page {currentPage + 1} of {pages}</span>
+            <nav
+              className="flex flex-wrap items-center justify-between gap-2 text-sm"
+              aria-label="Batch rotation pages"
+            >
+              <span>
+                Page {currentPage + 1} of {pages}
+              </span>
               <div className="flex gap-2">
-                <button className="btn-secondary min-h-11 px-3" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>
-                <button className="btn-secondary min-h-11 px-3" disabled={currentPage + 1 >= pages} onClick={() => setPage(currentPage + 1)}>Next</button>
+                <button
+                  className="btn-secondary min-h-11 px-3"
+                  disabled={currentPage === 0}
+                  onClick={() => setPage(currentPage - 1)}
+                >
+                  Previous
+                </button>
+                <button
+                  className="btn-secondary min-h-11 px-3"
+                  disabled={currentPage + 1 >= pages}
+                  onClick={() => setPage(currentPage + 1)}
+                >
+                  Next
+                </button>
               </div>
             </nav>
           )}
