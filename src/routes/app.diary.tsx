@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { canAccess, useAuth } from "@/lib/auth";
 import DiaryRoutineEvidence from "@/components/DiaryRoutineEvidence";
 import { supabase } from "@/integrations/supabase/haccora-client";
+import DiaryHandovers from "@/components/DiaryHandovers";
 import { operationalDate } from "@/lib/operational-day";
 import {
   canSignDiary,
@@ -54,6 +55,7 @@ function SiteDiary({
   const [record, setRecord] = useState<DiaryRecord | null>(null);
   const [loadedDate, setLoadedDate] = useState("");
   const [loading, setLoading] = useState(true);
+  const [handoverRevision, setHandoverRevision] = useState(0);
   const [saving, setSaving] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [message, setMessage] = useState("");
@@ -170,6 +172,7 @@ function SiteDiary({
         setError("Save not confirmed. Review the latest record before trying again.");
       }
     } finally {
+      setHandoverRevision((value) => value + 1);
       lock.current = false;
       if (mounted.current) setSaving(false);
     }
@@ -184,6 +187,11 @@ function SiteDiary({
           Record actual checks, unusual events and corrective action for this premises.
         </p>
       </header>
+      <DiaryHandovers
+        organizationId={organizationId}
+        locationId={locationId}
+        revision={handoverRevision}
+      />
       {canReadRoutines && validDiaryDate(date, today) && (
         <DiaryRoutineEvidence
           key={date}

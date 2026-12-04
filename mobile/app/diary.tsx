@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { supabase } from "@/lib/supabase";
 import { useSession } from "@/lib/session";
+import DiaryHandovers from "@/components/DiaryHandovers";
 import { operationalDate } from "@/lib/operational-day";
 import {
   DIARY_FIELDS,
@@ -61,6 +62,7 @@ function SiteDiary({
   const [record, setRecord] = useState<DiaryRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [available, setAvailable] = useState(false);
+  const [handoverRevision, setHandoverRevision] = useState(0);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -176,6 +178,7 @@ function SiteDiary({
         setError("Save not confirmed. Review the latest diary before retrying.");
       }
     } finally {
+      setHandoverRevision((value) => value + 1);
       writeLock.current = false;
       setSaving(false);
     }
@@ -188,6 +191,11 @@ function SiteDiary({
       <Text style={styles.help}>
         UK operational date: {date || "Loading"}. Record actual checks and corrective action.
       </Text>
+      <DiaryHandovers
+        organizationId={organizationId}
+        locationId={locationId}
+        revision={handoverRevision}
+      />
       {error && (
         <Text accessibilityRole="alert" style={styles.error}>
           {error}
