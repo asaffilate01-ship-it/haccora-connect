@@ -8,7 +8,13 @@ import {
   type HandoverFilter,
 } from "@/lib/diary-handover";
 
-type Props = { organizationId: string; locationId: string; revision: number };
+type Props = {
+  organizationId: string;
+  locationId: string;
+  revision: number;
+  onOpenDiary: (day: string) => void;
+  disabled: boolean;
+};
 
 export default function DiaryHandovers(props: Props) {
   const [open, setOpen] = useState(false);
@@ -34,7 +40,7 @@ export default function DiaryHandovers(props: Props) {
   );
 }
 
-function HandoverList({ organizationId, locationId }: Props) {
+function HandoverList({ organizationId, locationId, onOpenDiary, disabled }: Props) {
   const [history, setHistory] = useState<Awaited<ReturnType<typeof loadDiaryHandovers>> | null>(
     null,
   );
@@ -131,6 +137,15 @@ function HandoverList({ organizationId, locationId }: Props) {
                   </dd>
                 </div>
               </dl>
+              <button
+                type="button"
+                disabled={disabled}
+                className="btn-secondary mx-3 mb-3 min-h-11 px-3 text-sm"
+                aria-label={`Open diary for ${diaryDateLabel(entry.day)}`}
+                onClick={() => onOpenDiary(entry.day)}
+              >
+                Open this diary
+              </button>
             </details>
           ))}
         </>

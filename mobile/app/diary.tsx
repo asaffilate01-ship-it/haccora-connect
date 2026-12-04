@@ -1,5 +1,5 @@
 import { Redirect, useFocusEffect } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useReducer, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { supabase } from "@/lib/supabase";
 import { useSession } from "@/lib/session";
+import DiaryDraftRecovery from "@/components/DiaryDraftRecovery";
 import DiaryHandovers from "@/components/DiaryHandovers";
 import { operationalDate } from "@/lib/operational-day";
 import {
@@ -19,8 +20,10 @@ import {
   diaryLocked,
   diaryProblem,
   diaryValues,
-  draftFromDiary,
-  emptyDiary,
+  diaryEditorReducer,
+  confirmsDiaryWrite,
+  initialDiaryEditor,
+  changedDiaryFields,
   type DiaryDraft,
   type DiaryRecord,
 } from "@/lib/diary-integrity";
@@ -58,10 +61,11 @@ function SiteDiary({
   userId: string;
 }) {
   const [date, setDate] = useState("");
-  const [draft, setDraft] = useState<DiaryDraft>(emptyDiary);
-  const [record, setRecord] = useState<DiaryRecord | null>(null);
+  const [editor, dispatch] = useReducer(diaryEditorReducer, initialDiaryEditor);
+  const { draft, record, recovery } = editor;
+  const dirty = changedDiaryFields(editor).length > 0;
   const [loading, setLoading] = useState(true);
-  const [available, setAvailable] = useState(false);
+  const available = editor.ready && editor.day === date;
   const [handoverRevision, setHandoverRevision] = useState(0);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -74,7 +78,7 @@ function SiteDiary({
     const request = ++requestId.current;
     const day = operationalDate(new Date(), "Europe/London");
     setDate(day);
-    setAvailable(false);
+    dispatch({ type: "read", day });
     setLoading(true);
     setError("");
     try {
@@ -88,13 +92,10 @@ function SiteDiary({
       if (!active.current || request !== requestId.current) return;
       if (result.error) throw result.error;
       const saved = result.data as DiaryRecord | null;
-      setRecord(saved);
-      setDraft(draftFromDiary(saved));
-      setAvailable(true);
+      if (saved && saved.diary_date !== day) throw new Error("Diary date mismatch");
+      dispatch({ type: "loaded", day, record: saved });
     } catch {
       if (active.current && request === requestId.current) {
-        setRecord(null);
-        setDraft(emptyDiary);
         setError("Diary unavailable. Refresh before recording evidence.");
       }
     } finally {
@@ -115,18 +116,18 @@ function SiteDiary({
   );
 
   const readOnly = diaryLocked(record);
-  const editable = available && !saving && !readOnly;
+  const editable = available && !loading && !saving && !readOnly && !recovery;
 
   function edit(patch: Partial<DiaryDraft>) {
-    setDraft((previous) => ({ ...previous, ...patch }));
+    dispatch({ type: "edit", patch });
     setMessage("");
   }
 
   async function save() {
     if (!editable || writeLock.current || !active.current) return;
     if (date !== operationalDate(new Date(), "Europe/London")) {
-      setAvailable(false);
-      setError("The UK operational date changed. Refresh to load today's diary.");
+      await load();
+      if (active.current) setMessage("The UK diary date has changed.");
       return;
     }
     const problem = diaryProblem(draft);
@@ -166,11 +167,10 @@ function SiteDiary({
       const result = await write.select(DIARY_FIELDS).single();
       if (!active.current || request !== requestId.current) return;
       const saved = result.data as DiaryRecord | null;
-      if (result.error || !saved || saved.diary_date !== date) {
+      if (result.error || !confirmsDiaryWrite(saved, record, date, draft, null)) {
         throw new Error("Diary save not confirmed");
       }
-      setRecord(saved);
-      setDraft(draftFromDiary(saved));
+      dispatch({ type: "saved", day: date, record: saved });
       setMessage("Diary draft saved.");
     } catch {
       if (active.current && request === requestId.current) {
@@ -206,6 +206,19 @@ function SiteDiary({
           {message}
         </Text>
       )}
+      {recovery && (
+        <DiaryDraftRecovery
+          key={editor.ready ? "comparison" : "local"}
+          editor={editor}
+          onResolve={(use) => {
+            dispatch({ type: "resolve", use });
+            setError("");
+            setMessage(
+              use.length ? "Selected edits are back in your draft. Review them before saving." : "",
+            );
+          }}
+        />
+      )}
       {loading ? (
         <ActivityIndicator accessibilityLabel="Loading saved diary" />
       ) : !available ? (
@@ -215,9 +228,11 @@ function SiteDiary({
           <Text style={styles.help}>
             {readOnly
               ? "Signature recorded. This entry is read-only."
-              : record
-                ? "Saved draft"
-                : "No saved entry. Start a new draft."}
+              : dirty
+                ? "Unsaved changes"
+                : record
+                  ? "Saved draft"
+                  : "No saved entry. Start a new draft."}
           </Text>
           <View style={styles.row}>
             <Text style={styles.label}>Opening checks completed</Text>
