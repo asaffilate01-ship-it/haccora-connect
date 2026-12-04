@@ -182,8 +182,8 @@ export function receiptSources(
   }
   const found = new Set<string>();
   const sources = new Map<string, ReceiptSource>();
-  for (const value of value) {
-    const row = record(value);
+  for (const entry of value) {
+    const row = record(entry);
     if (
       row.organization_id !== scope.organizationId ||
       row.location_id !== scope.locationId ||
