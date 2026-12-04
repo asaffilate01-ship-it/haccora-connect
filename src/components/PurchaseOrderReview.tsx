@@ -292,12 +292,16 @@ export function PurchaseOrderReview({ order, canLink, canReviewReceipts, onClose
       {loading ? (
         <p className="text-sm text-muted-foreground">Checking evidence…</p>
       ) : lineError ? (
-        <p role="alert" className="text-sm text-destructive">{lineError}</p>
+        <p role="alert" className="text-sm text-destructive">
+          {lineError}
+        </p>
       ) : (
         <>
           <p className="text-xs text-muted-foreground">
             {lines.length} recorded lines.
-            {lines.length !== order.line_count ? " Declared line count differs; review required." : ""}
+            {lines.length !== order.line_count
+              ? " Declared line count differs; review required."
+              : ""}
           </p>
           {lines.length === 0 ? (
             <p className="text-sm">No recorded itemised lines. Header-only order.</p>
@@ -306,7 +310,9 @@ export function PurchaseOrderReview({ order, canLink, canReviewReceipts, onClose
               {lines.map((line) => (
                 <li className="flex flex-wrap justify-between gap-2 py-2 text-sm" key={line.id}>
                   <span>{line.description}</span>
-                  <span>{line.quantity} {line.unit} · {money(line.unit_price_eur)} per unit</span>
+                  <span>
+                    {line.quantity} {line.unit} · {money(line.unit_price_eur)} per unit
+                  </span>
                 </li>
               ))}
             </ul>
@@ -317,7 +323,9 @@ export function PurchaseOrderReview({ order, canLink, canReviewReceipts, onClose
       {!loading && (
         <>
           {linkError ? (
-            <p role="alert" className="text-sm text-destructive">{linkError}</p>
+            <p role="alert" className="text-sm text-destructive">
+              {linkError}
+            </p>
           ) : links.length === 0 ? (
             <p className="text-sm text-muted-foreground">No visible recorded associations.</p>
           ) : (
@@ -326,10 +334,15 @@ export function PurchaseOrderReview({ order, canLink, canReviewReceipts, onClose
                 <li key={link.id} className="space-y-1 py-3 text-sm">
                   {receipt ? (
                     <>
-                      <p className="font-semibold">{receipt.product} · {receipt.status}</p>
+                      <p className="font-semibold">
+                        {receipt.product} · {receipt.status}
+                      </p>
                       <p className="text-muted-foreground">
-                        Note {receipt.delivery_reference} · Lot {receipt.batch_lot || "not recorded"}
-                        {receipt.quantity !== null ? ` · ${receipt.quantity} ${receipt.unit || ""}` : ""}
+                        Note {receipt.delivery_reference} · Lot{" "}
+                        {receipt.batch_lot || "not recorded"}
+                        {receipt.quantity !== null
+                          ? ` · ${receipt.quantity} ${receipt.unit || ""}`
+                          : ""}
                       </p>
                     </>
                   ) : (
@@ -388,7 +401,8 @@ export function PurchaseOrderReview({ order, canLink, canReviewReceipts, onClose
                       <option value="">Select reviewed receipt</option>
                       {candidates.map((row) => (
                         <option key={row.id} value={row.id}>
-                          {row.product} · {row.status} · Lot {row.batch_lot || "not recorded"} · {row.id.slice(0, 8)}
+                          {row.product} · {row.status} · Lot {row.batch_lot || "not recorded"} ·{" "}
+                          {row.id.slice(0, 8)}
                         </option>
                       ))}
                     </select>
@@ -396,7 +410,9 @@ export function PurchaseOrderReview({ order, canLink, canReviewReceipts, onClose
                   {chosen && (
                     <p className="text-sm">
                       {chosen.product} · {chosen.status} ·{" "}
-                      {chosen.quantity === null ? "Quantity not recorded" : `${chosen.quantity} ${chosen.unit || ""}`}
+                      {chosen.quantity === null
+                        ? "Quantity not recorded"
+                        : `${chosen.quantity} ${chosen.unit || ""}`}
                     </p>
                   )}
                   <label className="flex items-start gap-2 text-sm">
@@ -421,7 +437,11 @@ export function PurchaseOrderReview({ order, canLink, canReviewReceipts, onClose
           )}
         </>
       )}
-      {message && <p role="status" className="text-sm break-all">{message}</p>}
+      {message && (
+        <p role="status" className="text-sm break-all">
+          {message}
+        </p>
+      )}
     </section>
   );
 }
