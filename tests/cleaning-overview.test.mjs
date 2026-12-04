@@ -40,6 +40,7 @@ test("overview counts only active methods with the latest selected-day result", 
   ]);
   const overview = cleaningEvidenceOverview(methods("prep", "oven", "sink", "floor"), latest);
   assert.equal(overview.total, 4);
+  assert.equal(overview.needsReview, 1);
   assert.deepEqual(overview.counts, {
     satisfactory: 1,
     recleaned: 1,
@@ -60,6 +61,7 @@ test("queued results override displayed status without counting as confirmed", (
     new Set(["prep", "floor", "other-site"]),
   );
   assert.equal(review.counts.pending, 2);
+  assert.equal(review.needsReview, 2);
   assert.equal(review.counts.satisfactory, 0);
   assert.equal(review.counts.missing, 1);
   assert.equal(review.total, 3);

@@ -203,7 +203,7 @@ function SiteCleaning() {
               ["Satisfactory", overview.counts.satisfactory],
               ["Recleaned", overview.counts.recleaned],
               ["Latest issue", overview.counts.issue_reported],
-              ["Needs review", overview.counts.review],
+              ["Needs review", overview.needsReview],
               ["No result today", overview.counts.missing],
               ["Queued", overview.counts.pending],
             ].map(([label, count]) => (

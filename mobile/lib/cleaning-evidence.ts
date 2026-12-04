@@ -103,7 +103,8 @@ export function cleaningEvidenceOverview(
     statuses.set(task.id, status);
     counts[status] += 1;
   }
-  return { counts, statuses, total: tasks.length };
+  const needsReview = counts.issue_reported + counts.review + counts.pending;
+  return { counts, statuses, total: tasks.length, needsReview };
 }
 
 export function matchesCleaningReview(status: EvidenceStatus, filter: CleaningReviewFilter) {
