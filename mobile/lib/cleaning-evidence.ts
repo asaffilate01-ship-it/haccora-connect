@@ -49,3 +49,73 @@ export function cleaningResultLabel(result: string): string {
       return "Result needs review";
   }
 }
+
+export const cleaningReviewFilters = [
+  { id: "all", label: "All methods" },
+  { id: "attention", label: "Needs review" },
+  { id: "missing", label: "No result today" },
+  { id: "recorded", label: "Positive result recorded" },
+] as const;
+
+export type CleaningReviewFilter = (typeof cleaningReviewFilters)[number]["id"];
+type EvidenceStatus = CleaningResult | "missing" | "review" | "pending";
+
+export function cleaningEvidenceStatus(
+  completion: CleaningCompletion | undefined,
+  pending = false,
+): EvidenceStatus {
+  if (pending) return "pending";
+  if (!completion) return "missing";
+  if (
+    completion.result === "satisfactory" ||
+    completion.result === "recleaned" ||
+    completion.result === "issue_reported"
+  ) {
+    return validCleaningNote(completion.result, completion.notes ?? "")
+      ? completion.result
+      : "review";
+  }
+  return "review";
+}
+
+/** Only the selected kitchen's loaded active methods and current-day evidence.
+ * Pending device records never count as confirmed results or schedule sign-off.
+ */
+export function cleaningEvidenceOverview(
+  tasks: readonly { id: string }[],
+  latest: ReadonlyMap<string, CleaningCompletion>,
+  pendingIds: ReadonlySet<string> = new Set(),
+) {
+  const statuses = new Map<string, EvidenceStatus>();
+  const counts = {
+    satisfactory: 0,
+    recleaned: 0,
+    issue_reported: 0,
+    missing: 0,
+    review: 0,
+    pending: 0,
+  };
+  for (const task of tasks) {
+    if (!task.id.trim() || statuses.has(task.id)) {
+      throw new Error("Duplicate or invalid cleaning method");
+    }
+    const status = cleaningEvidenceStatus(latest.get(task.id), pendingIds.has(task.id));
+    statuses.set(task.id, status);
+    counts[status] += 1;
+  }
+  const needsReview = counts.issue_reported + counts.review + counts.pending;
+  return { counts, statuses, total: tasks.length, needsReview };
+}
+
+export function matchesCleaningReview(status: EvidenceStatus, filter: CleaningReviewFilter) {
+  if (filter === "all") return true;
+  if (filter === "missing") return status === "missing";
+  if (filter === "recorded") return status === "satisfactory" || status === "recleaned";
+  return status === "issue_reported" || status === "review" || status === "pending";
+}
+
+export function cleaningReviewLabel(status: EvidenceStatus): string {
+  if (status === "missing") return "No evidence recorded today";
+  if (status === "pending") return "Queued — server confirmation pending";
+  return cleaningResultLabel(status);
+}

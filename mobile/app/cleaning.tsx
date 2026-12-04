@@ -1,5 +1,5 @@
-import { Redirect } from "expo-router";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { Link, Redirect } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Pressable,
@@ -10,14 +10,18 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { enqueue } from "@/lib/offline-queue";
+import { enqueue, readCleaningQueue } from "@/lib/offline-queue";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 import { useFocusedEvidence } from "@/lib/use-focused-evidence";
 import { readEvidencePages } from "@/lib/evidence-pages";
 import { operationalDay, operationalDate } from "@/lib/operational-day";
 import {
-  cleaningResultLabel,
+  cleaningEvidenceOverview,
+  cleaningReviewFilters,
+  cleaningReviewLabel,
+  matchesCleaningReview,
+  type CleaningReviewFilter,
   latestCleaningCompletions,
   validCleaningNote,
   type CleaningCompletion,
@@ -48,13 +52,17 @@ export default function Cleaning() {
 function SiteCleaning() {
   const { session, organizationId, locationId } = useSession();
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [queued, setQueued] = useState<Record<string, string>>({});
+  const userId = session?.user.id;
   const [busy, setBusy] = useState<string | null>(null);
+  const [filter, setFilter] = useState<CleaningReviewFilter>("all");
   const lock = useRef(false);
   const load = useCallback(
     async (isCurrent: () => boolean) => {
-      if (!organizationId || !locationId) throw new Error("Workspace required");
+      if (!organizationId || !locationId || !userId) throw new Error("Workspace required");
       const period = operationalDay(new Date(), "Europe/London");
+      // Read the queue first. If sync already removed an entry, the following server read can see it.
+      const queued = await readCleaningQueue(userId, organizationId, locationId, period);
+      if (!isCurrent()) throw new Error("Cleaning request superseded");
       const [tasks, completions] = await Promise.all([
         readEvidencePages<Task>(
           (from, to) =>
@@ -89,18 +97,39 @@ function SiteCleaning() {
         ),
       ]);
       latestCleaningCompletions(completions);
-      return { tasks, completions, day: period.date };
+      return { tasks, completions, queued, day: period.date };
     },
-    [organizationId, locationId],
+    [organizationId, locationId, userId],
   );
   const { data, status, refresh } = useFocusedEvidence(load);
   const tasks = data?.tasks ?? [];
   const latest = useMemo(() => latestCleaningCompletions(data?.completions ?? []), [data]);
-  const pending = (id: string) =>
-    Boolean(queued[id] && !data?.completions.some((row) => row.idempotency_key === queued[id]));
+  const pending = (id: string) => data?.queued.has(id) ?? false;
+  const current = status === "ready" && data.day === operationalDate(new Date(), "Europe/London");
+  const overview = cleaningEvidenceOverview(tasks, latest, new Set(data?.queued.keys()));
+  const visibleTasks = tasks.filter((task) =>
+    matchesCleaningReview(overview.statuses.get(task.id) ?? "missing", filter),
+  );
+  useEffect(() => {
+    if (!data) return;
+    const checkDay = () => {
+      if (data.day !== operationalDate(new Date(), "Europe/London")) refresh();
+    };
+    const timer = setInterval(checkDay, 60_000);
+    return () => clearInterval(timer);
+  }, [data, refresh]);
 
   const complete = async (task: Task, result: CleaningResult) => {
-    if (!session || !organizationId || !locationId || !data || lock.current || pending(task.id))
+    if (
+      !session ||
+      !organizationId ||
+      !locationId ||
+      !data ||
+      status !== "ready" ||
+      !tasks.some((row) => row.id === task.id) ||
+      lock.current ||
+      pending(task.id)
+    )
       return;
     if (data.day !== operationalDate(new Date(), "Europe/London")) {
       refresh();
@@ -118,7 +147,7 @@ function SiteCleaning() {
     lock.current = true;
     setBusy(task.id);
     try {
-      const id = await enqueue("cleaning_completions", {
+      await enqueue("cleaning_completions", {
         organization_id: organizationId,
         location_id: locationId,
         task_id: task.id,
@@ -128,7 +157,6 @@ function SiteCleaning() {
         result,
         notes: note.trim() || null,
       });
-      setQueued((current) => ({ ...current, [task.id]: id }));
       setNotes((current) => ({ ...current, [task.id]: "" }));
       Alert.alert(
         "Cleaning evidence queued",
@@ -157,78 +185,136 @@ function SiteCleaning() {
       {data && <Text style={styles.intro}>{data.day} (UK date) · Selected kitchen</Text>}
       {status === "error" && (
         <Text accessibilityRole="alert" style={styles.intro}>
-          Cleaning evidence is unavailable. Pull to refresh; no empty schedule has been assumed.
+          Cleaning evidence could not be loaded. Pull to refresh or open Sync to review stored
+          entries.
         </Text>
       )}
+      {(status === "error" || (data?.queued.size ?? 0) > 0) && (
+        <Link href="/sync" style={styles.syncLink}>
+          Review device sync
+        </Link>
+      )}
       {status === "loading" && <Text style={styles.intro}>Loading cleaning evidence…</Text>}
-      {tasks.map((task) => {
-        const last = latest.get(task.id);
-        return (
-          <View key={task.id} style={styles.card}>
-            <View style={styles.top}>
-              <View style={styles.flex}>
-                <Text style={styles.cardTitle}>{task.area}</Text>
-                <Text style={styles.frequency}>{task.frequency.replace("_", " ")}</Text>
+      {current && (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Today’s evidence overview</Text>
+          <View style={styles.overview}>
+            {[
+              ["Satisfactory", overview.counts.satisfactory],
+              ["Recleaned", overview.counts.recleaned],
+              ["Latest issue", overview.counts.issue_reported],
+              ["Needs review", overview.needsReview],
+              ["No result today", overview.counts.missing],
+              ["Queued", overview.counts.pending],
+            ].map(([label, count]) => (
+              <View key={label} style={styles.metric}>
+                <Text style={styles.meta}>{label}</Text>
+                <Text style={styles.metricValue}>{count}</Text>
               </View>
-              <Text style={styles.last}>
-                {last
-                  ? new Date(last.completed_at).toLocaleTimeString("en-GB", {
-                      timeZone: "Europe/London",
-                    })
-                  : "No result today"}
-              </Text>
-            </View>
-            <Text style={styles.instruction}>{task.instruction}</Text>
-            <Text style={styles.meta}>
-              {task.chemical || "Use the approved site method"}
-              {task.contact_minutes !== null ? ` · ${task.contact_minutes} min contact time` : ""}
-              {task.colour_code ? ` · ${task.colour_code}` : ""}
-            </Text>
-            <Text style={styles.meta}>
-              {last ? cleaningResultLabel(last.result) : "No evidence recorded today"}
-            </Text>
-            {last?.notes && <Text style={styles.meta}>{last.notes}</Text>}
-            {pending(task.id) && (
-              <Text style={styles.meta}>
-                Queued — server confirmation pending. Refresh after sync.
-              </Text>
-            )}
-            <TextInput
-              accessibilityLabel="Actual cleaning outcome or corrective action"
-              maxLength={2000}
-              editable={!busy && !pending(task.id)}
-              style={styles.input}
-              value={notes[task.id] || ""}
-              onChangeText={(value) => setNotes((current) => ({ ...current, [task.id]: value }))}
-              placeholder="Note or corrective action"
-            />
-            <View style={styles.actions}>
-              <Pressable
-                disabled={!!busy || pending(task.id) || status !== "ready"}
-                style={styles.done}
-                onPress={() => void complete(task, "satisfactory")}
-              >
-                <Text style={styles.doneText}>{busy === task.id ? "Saving…" : "Satisfactory"}</Text>
-              </Pressable>
-              <Pressable
-                disabled={!!busy || pending(task.id) || status !== "ready"}
-                style={styles.issue}
-                onPress={() => void complete(task, "recleaned")}
-              >
-                <Text style={styles.issueText}>Recleaned</Text>
-              </Pressable>
-              <Pressable
-                disabled={!!busy || pending(task.id) || status !== "ready"}
-                style={styles.issue}
-                onPress={() => void complete(task, "issue_reported")}
-              >
-                <Text style={styles.issueText}>Report issue</Text>
-              </Pressable>
-            </View>
+            ))}
           </View>
-        );
-      })}
-      {status === "ready" && tasks.length === 0 && (
+          <View style={styles.actions}>
+            {cleaningReviewFilters.map((item) => (
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: filter === item.id }}
+                style={[styles.filter, filter === item.id && styles.selectedFilter]}
+                onPress={() => setFilter(item.id)}
+              >
+                <Text style={styles.filterText}>{item.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={styles.meta} accessibilityLiveRegion="polite">
+            Showing {visibleTasks.length} of {overview.total} active methods. Latest results are not
+            schedule sign-off or closure of corrective actions.
+          </Text>
+        </View>
+      )}
+      {status === "ready" && !current && (
+        <Text accessibilityRole="alert" style={styles.intro}>
+          UK operating day changed. Pull to refresh before reviewing or recording.
+        </Text>
+      )}
+      {current &&
+        visibleTasks.map((task) => {
+          const last = latest.get(task.id);
+          return (
+            <View key={task.id} style={styles.card}>
+              <View style={styles.top}>
+                <View style={styles.flex}>
+                  <Text style={styles.cardTitle}>{task.area}</Text>
+                  <Text style={styles.frequency}>{task.frequency.replace("_", " ")}</Text>
+                </View>
+                <Text style={styles.last}>
+                  {last
+                    ? new Date(last.completed_at).toLocaleTimeString("en-GB", {
+                        timeZone: "Europe/London",
+                      })
+                    : "No result today"}
+                </Text>
+              </View>
+              <Text style={styles.instruction}>{task.instruction}</Text>
+              <Text style={styles.meta}>
+                {task.chemical || "Use the approved site method"}
+                {task.contact_minutes !== null ? ` · ${task.contact_minutes} min contact time` : ""}
+                {task.colour_code ? ` · ${task.colour_code}` : ""}
+              </Text>
+              <Text style={styles.meta}>
+                {cleaningReviewLabel(overview.statuses.get(task.id) ?? "missing")}
+              </Text>
+              {last?.notes && <Text style={styles.meta}>Last recorded note: {last.notes}</Text>}
+              {pending(task.id) && (
+                <Text style={styles.meta}>
+                  {data.queued.get(task.id) === "conflict"
+                    ? "Conflicting record. Review this entry in Sync."
+                    : data.queued.get(task.id) === "failed"
+                      ? "Upload failed. The entry is stored on this device for retry."
+                      : "Stored on this device. Refresh after sync."}
+                </Text>
+              )}
+              <TextInput
+                accessibilityLabel="Actual cleaning outcome or corrective action"
+                maxLength={2000}
+                editable={current && !busy && !pending(task.id)}
+                style={styles.input}
+                value={notes[task.id] || ""}
+                onChangeText={(value) => setNotes((current) => ({ ...current, [task.id]: value }))}
+                placeholder="Note or corrective action"
+              />
+              <View style={styles.actions}>
+                <Pressable
+                  disabled={!!busy || pending(task.id) || !current}
+                  style={styles.done}
+                  onPress={() => void complete(task, "satisfactory")}
+                >
+                  <Text style={styles.doneText}>
+                    {busy === task.id ? "Saving…" : "Satisfactory"}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  disabled={!!busy || pending(task.id) || !current}
+                  style={styles.issue}
+                  onPress={() => void complete(task, "recleaned")}
+                >
+                  <Text style={styles.issueText}>Recleaned</Text>
+                </Pressable>
+                <Pressable
+                  disabled={!!busy || pending(task.id) || !current}
+                  style={styles.issue}
+                  onPress={() => void complete(task, "issue_reported")}
+                >
+                  <Text style={styles.issueText}>Report issue</Text>
+                </Pressable>
+              </View>
+            </View>
+          );
+        })}
+      {current && tasks.length > 0 && visibleTasks.length === 0 && (
+        <Text style={styles.intro}>No methods match this review filter.</Text>
+      )}
+      {current && tasks.length === 0 && (
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>No cleaning schedule yet</Text>
           <Text style={styles.emptyText}>
@@ -241,6 +327,7 @@ function SiteCleaning() {
 }
 
 const styles = StyleSheet.create({
+  syncLink: { color: "#8a1023", paddingVertical: 12, fontWeight: "700" },
   page: { gap: 12, padding: 18, paddingBottom: 90 },
   eyebrow: { color: "#c8102e", fontSize: 10, fontWeight: "900", letterSpacing: 1.8 },
   title: { fontSize: 22, fontWeight: "800" },
@@ -275,6 +362,26 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  overview: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  metric: {
+    flexBasis: "46%",
+    flexGrow: 1,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: "#e1e1e1",
+    padding: 10,
+  },
+  metricValue: { fontSize: 22, fontWeight: "800" },
+  filter: {
+    minHeight: 44,
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "#ddd",
+    borderRadius: 9,
+    paddingHorizontal: 10,
+  },
+  selectedFilter: { borderColor: "#b42318", backgroundColor: "#fef2f2" },
+  filterText: { fontSize: 12, fontWeight: "700", color: "#333" },
   done: {
     alignItems: "center",
     backgroundColor: "#176b3a",
