@@ -5,6 +5,8 @@ import { readEvidencePages } from "@/lib/evidence-pages";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { DishbeeOrderReconciliation } from "@/components/traceability/DishbeeOrderReconciliation";
+import { BatchRotationReview } from "@/components/traceability/BatchRotationReview";
+import type { RotationLot } from "@/lib/batch-rotation";
 
 export const Route = createFileRoute("/app/traceability")({ component: TraceabilityPage });
 
@@ -20,17 +22,7 @@ type Receipt = {
   unit: string | null;
   use_by: string | null;
 };
-type Batch = {
-  id: string;
-  ingredient_id: string;
-  supplier_name: string;
-  product_name: string;
-  batch_code: string;
-  delivery_reference: string;
-  received_at: string;
-  use_by: string | null;
-  status: "available" | "quarantined";
-};
+type Batch = RotationLot;
 type Allocation = {
   id: string;
   batch_id: string;
@@ -149,7 +141,7 @@ function SiteTraceability() {
               (supabase as any)
                 .from("traceability_batches")
                 .select(
-                  "id,ingredient_id,supplier_name,product_name,batch_code,delivery_reference,received_at,use_by,status",
+                  "id,organization_id,location_id,ingredient_id,supplier_name,product_name,batch_code,delivery_reference,received_at,use_by,status",
                   { count: "exact" },
                 )
                 .eq("organization_id", organizationId)
@@ -206,6 +198,9 @@ function SiteTraceability() {
       if (!current()) return;
       setIngredients(ingredientRows);
       setReceipts(receiptRows);
+      if (batchRows.some((row) => row.organization_id !== organizationId || row.location_id !== locationId)) {
+        throw new Error("Batch evidence scope not confirmed");
+      }
       setBatches(batchRows);
       setAllocations(allocationRows);
       setRecalls(recallRows);
@@ -233,6 +228,7 @@ function SiteTraceability() {
     void load();
     return () => {
       mounted.current = false;
+      request.current += 1;
     };
   }, [load]);
 
@@ -487,6 +483,22 @@ function SiteTraceability() {
             <Metric label="Manual order allocations" value={allocations.length} />
           </section>
 
+          <BatchRotationReview
+            organizationId={organizationId!}
+            locationId={locationId!}
+            lots={batches}
+            ingredients={ingredients}
+            disabled={saving || loading}
+            onInspect={(id) => {
+              if (id !== selectedBatch) {
+                const dirty = orderRef || orderItem || orderNote || orderOccurredAt || holdReason || recallId || portions !== "1";
+                if (dirty && !window.confirm("Discard the unsaved order or hold details before switching lots?")) return;
+                chooseBatch(id);
+              }
+              document.getElementById("lot-investigation")?.scrollIntoView({ block: "start" });
+            }}
+          />
+
           <section className="grid gap-4 xl:grid-cols-2">
             <div className="surface p-5 space-y-3">
               <h2 className="text-lg font-bold flex items-center gap-2">
@@ -613,7 +625,7 @@ function SiteTraceability() {
             </div>
           </section>
 
-          <section className="surface p-5 space-y-4">
+          <section id="lot-investigation" className="surface p-5 space-y-4 scroll-mt-20">
             <h2 className="text-lg font-bold flex items-center gap-2">
               <ShieldAlert size={19} /> 3. Investigate exposure and hold a lot
             </h2>
