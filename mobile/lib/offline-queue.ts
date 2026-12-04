@@ -170,6 +170,22 @@ export async function flush(organizationId?: string) {
           remaining.push(job);
           continue;
         }
+        // Site-bound evidence waits for the workspace in which it was recorded.
+        if (
+          (job.table === "goods_in_logs" || job.table === "cleaning_completions") &&
+          (!job.payload.location_id || workspace.location_id !== job.payload.location_id)
+        ) {
+          remaining.push(job);
+          continue;
+        }
+        if (
+          job.table === "goods_in_logs" &&
+          (!Array.isArray(workspace.action_permissions) ||
+            !workspace.action_permissions.includes("purchasing.receive"))
+        ) {
+          remaining.push(job);
+          continue;
+        }
         const { data: current, error: currentError } = await supabase.auth.getSession();
         if (currentError || current.session?.user.id !== data.session.user.id) {
           remaining.push(job);
@@ -232,6 +248,47 @@ export type QueuedEvidenceSummary = {
   state: "pending" | "failed" | "conflict";
 };
 
+function queueState(job: Job): QueuedEvidenceSummary["state"] {
+  if (job.lastError === "Conflict requires record verification") return "conflict";
+  return job.lastError ? "failed" : "pending";
+}
+
+/** Return only the task and sync state needed for the current kitchen's daily review. */
+export async function readCleaningQueue(
+  userId: string,
+  organizationId: string,
+  locationId: string,
+  period: { start: string; end: string },
+) {
+  return withQueueLock(async () => {
+    const states = new Map<string, QueuedEvidenceSummary["state"]>();
+    if (Platform.OS === "web") return states;
+    const { data, error } = await supabase.auth.getSession();
+    if (error || data.session?.user.id !== userId) throw new Error("Cleaning account changed");
+    const start = Date.parse(period.start);
+    const end = Date.parse(period.end);
+    for (const job of await read()) {
+      const row = job.payload;
+      if (
+        job.table !== "cleaning_completions" ||
+        ownerOf(job) !== userId ||
+        row.organization_id !== organizationId ||
+        row.location_id !== locationId
+      )
+        continue;
+      const time = typeof row.completed_at === "string" ? Date.parse(row.completed_at) : NaN;
+      if (!Number.isFinite(time) || typeof row.task_id !== "string" || !row.task_id.trim())
+        throw new Error("Queued cleaning evidence requires recovery");
+      if (time < start || time >= end) continue;
+      const state = queueState(job);
+      const previous = states.get(row.task_id);
+      if (!previous || state === "conflict" || (state === "failed" && previous === "pending"))
+        states.set(row.task_id, state);
+    }
+    return states;
+  });
+}
+
 /** Metadata only: no evidence payloads or raw provider errors leave the queue. */
 export async function listQueuedEvidence(organizationId: string): Promise<QueuedEvidenceSummary[]> {
   return withQueueLock(async () => {
@@ -246,12 +303,7 @@ export async function listQueuedEvidence(organizationId: string): Promise<Queued
         table: job.table,
         queuedAt: job.queuedAt,
         attempts: job.attempts,
-        state:
-          job.lastError === "Conflict requires record verification"
-            ? "conflict"
-            : job.lastError
-              ? "failed"
-              : "pending",
+        state: queueState(job),
       }));
   });
 }

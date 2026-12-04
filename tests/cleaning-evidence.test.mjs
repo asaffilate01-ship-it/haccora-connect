@@ -65,6 +65,6 @@ test("both clients use selected-site evidence, UK day boundaries and confirmed r
   assert.match(web, /if \(error \|\| !data\?\.id\)/);
   const native = await read("mobile/app/cleaning.tsx");
   assert.match(native, /useFocusedEvidence\(load\)/);
-  assert.match(native, /row.idempotency_key === queued\[id\]/);
+  assert.match(native, /readCleaningQueue\(userId, organizationId, locationId, period\)/);
   assert.match(native, /Cleaning evidence queued/);
 });

@@ -23,6 +23,7 @@ function queueHarness() {
     inserted = [];
   let user = "A",
     selectedOrg = null,
+    selectedSite = "site-a",
     role = "staff",
     serviceStatus = "active",
     contextError = false,
@@ -75,6 +76,7 @@ function queueHarness() {
               ? null
               : {
                   organization_id: selectedOrg ?? "org-" + user,
+                  location_id: selectedSite,
                   role,
                   membership_status: "active",
                   service_status: serviceStatus,
@@ -99,6 +101,10 @@ function queueHarness() {
     inserted,
     setUser: (v) => {
       user = v;
+    },
+    reopen: () => load("mobile/lib/offline-queue.ts", (name) => modules[name]),
+    selectSite: (v) => {
+      selectedSite = v;
     },
     selectOrg: (v) => {
       selectedOrg = v;
@@ -463,4 +469,50 @@ test("organisation switching during a batch stops subsequent mismatched uploads"
   await h.api.flush();
   assert.equal(h.inserted.length, 1);
   assert.equal((await h.api.getQueueStatus("org-A")).pending, 1);
+});
+
+test("reopening cleaning restores only the signed-in user's kitchen and UK-day queue", async () => {
+  const h = queueHarness();
+  const period = { start: "2026-10-24T23:00:00.000Z", end: "2026-10-26T00:00:00.000Z" };
+  const entry = {
+    organization_id: "org-A",
+    location_id: "site-a",
+    completed_by: "A",
+    task_id: "prep",
+    completed_at: "2026-10-25T23:40:00Z",
+    notes: "Private cleaning details",
+  };
+  for (const patch of [
+    {},
+    { task_id: "old", completed_at: "2026-10-24T22:59:59Z" },
+    { task_id: "later", completed_at: period.end },
+    { task_id: "elsewhere", location_id: "site-b" },
+    { task_id: "other-org", organization_id: "org-B" },
+  ]) {
+    await h.api.enqueue("cleaning_completions", { ...entry, ...patch });
+  }
+  await h.api.flush();
+  h.setUser("B");
+  await h.api.enqueue("cleaning_completions", { ...entry, completed_by: "B", task_id: "coworker" });
+  await h.api.flush();
+  const fresh = h.reopen();
+  await assert.rejects(fresh.readCleaningQueue("A", "org-A", "site-a", period));
+  h.setUser("A");
+  const read = () => fresh.readCleaningQueue("A", "org-A", "site-a", period);
+  assert.deepEqual(Object.fromEntries(await read()), { prep: "pending" });
+  h.selectSite("site-c");
+  h.online();
+  await fresh.flush();
+  assert.equal(h.inserted.length, 0);
+  h.selectSite("site-a");
+  h.upload(async () => ({ error: { code: "network" } }));
+  await fresh.flush();
+  assert.deepEqual(Object.fromEntries(await read()), { prep: "failed" });
+  h.upload(async () => ({ error: { code: "23505" } }));
+  await fresh.flush();
+  assert.deepEqual(Object.fromEntries(await read()), { prep: "conflict" });
+  h.upload(async () => ({ error: null }));
+  await fresh.flush();
+  assert.equal((await read()).size, 0);
+  assert.equal((await fresh.readCleaningQueue("A", "org-A", "site-b", period)).size, 1);
 });

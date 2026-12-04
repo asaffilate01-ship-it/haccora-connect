@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { scheduledReminderPayload } from "../supabase/functions/_shared/scheduled-reminder-policy.mjs";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 const migration = await read("../supabase/migrations/20260806008000_qr_asset_history.sql");
@@ -53,8 +54,11 @@ test("native camera validates labels and queues history offline", () => {
 
 test("equipment service dates produce multichannel due reminders", () => {
   assert.match(notifications, /equipment_service_due/);
-  assert.match(notifications, /Equipment check or service is due/);
-  assert.match(notifications, /nativeRoute: "\/assets"/);
+  assert.match(notifications, /scheduledReminderPayload\(job\.template, job\.channel\)/);
+  const payload = scheduledReminderPayload("equipment_service_due", "push");
+  assert.equal(payload.title, "Equipment check or service is due");
+  assert.equal(payload.nativeRoute, "/assets");
+  assert.equal(payload.route, "/app/assets");
 });
 
 test("equipment master data and history are role and location scoped in RLS", () => {

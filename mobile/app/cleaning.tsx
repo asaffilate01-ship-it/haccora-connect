@@ -1,4 +1,4 @@
-import { Redirect } from "expo-router";
+import { Link, Redirect } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
@@ -10,7 +10,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { enqueue } from "@/lib/offline-queue";
+import { enqueue, readCleaningQueue } from "@/lib/offline-queue";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 import { useFocusedEvidence } from "@/lib/use-focused-evidence";
@@ -52,14 +52,17 @@ export default function Cleaning() {
 function SiteCleaning() {
   const { session, organizationId, locationId } = useSession();
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [queued, setQueued] = useState<Record<string, string>>({});
+  const userId = session?.user.id;
   const [busy, setBusy] = useState<string | null>(null);
   const [filter, setFilter] = useState<CleaningReviewFilter>("all");
   const lock = useRef(false);
   const load = useCallback(
     async (isCurrent: () => boolean) => {
-      if (!organizationId || !locationId) throw new Error("Workspace required");
+      if (!organizationId || !locationId || !userId) throw new Error("Workspace required");
       const period = operationalDay(new Date(), "Europe/London");
+      // Read the queue first. If sync already removed an entry, the following server read can see it.
+      const queued = await readCleaningQueue(userId, organizationId, locationId, period);
+      if (!isCurrent()) throw new Error("Cleaning request superseded");
       const [tasks, completions] = await Promise.all([
         readEvidencePages<Task>(
           (from, to) =>
@@ -94,36 +97,16 @@ function SiteCleaning() {
         ),
       ]);
       latestCleaningCompletions(completions);
-      return { tasks, completions, day: period.date };
+      return { tasks, completions, queued, day: period.date };
     },
-    [organizationId, locationId],
+    [organizationId, locationId, userId],
   );
   const { data, status, refresh } = useFocusedEvidence(load);
   const tasks = data?.tasks ?? [];
   const latest = useMemo(() => latestCleaningCompletions(data?.completions ?? []), [data]);
-  const pending = (id: string) =>
-    Boolean(
-      queued[id] &&
-      !data?.completions.some((row) => row.task_id === id && row.idempotency_key === queued[id]),
-    );
-  useEffect(() => {
-    if (!data) return;
-    setQueued((previous) => {
-      const confirmed = Object.entries(previous).filter(([id, key]) =>
-        data.completions.some((row) => row.task_id === id && row.idempotency_key === key),
-      );
-      if (!confirmed.length) return previous;
-      const next = { ...previous };
-      for (const [id] of confirmed) delete next[id];
-      return next;
-    });
-  }, [data]);
+  const pending = (id: string) => data?.queued.has(id) ?? false;
   const current = status === "ready" && data.day === operationalDate(new Date(), "Europe/London");
-  const overview = cleaningEvidenceOverview(
-    tasks,
-    latest,
-    new Set(tasks.filter((task) => pending(task.id)).map((task) => task.id)),
-  );
+  const overview = cleaningEvidenceOverview(tasks, latest, new Set(data?.queued.keys()));
   const visibleTasks = tasks.filter((task) =>
     matchesCleaningReview(overview.statuses.get(task.id) ?? "missing", filter),
   );
@@ -164,7 +147,7 @@ function SiteCleaning() {
     lock.current = true;
     setBusy(task.id);
     try {
-      const id = await enqueue("cleaning_completions", {
+      await enqueue("cleaning_completions", {
         organization_id: organizationId,
         location_id: locationId,
         task_id: task.id,
@@ -174,7 +157,6 @@ function SiteCleaning() {
         result,
         notes: note.trim() || null,
       });
-      setQueued((current) => ({ ...current, [task.id]: id }));
       setNotes((current) => ({ ...current, [task.id]: "" }));
       Alert.alert(
         "Cleaning evidence queued",
@@ -203,8 +185,14 @@ function SiteCleaning() {
       {data && <Text style={styles.intro}>{data.day} (UK date) · Selected kitchen</Text>}
       {status === "error" && (
         <Text accessibilityRole="alert" style={styles.intro}>
-          Cleaning evidence is unavailable. Pull to refresh; no empty schedule has been assumed.
+          Cleaning evidence could not be loaded. Pull to refresh or open Sync to review stored
+          entries.
         </Text>
+      )}
+      {(status === "error" || (data?.queued.size ?? 0) > 0) && (
+        <Link href="/sync" style={styles.syncLink}>
+          Review device sync
+        </Link>
       )}
       {status === "loading" && <Text style={styles.intro}>Loading cleaning evidence…</Text>}
       {current && (
@@ -239,8 +227,8 @@ function SiteCleaning() {
             ))}
           </View>
           <Text style={styles.meta} accessibilityLiveRegion="polite">
-            Showing {visibleTasks.length} of {overview.total} active methods. Latest results are
-            not schedule sign-off or closure of corrective actions.
+            Showing {visibleTasks.length} of {overview.total} active methods. Latest results are not
+            schedule sign-off or closure of corrective actions.
           </Text>
         </View>
       )}
@@ -276,10 +264,14 @@ function SiteCleaning() {
               <Text style={styles.meta}>
                 {cleaningReviewLabel(overview.statuses.get(task.id) ?? "missing")}
               </Text>
-              {last?.notes && <Text style={styles.meta}>{last.notes}</Text>}
+              {last?.notes && <Text style={styles.meta}>Last recorded note: {last.notes}</Text>}
               {pending(task.id) && (
                 <Text style={styles.meta}>
-                  Queued — server confirmation pending. Refresh after sync.
+                  {data.queued.get(task.id) === "conflict"
+                    ? "Conflicting record. Review this entry in Sync."
+                    : data.queued.get(task.id) === "failed"
+                      ? "Upload failed. The entry is stored on this device for retry."
+                      : "Stored on this device. Refresh after sync."}
                 </Text>
               )}
               <TextInput
@@ -297,7 +289,9 @@ function SiteCleaning() {
                   style={styles.done}
                   onPress={() => void complete(task, "satisfactory")}
                 >
-                  <Text style={styles.doneText}>{busy === task.id ? "Saving…" : "Satisfactory"}</Text>
+                  <Text style={styles.doneText}>
+                    {busy === task.id ? "Saving…" : "Satisfactory"}
+                  </Text>
                 </Pressable>
                 <Pressable
                   disabled={!!busy || pending(task.id) || !current}
@@ -333,6 +327,7 @@ function SiteCleaning() {
 }
 
 const styles = StyleSheet.create({
+  syncLink: { color: "#8a1023", paddingVertical: 12, fontWeight: "700" },
   page: { gap: 12, padding: 18, paddingBottom: 90 },
   eyebrow: { color: "#c8102e", fontSize: 10, fontWeight: "900", letterSpacing: 1.8 },
   title: { fontSize: 22, fontWeight: "800" },

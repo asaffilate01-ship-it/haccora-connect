@@ -4,7 +4,10 @@ import { readFile } from "node:fs/promises";
 import ts from "typescript";
 
 const source = await readFile(new URL("../src/lib/cleaning-evidence.ts", import.meta.url), "utf8");
-const native = await readFile(new URL("../mobile/lib/cleaning-evidence.ts", import.meta.url), "utf8");
+const native = await readFile(
+  new URL("../mobile/lib/cleaning-evidence.ts", import.meta.url),
+  "utf8",
+);
 assert.equal(native, source);
 const code = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
