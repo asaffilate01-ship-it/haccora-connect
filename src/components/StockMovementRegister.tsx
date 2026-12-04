@@ -392,7 +392,7 @@ export function StockMovementRegister({
           ) : (
             <ul className="divide-y divide-border">
               {review.rows.map((row) => {
-                const source = row.reference_id ? review.sources.get(row.reference_id) : undefined;
+                const source = review.sources.get(row.id);
                 const legacy = row.balance_after === null;
                 return (
                   <li key={row.id} className="space-y-2 py-4">
