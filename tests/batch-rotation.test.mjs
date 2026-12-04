@@ -40,14 +40,10 @@ test("rotation isolates held, expired, invalid and missing dates from dated lots
     { ...lot, id: "today", use_by: today },
   ]);
   assert.deepEqual(ids(rows), ["held", "past", "invalid", "missing", "today", "a"]);
-  assert.deepEqual(rows.map((row) => row.band), [
-    "held",
-    "expired",
-    "date-review",
-    "undated",
-    "soon",
-    "dated",
-  ]);
+  assert.deepEqual(
+    rows.map((row) => row.band),
+    ["held", "expired", "date-review", "undated", "soon", "dated"],
+  );
   assert.equal(rows[4].days, 0);
 });
 
