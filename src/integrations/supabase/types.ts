@@ -4336,6 +4336,58 @@ export type Database = {
           },
         ]
       }
+      purchase_order_receipt_links: {
+        Row: {
+          id: string
+          organization_id: string
+          location_id: string
+          purchase_order_id: string
+          receipt_id: string
+          linked_by: string
+          linked_at: string
+        }
+        Insert: {
+          id?: string
+          organization_id: string
+          location_id: string
+          purchase_order_id: string
+          receipt_id: string
+          linked_by: string
+          linked_at?: string
+        }
+        Update: {
+          id?: string
+          organization_id?: string
+          location_id?: string
+          purchase_order_id?: string
+          receipt_id?: string
+          linked_by?: string
+          linked_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_order_receipt_links_purchase_order_id_organization_id_fkey"
+            columns: ["purchase_order_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_orders"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "purchase_order_receipt_links_receipt_id_fkey"
+            columns: ["receipt_id"]
+            isOneToOne: true
+            referencedRelation: "goods_in_logs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_order_receipt_links_location_id_organization_id_fkey"
+            columns: ["location_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id", "organization_id"]
+          },
+        ]
+      }
       purchase_orders: {
         Row: {
           created_at: string
@@ -7744,6 +7796,14 @@ export type Database = {
       }
       tenant_capacity_changes_allowed: {
         Args: { p_organization_id: string }
+        Returns: boolean
+      }
+      link_purchase_order_receipt: {
+        Args: { p_confirm: boolean; p_order_id: string; p_receipt_id: string }
+        Returns: Json
+      }
+      purchase_order_site_permission: {
+        Args: { p_action: string; p_location: string; p_organization: string }
         Returns: boolean
       }
       post_goods_in_to_stock: {
