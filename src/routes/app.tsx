@@ -525,7 +525,7 @@ function AppShell() {
       <ExperienceController />
 
       <div className="flex-1 flex min-h-0">
-        <aside className="hidden md:flex w-64 shrink-0 flex-col border-r border-border bg-card">
+        <aside className="hidden xl:flex w-64 shrink-0 flex-col border-r border-border bg-card">
           <div className="px-5 h-[4.5rem] flex items-center gap-3 border-b border-border">
             <BrandLogoImage className="h-11 w-auto" />
             <div className="leading-tight min-w-0">
@@ -683,7 +683,7 @@ function AppShell() {
             {/* Search trigger */}
             <button
               onClick={openPalette}
-              className="hidden md:flex items-center gap-2 flex-1 max-w-md mx-8 rounded-full border border-border bg-card px-3.5 py-1.5 text-sm text-muted-foreground hover:bg-secondary transition"
+              className="hidden xl:flex items-center gap-2 flex-1 min-w-0 max-w-md mx-4 rounded-full border border-border bg-card px-3.5 py-1.5 text-sm text-muted-foreground hover:bg-secondary transition"
             >
               <Search size={14} />
               <span className="flex-1 text-left">{t("nav.search")}</span>
@@ -696,7 +696,7 @@ function AppShell() {
               {/* Mobile search */}
               <button
                 onClick={openPalette}
-                className="md:hidden inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card active:scale-95 transition"
+                className="xl:hidden inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card active:scale-95 transition"
                 aria-label={t("nav.search")}
               >
                 <Search size={16} />
@@ -886,7 +886,7 @@ function AppShell() {
             </div>
           )}
 
-          <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 pb-tabbar md:pb-0">
+          <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 pb-tabbar xl:pb-0">
             {routeDenied ? (
               <p role="status" className="p-5 text-sm text-muted-foreground">
                 This tool is not available to your role. Returning to your workspace.
@@ -996,7 +996,7 @@ function MobileBottomNav({
     <>
       <nav
         aria-label="Primary"
-        className="md:hidden fixed inset-x-0 bottom-0 z-40 grid touch-native border-t border-border bg-card/95 backdrop-blur-md pb-safe shadow-[0_-6px_24px_-12px_rgba(0,0,0,0.25)]"
+        className="xl:hidden fixed inset-x-0 bottom-0 z-40 grid touch-native border-t border-border bg-card/95 backdrop-blur-md pb-safe shadow-[0_-6px_24px_-12px_rgba(0,0,0,0.25)]"
         style={{ gridTemplateColumns: `repeat(${pinned.length + 1}, minmax(0, 1fr))` }}
       >
         {pinned.map(({ to, icon: Icon, key, exact }) => {
@@ -1051,12 +1051,12 @@ function MobileBottomNav({
 
       {moreOpen && (
         <div
-          className="md:hidden fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm"
+          className="xl:hidden fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm"
           onClick={() => setMoreOpen(false)}
           role="presentation"
         >
           <div
-            className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto overscroll-contain rounded-t-3xl bg-card border-t border-border pb-safe touch-native shadow-2xl"
+            className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-3xl bg-card border-t border-border pb-safe touch-native shadow-2xl"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
@@ -1083,7 +1083,7 @@ function MobileBottomNav({
                   <div className="px-2 pb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
                     {t(g.labelKey)}
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {g.items.map(({ to, icon: Icon, key, exact }) => {
                       const active = isWorkspaceRoute(pathname, to, exact);
                       return (
