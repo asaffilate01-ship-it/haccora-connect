@@ -88,7 +88,11 @@ test("mixed units and currencies are never combined into misleading totals", () 
   assert.equal(summary.recordedGbp, 3);
   assert.equal(summary.priced, 3);
   assert.equal(summary.unpriced, 3);
-  assert.deepEqual(summary.units, [["kg", 5.5], ["litre", 3], ["portions", 4]]);
+  assert.deepEqual(summary.units, [
+    ["kg", 5.5],
+    ["litre", 3],
+    ["portions", 4],
+  ]);
   assert.equal(summary.reasons[0].reason, "Over-prep");
   assert.equal(summary.reasons[0].cost, 2.35);
   assert.equal(recordedGbp(rows[3]), null);
