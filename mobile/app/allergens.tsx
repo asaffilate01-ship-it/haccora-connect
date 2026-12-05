@@ -3,40 +3,10 @@ import { useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { supabase } from "@/lib/supabase";
 import { readEvidencePages } from "@/lib/evidence-pages";
+import { ALLERGENS, describeAllergenEvidence, matchesAllergenFilter } from "@/lib/allergen-lookup";
 import { useSession } from "@/lib/session";
 import { useFocusedEvidence } from "@/lib/use-focused-evidence";
 
-const ALLERGENS = [
-  "gluten",
-  "crustaceans",
-  "egg",
-  "fish",
-  "peanut",
-  "soya",
-  "milk",
-  "tree nuts",
-  "celery",
-  "mustard",
-  "sesame",
-  "sulphites",
-  "lupin",
-  "molluscs",
-];
-const aliases: Record<string, string> = {
-  "cereals containing gluten": "gluten",
-  crustacean: "crustaceans",
-  crust: "crustaceans",
-  eggs: "egg",
-  peanuts: "peanut",
-  soy: "soya",
-  soybean: "soya",
-  nuts: "tree nuts",
-  nut: "tree nuts",
-  "sulphur dioxide and sulphites": "sulphites",
-  sulphite: "sulphites",
-  sulph: "sulphites",
-  mollusc: "molluscs",
-};
 type Recipe = {
   id: string;
   name: string;
@@ -44,11 +14,6 @@ type Recipe = {
   allergens: unknown;
   flagged: boolean;
 };
-const normalise = (value: string) => {
-  const key = value.toLowerCase().trim();
-  return Object.prototype.hasOwnProperty.call(aliases, key) ? aliases[key] : key;
-};
-
 export default function Allergens() {
   const workspace = useSession();
   const { session, workspaceReady, loading, role, serviceStatus } = workspace;
@@ -74,6 +39,8 @@ type SiteScope = { organizationId: string; locationId: string };
 
 function SiteAllergens({ organizationId, locationId }: SiteScope) {
   const [query, setQuery] = useState("");
+  const [allergen, setAllergen] = useState("");
+  const [reviewOnly, setReviewOnly] = useState(false);
   const load = useCallback(
     (isCurrent: () => boolean) =>
       readEvidencePages<Recipe>(
@@ -96,9 +63,12 @@ function SiteAllergens({ organizationId, locationId }: SiteScope) {
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return (data ?? []).filter((row) => {
       const haystack = `${row.name} ${row.category ?? ""}`.toLowerCase();
-      return terms.every((term) => haystack.includes(term));
+      return (
+        terms.every((term) => haystack.includes(term)) &&
+        matchesAllergenFilter(row, allergen, reviewOnly)
+      );
     });
-  }, [query, data]);
+  }, [query, data, allergen, reviewOnly]);
 
   return (
     <FlatList
@@ -124,6 +94,33 @@ function SiteAllergens({ organizationId, locationId }: SiteScope) {
             placeholder="Search dish or category"
             returnKeyType="search"
           />
+          <Text style={styles.filterTitle}>Filter recorded allergens</Text>
+          <View style={styles.filters}>
+            {["", ...ALLERGENS].map((value) => (
+              <Pressable
+                key={value || "all"}
+                accessibilityRole="button"
+                accessibilityState={{ selected: allergen === value }}
+                onPress={() => setAllergen(value)}
+                style={[styles.filter, allergen === value && styles.selectedFilter]}
+              >
+                <Text style={styles.filterText}>{value || "All dishes"}</Text>
+              </Pressable>
+            ))}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: reviewOnly }}
+              onPress={() => setReviewOnly((value) => !value)}
+              style={[styles.filter, reviewOnly && styles.selectedFilter]}
+            >
+              <Text style={styles.filterText}>Needs review / no declarations</Text>
+            </Pressable>
+          </View>
+          {!!allergen && (
+            <Text style={styles.meta}>
+              Shows recorded matches and uncertain records. Hidden dishes are not proven safe.
+            </Text>
+          )}
           {status === "ready" && (
             <Text style={styles.meta} accessibilityLiveRegion="polite">
               {visible.length} of {data?.length ?? 0} visible recipes
@@ -158,13 +155,7 @@ function SiteAllergens({ organizationId, locationId }: SiteScope) {
         </Text>
       }
       renderItem={({ item: row }) => {
-        const recorded = Array.isArray(row.allergens) ? row.allergens : null;
-        const valid =
-          recorded !== null &&
-          recorded.every((value) => typeof value === "string" && value.trim().length > 0);
-        const declarations = valid && recorded ? [...new Set(recorded.map(normalise))] : [];
-        const unknown = declarations.filter((value) => !ALLERGENS.includes(value));
-        const needsReview = row.flagged !== false || !valid || unknown.length > 0;
+        const { valid, declarations, unknown, needsReview } = describeAllergenEvidence(row);
         return (
           <View style={styles.card}>
             <View style={styles.top}>
@@ -233,6 +224,19 @@ const styles = StyleSheet.create({
     gap: 9,
     padding: 13,
   },
+  filterTitle: { color: "#333", fontSize: 13, fontWeight: "800" },
+  filters: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  filter: {
+    backgroundColor: "#fff",
+    borderColor: "#ddd",
+    borderRadius: 12,
+    borderWidth: 1,
+    justifyContent: "center",
+    minHeight: 44,
+    paddingHorizontal: 12,
+  },
+  selectedFilter: { borderColor: "#c8102e", backgroundColor: "#fde2e2" },
+  filterText: { color: "#333", fontSize: 12, fontWeight: "700" },
   top: { alignItems: "flex-start", flexDirection: "row", gap: 8 },
   flex: { flex: 1 },
   category: { color: "#777", fontSize: 9, fontWeight: "800", textTransform: "uppercase" },
