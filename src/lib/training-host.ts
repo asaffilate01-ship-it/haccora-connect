@@ -1,6 +1,22 @@
 /** Exact host and independent project checks for the public training deployment. */
 export const TRAINING_HOST = "demo.haccora.co.uk";
 export const TRAINING_ORIGIN = "https://" + TRAINING_HOST;
+export const TRAINING_CANONICAL_ORIGIN = "https://haccora.co.uk";
+export const TRAINING_ENTRY = TRAINING_CANONICAL_ORIGIN + "/training";
+
+export function isTrainingSandboxOrigin(origin: string): boolean {
+  return origin === TRAINING_ORIGIN || origin === TRAINING_CANONICAL_ORIGIN;
+}
+
+export function isTrainingSandboxPath(pathname: string): boolean {
+  return [
+    "/training",
+    "/training/",
+    "/training-sandbox.css",
+    "/training-sandbox.js",
+    "/api/training-sandbox",
+  ].includes(pathname);
+}
 
 export type TrainingPublicSettings = {
   enabled?: string | null;

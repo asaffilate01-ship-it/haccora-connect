@@ -1,8 +1,8 @@
 import { applySandboxAction, initialSandboxState, sandboxSnapshot } from "./training-sandbox-model";
 import type { SandboxState } from "./training-sandbox-model";
+import { isTrainingSandboxOrigin } from "./training-host";
 
 const COOKIE = "__Host-haccora-training";
-const ORIGIN = "https://demo.haccora.co.uk";
 const HOUR = 60 * 60;
 const MAX_BODY = 4096;
 const digestPattern = /^[a-f0-9]{64}$/;
@@ -57,11 +57,11 @@ async function body(request: Request): Promise<Record<string, unknown> | null> {
 
 export async function handleTrainingSandbox(request: Request) {
   const url = new URL(request.url);
-  if (url.origin !== ORIGIN || url.pathname !== "/api/training-sandbox")
+  if (!isTrainingSandboxOrigin(url.origin) || url.pathname !== "/api/training-sandbox")
     return json({ error: "Not found" }, 404);
   if (
     request.method !== "POST" ||
-    request.headers.get("Origin") !== ORIGIN ||
+    request.headers.get("Origin") !== url.origin ||
     !request.headers.get("Content-Type")?.startsWith("application/json")
   ) {
     return json({ error: "Request rejected" }, 403);

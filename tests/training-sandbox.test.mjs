@@ -68,11 +68,11 @@ test("the sandbox never calls production tables or grants real auth roles", asyn
   const server = await read("src/server.ts");
   assert.match(service, /__Host-haccora-training/);
   assert.match(service, /Secure; HttpOnly; SameSite=Strict/);
-  assert.match(service, /request.headers.get\("Origin"\) !== ORIGIN/);
+  assert.match(service, /request.headers.get\("Origin"\) !== url.origin/);
   assert.match(service, /\.eq\("generation", generation\)/);
   assert.match(service, /\.eq\("revision", result.data.revision\)/);
   assert.match(service, /input.revision !== result.data.revision/);
-  assert.match(server, /url.origin !== TRAINING_ORIGIN/);
+  assert.match(server, /!isTrainingSandboxOrigin\(url.origin\)/);
   assert.doesNotMatch(service, /auth\.admin|platform_operators|organization_memberships|\.rpc\(/);
   assert.ok(
     server.indexOf("await handleTrainingSandbox(request)") <

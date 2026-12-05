@@ -3,7 +3,11 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { RELEASE_SHA, RELEASE_VERIFIED } from "./lib/release";
-import { isTrainingHost, TRAINING_ORIGIN } from "./lib/training-host";
+import {
+  isTrainingHost,
+  isTrainingSandboxOrigin,
+  isTrainingSandboxPath,
+} from "./lib/training-host";
 import { handleTrainingSandbox } from "./lib/training-sandbox.server";
 import trainingPage from "./lib/training-sandbox.html?raw";
 import trainingCss from "./lib/training-sandbox.css?raw";
@@ -109,8 +113,9 @@ function withSecurityHeaders(response: Response, request: Request): Response {
   if (requestUrl.hostname === "app.haccora.co.uk" || isTrainingHost(requestUrl.hostname)) {
     headers.set("X-Robots-Tag", "noindex, nofollow");
   }
-  if (isTrainingHost(requestUrl.hostname)) {
+  if (isTrainingHost(requestUrl.hostname) || isTrainingSandboxPath(requestUrl.pathname)) {
     headers.set("Cache-Control", "private, no-store");
+    headers.set("X-Robots-Tag", "noindex, nofollow");
     headers.set("Referrer-Policy", "no-referrer");
     headers.set(
       "Content-Security-Policy",
@@ -148,8 +153,8 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const url = new URL(request.url);
-      if (isTrainingHost(url.hostname)) {
-        if (url.origin !== TRAINING_ORIGIN) {
+      if (isTrainingHost(url.hostname) || isTrainingSandboxPath(url.pathname)) {
+        if (!isTrainingSandboxOrigin(url.origin)) {
           return withSecurityHeaders(new Response("HTTPS required", { status: 403 }), request);
         }
         if (url.pathname === "/api/training-sandbox") {
@@ -169,7 +174,11 @@ export default {
               request,
             );
           }
-          if (url.pathname === "/" || url.pathname === "/login" || url.pathname === "/training") {
+          if (
+            url.pathname === "/training" ||
+            url.pathname === "/training/" ||
+            (isTrainingHost(url.hostname) && ["/", "/login"].includes(url.pathname))
+          ) {
             return withSecurityHeaders(
               new Response(request.method === "HEAD" ? null : trainingPage, {
                 headers: { "Content-Type": "text/html; charset=utf-8" },
