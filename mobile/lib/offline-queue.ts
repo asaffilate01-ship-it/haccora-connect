@@ -40,6 +40,11 @@ function withQueueLock<T>(work: () => Promise<T>): Promise<T> {
   return run;
 }
 
+/** Serialise workspace selection with in-flight local queue writes and uploads. */
+export function withWorkspaceTransition<T>(work: () => Promise<T>): Promise<T> {
+  return withQueueLock(work);
+}
+
 function queueIds(raw: string | null): string[] {
   const ids: unknown = raw !== null ? JSON.parse(raw) : [];
   if (
@@ -171,10 +176,7 @@ export async function flush(organizationId?: string) {
           continue;
         }
         // Site-bound evidence waits for the workspace in which it was recorded.
-        if (
-          (job.table === "goods_in_logs" || job.table === "cleaning_completions") &&
-          (!job.payload.location_id || workspace.location_id !== job.payload.location_id)
-        ) {
+        if (!job.payload.location_id || workspace.location_id !== job.payload.location_id) {
           remaining.push(job);
           continue;
         }

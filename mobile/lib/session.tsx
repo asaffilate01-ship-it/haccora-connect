@@ -10,7 +10,9 @@ import {
   type PropsWithChildren,
 } from "react";
 import { supabase } from "./supabase";
-import { flush, startOfflineSync } from "./offline-queue";
+import { flush, startOfflineSync, withWorkspaceTransition } from "./offline-queue";
+import { confirmedWorkspace, decodeWorkspaceChoices, sameWorkspace } from "./workspace-selection";
+import type { WorkspaceChoice } from "./workspace-selection";
 import { configureNotificationNavigation, syncPushNotifications } from "./push";
 
 type SessionContextValue = {
@@ -29,6 +31,7 @@ type SessionContextValue = {
   platformRole: string | null;
   loading: boolean;
   refreshWorkspace: () => Promise<void>;
+  switchWorkspace: (choice: WorkspaceChoice) => Promise<void>;
 };
 const SessionContext = createContext<SessionContextValue>({
   session: null,
@@ -46,6 +49,9 @@ const SessionContext = createContext<SessionContextValue>({
   platformRole: null,
   loading: true,
   refreshWorkspace: async () => undefined,
+  switchWorkspace: async () => {
+    throw new Error("Workspace unavailable");
+  },
 });
 
 export function SessionProvider({ children }: PropsWithChildren) {
@@ -54,6 +60,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const [workspaceError, setWorkspaceError] = useState(false);
   const requestVersion = useRef(0);
   const activeUser = useRef<string | null>(null);
+  const switching = useRef(false);
   const [organizationId, setOrganizationId] = useState<string | null>(null);
   const [organizationName, setOrganizationName] = useState<string | null>(null);
   const [locationId, setLocationId] = useState<string | null>(null);
@@ -80,7 +87,8 @@ export function SessionProvider({ children }: PropsWithChildren) {
     setPlatformRole(null);
   };
 
-  const loadWorkspace = async (nextSession: Session | null) => {
+  const loadWorkspace = async (nextSession: Session | null, expected?: WorkspaceChoice) => {
+    if (switching.current && !expected && nextSession?.user.id === activeUser.current) return false;
     const version = ++requestVersion.current;
     const userId = nextSession?.user.id ?? null;
     const previousUser = activeUser.current;
@@ -108,6 +116,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
       const { data, error } = workspaceResult;
       if (version !== requestVersion.current) return;
       if (error) {
+        if (expected) throw new Error("Live workspace confirmation required");
         const cached = await AsyncStorage.getItem(workspaceCacheKey(userId)).catch(() => null);
         if (version !== requestVersion.current) return;
         const decoded = decodeWorkspaceCache(cached, userId);
@@ -138,6 +147,9 @@ export function SessionProvider({ children }: PropsWithChildren) {
         setPlatformRole(null); // Platform privileges always require a live response.
         setWorkspaceReady(typeof context.organizationId === "string");
         return;
+      }
+      if (expected && !confirmedWorkspace(data, expected)) {
+        throw new Error("Selected workspace could not be confirmed");
       }
       const context = data && typeof data === "object" ? (data as Record<string, unknown>) : {};
       const nextOrganizationId =
@@ -202,6 +214,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
           },
         }),
       ).catch(() => undefined);
+      return ready && version === requestVersion.current;
     } catch {
       if (version === requestVersion.current) {
         clearWorkspace();
@@ -212,7 +225,75 @@ export function SessionProvider({ children }: PropsWithChildren) {
     }
   };
 
-  const refreshWorkspace = async () => loadWorkspace(session);
+  const refreshWorkspace = async () => {
+    await loadWorkspace(session);
+  };
+
+  const switchWorkspace = async (choice: WorkspaceChoice) => {
+    if (
+      switching.current ||
+      !session ||
+      !workspaceReady ||
+      serviceStatus !== "active" ||
+      platformRole ||
+      !["owner", "manager", "chef", "staff"].includes(role ?? "")
+    ) {
+      throw new Error("An active authorised workspace is required");
+    }
+    const actor = session.user.id;
+    switching.current = true;
+    const version = ++requestVersion.current;
+    setLoading(true);
+    setWorkspaceError(false);
+    clearWorkspace();
+    try {
+      const selected = await withWorkspaceTransition(async () => {
+        const live = await supabase.auth.getSession();
+        if (live.error || live.data.session?.user.id !== actor) {
+          throw new Error("Active account changed");
+        }
+        const available = await supabase.rpc("get_my_workspace_choices");
+        if (available.error) throw new Error("Workspace choices unavailable");
+        const target = decodeWorkspaceChoices(available.data).find((item) =>
+          sameWorkspace(item, choice),
+        );
+        if (!target || target.role !== choice.role || version !== requestVersion.current) {
+          throw new Error("Workspace access changed");
+        }
+        // Never restore the previous site from an offline cache after a switch.
+        await AsyncStorage.removeItem(workspaceCacheKey(actor));
+        const result = await supabase.rpc("select_my_workspace", {
+          p_organization: target.organization_id,
+          p_location: target.location_id,
+        });
+        if (result.error || !sameWorkspace(result.data, target)) {
+          throw new Error("Workspace selection not confirmed");
+        }
+        const current = await supabase.auth.getSession();
+        if (current.error || current.data.session?.user.id !== actor) {
+          throw new Error("Active account changed");
+        }
+        return { session: current.data.session, target };
+      });
+      if (version !== requestVersion.current || activeUser.current !== actor) {
+        throw new Error("Workspace request superseded");
+      }
+      if (!(await loadWorkspace(selected.session, selected.target))) {
+        throw new Error("Live workspace not confirmed");
+      }
+      void flush().catch(() => undefined);
+    } catch (error) {
+      if (activeUser.current === actor) {
+        requestVersion.current++;
+        clearWorkspace();
+        setWorkspaceError(true);
+        setLoading(false);
+      }
+      throw error;
+    } finally {
+      switching.current = false;
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -270,6 +351,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
         platformRole,
         loading,
         refreshWorkspace,
+        switchWorkspace,
       }}
     >
       {children}
