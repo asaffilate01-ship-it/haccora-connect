@@ -41,7 +41,11 @@ async function insertOnce(table, rows, onConflict = "id") {
 // Do not seed a project containing any other customer, even beyond the first page.
 for (let offset = 0; ; offset += 500) {
   const rows = check(
-    await admin.from("organizations").select("id,slug").order("id").range(offset, offset + 499),
+    await admin
+      .from("organizations")
+      .select("id,slug")
+      .order("id")
+      .range(offset, offset + 499),
     "Check project isolation",
   );
   for (const row of rows) {

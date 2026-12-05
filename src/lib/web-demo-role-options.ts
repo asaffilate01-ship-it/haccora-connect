@@ -22,7 +22,9 @@ export function getWebDemoRoleOptions() {
     group: role.platform ? "Protected platform dashboards" : "Original acceptance business",
     training: false,
   }));
-  const domain = String(import.meta.env.VITE_DEMO_EMAIL_DOMAIN ?? "").trim().toLowerCase();
+  const domain = String(import.meta.env.VITE_DEMO_EMAIL_DOMAIN ?? "")
+    .trim()
+    .toLowerCase();
   if (
     !options.length ||
     import.meta.env.VITE_DEMO_TRAINING_ENABLED !== "true" ||

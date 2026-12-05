@@ -16,7 +16,9 @@ export function trainingEnvironment() {
     !/^[a-z0-9]{20}$/.test(ref) ||
     match[1] === ref
   ) {
-    throw new Error("A separate disposable training project and explicit confirmation are required.");
+    throw new Error(
+      "A separate disposable training project and explicit confirmation are required.",
+    );
   }
   const code = env.DEMO_TRAINING_CODE;
   if (!code || code.length < 16 || code === env.DEMO_PASSWORD || code === env.DEMO_OWNER_PASSWORD) {
