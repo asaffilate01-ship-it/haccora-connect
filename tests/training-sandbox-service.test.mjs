@@ -338,7 +338,9 @@ test("hosted acceptance runner checks the real handler contract without producti
   };
   const report = await verifyHostedTraining({ code, releaseSha, request });
   assert.equal(report.scopes, 64);
-  assert.equal(report.checks.length, 5);
+  assert.equal(report.checks.length, 7);
+  assert.ok(report.checks.includes("delivery-stock-trace-recall-inspector"));
+  assert.ok(report.checks.includes("supervisor-assessment-and-role-boundary"));
   assert.equal(fixture.tables.training_sandbox_sessions.length, 0);
   assert.doesNotMatch(JSON.stringify(report), /test-only-private-code|__Host-haccora-training/);
 });

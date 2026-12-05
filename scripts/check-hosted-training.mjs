@@ -167,6 +167,85 @@ export async function verifyHostedTraining({ code, releaseSha, request = fetch }
     await call(a, check, 400);
     checks.push("persisted-record-stale-write-and-inspector-denial");
 
+    await choose(a, first.id, first.sites[0], "staff");
+    await call(a, {
+      action: "record",
+      module: "goods-in",
+      title: "Hosted fictional delivery",
+      note: "Synthetic accepted delivery.",
+      result: "recorded",
+      batch: "HOSTED-TRAINING-BATCH",
+      quantity: 12,
+    });
+    const delivery = a.snapshot.records.find((row) => row.title === "Hosted fictional delivery");
+    requireCheck(Boolean(delivery?.id), "accepted delivery");
+    requireCheck(
+      a.snapshot.records.some(
+        (row) => row.module === "stock" && row.sourceId === delivery.id && row.quantity === 12,
+      ),
+      "linked stock receipt",
+    );
+    await call(a, {
+      action: "record",
+      module: "traceability",
+      title: "Trace fictional batch",
+      note: "Matched the synthetic receipt.",
+      result: "recorded",
+      sourceId: delivery.id,
+    });
+    const trace = a.snapshot.records.at(-1);
+    requireCheck(trace.module === "traceability" && trace.sourceId === delivery.id, "batch trace");
+    await choose(a, first.id, first.sites[0], "manager");
+    await call(a, {
+      action: "record",
+      module: "recalls",
+      title: "Mock recall",
+      note: "Fictional containment only. No notification.",
+      result: "recorded",
+      sourceId: delivery.id,
+    });
+    const recall = a.snapshot.records.at(-1);
+    requireCheck(
+      recall.sourceId === trace.id &&
+        recall.module === "recalls" &&
+        a.snapshot.openIssues.some((row) => row.id === recall.id),
+      "linked mock recall",
+    );
+    await call(a, { action: "resolve", id: recall.id, note: "Synthetic follow-up complete." });
+    requireCheck(!a.snapshot.openIssues.some((row) => row.id === recall.id), "recall closure");
+    await choose(a, first.id, first.sites[0], "inspector");
+    requireCheck(
+      a.snapshot.records.some((row) => row.id === trace.id) &&
+        a.snapshot.records.some((row) => row.id === recall.id),
+      "inspector sees linked recall evidence",
+    );
+    checks.push("delivery-stock-trace-recall-inspector");
+
+    await choose(a, first.id, first.sites[0], "staff");
+    await call(a, { ...check, title: "Hosted learner exercise" });
+    const learner = a.snapshot.records.at(-1);
+    const assessment = {
+      action: "assess-practice",
+      id: learner.id,
+      outcome: "demonstrated",
+      note: "Synthetic supervisor feedback.",
+    };
+    await call(a, assessment, 400);
+    await choose(a, first.id, first.sites[0], "manager");
+    await call(a, assessment);
+    const decision = a.snapshot.records.at(-1);
+    requireCheck(
+      decision.sourceId === learner.id && decision.assessmentOutcome === "demonstrated",
+      "linked supervisor assessment",
+    );
+    await call(a, assessment, 400);
+    await choose(a, first.id, first.sites[0], "staff");
+    requireCheck(
+      a.snapshot.records.some((row) => row.id === decision.id),
+      "learner receives assessment",
+    );
+    checks.push("supervisor-assessment-and-role-boundary");
+
     await choose(a, first.id, first.sites[0], "owner");
     const asset = a.snapshot.assets[0];
     requireCheck(Boolean(asset?.id), "seeded equipment");
