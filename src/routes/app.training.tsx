@@ -4,6 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
+import { onDedicatedTrainingHost } from "@/lib/training-access";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { readEvidencePages } from "@/lib/evidence-pages";
 import { operationalDate } from "@/lib/operational-day";
@@ -94,6 +95,7 @@ function TrainingWorkspace() {
   const role = user?.role ?? "staff";
   const canSeeAll = role === "owner" || role === "manager" || role === "inspector";
   const canVerify = role === "owner" || role === "manager";
+  const demo = onDedicatedTrainingHost();
 
   const [tab, setTab] = useState<"team" | "courses" | "quiz" | "certs">("courses");
   const [courses, setCourses] = useState<Course[]>([]);
@@ -291,18 +293,21 @@ function TrainingWorkspace() {
             <h2 className="font-display text-lg">Practical training demonstration</h2>
           </div>
           <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-            Open the real application with fictional businesses, complete its actual workflows and
-            switch between permitted roles. Demo records do not count towards real qualifications.
+            {demo
+              ? "Use the workspace tools above to practise actual workflows. Switch to an authorised reviewer and check the saved evidence. Demo records are not real qualifications."
+              : "Open the real application with fictional businesses, complete its actual workflows and switch between permitted roles. Demo records are not real qualifications."}
           </p>
         </div>
-        <a
-          href="https://haccora.co.uk/demo"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn-secondary min-h-11 text-sm"
-        >
-          Open real application demo
-        </a>
+        {!demo && (
+          <a
+            href="https://haccora.co.uk/demo"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-secondary min-h-11 text-sm"
+          >
+            Open real application demo
+          </a>
+        )}
       </section>
 
       {user && user.role !== "inspector" && (

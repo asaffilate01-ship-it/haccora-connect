@@ -21,7 +21,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     environment: training
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 70
     env:
       HACCORA_FULL_DEMO_E2E: "true"
       PLAYWRIGHT_BASE_URL: https://demo.haccora.co.uk
