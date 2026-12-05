@@ -387,7 +387,7 @@ function LoginPage() {
             {busy && <Loader2 size={16} className="animate-spin" />}
             {mode === "signin" ? "Sign in to Haccora" : "Create account"}
           </button>
-          {mode === "signin" && (
+          {mode === "signin" && !selectedDemo?.training && (
             <button
               type="button"
               disabled={busy || !email || !authenticationAvailable}

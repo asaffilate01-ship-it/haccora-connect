@@ -1,4 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import type { Session } from "@supabase/supabase-js";
+import { createAuthRequestGuard } from "./auth-request-guard";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { isSupabaseConfigured, SUPABASE_UNAVAILABLE_MESSAGE } from "@/integrations/supabase/config";
 
@@ -366,56 +376,81 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const authenticationAvailable = isSupabaseConfigured();
 
+  const requests = useRef(createAuthRequestGuard());
+  const currentActor = useRef<string | null>(null);
+
+  const applySession = useCallback(async (session: Session | null, version: number) => {
+    if (!requests.current.isCurrent(version)) return;
+    const actor = session?.user.id ?? null;
+    if (currentActor.current !== actor) {
+      currentActor.current = actor;
+      setUser(null);
+    }
+    if (!session || !actor) return;
+    try {
+      const next = await fetchAuthUser(actor, session.user.email ?? "");
+      if (requests.current.isCurrent(version) && currentActor.current === actor) {
+        setUser(next);
+      }
+    } catch {
+      if (requests.current.isCurrent(version)) setUser(null);
+    }
+  }, []);
+
   const loadFromSession = useCallback(async () => {
-    if (!authenticationAvailable) {
-      setUser(null);
-      return;
+    const version = requests.current.begin();
+    try {
+      if (!authenticationAvailable) {
+        await applySession(null, version);
+        return;
+      }
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      await applySession(data.session, version);
+    } catch {
+      if (requests.current.isCurrent(version)) {
+        currentActor.current = null;
+        setUser(null);
+      }
     }
-    const { data } = await supabase.auth.getSession();
-    const s = data.session;
-    if (!s?.user) {
-      setUser(null);
-      return;
-    }
-    const u = await fetchAuthUser(s.user.id, s.user.email ?? "");
-    setUser(u);
-  }, [authenticationAvailable]);
+  }, [applySession, authenticationAvailable]);
 
   useEffect(() => {
-    // Public marketing and legal pages must remain available during a provider
-    // configuration incident. Authenticated routes still fail closed below.
+    // The public site remains available during an authentication outage.
     if (!authenticationAvailable) {
       setUser(null);
       setHydrated(true);
       return;
     }
-    // Listener first, then hydrate
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT" || !session) {
+      const version = requests.current.begin();
+      const nextSession = event === "SIGNED_OUT" ? null : session;
+      const actor = nextSession?.user.id ?? null;
+      // Remove the old account synchronously; deferred RPC results cannot
+      // repopulate it after a sign-out, account switch or newer request.
+      if (actor !== currentActor.current || !actor) {
+        currentActor.current = actor;
         setUser(null);
-        return;
       }
-      if (session.user) {
-        // defer to avoid blocking the callback
+      if (nextSession) {
         setTimeout(() => {
-          fetchAuthUser(session.user.id, session.user.email ?? "").then(setUser);
+          void applySession(nextSession, version);
         }, 0);
       }
     });
-    loadFromSession().finally(() => setHydrated(true));
+    void loadFromSession().finally(() => setHydrated(true));
+    const guard = requests.current;
     return () => {
+      guard.begin();
       sub.subscription.unsubscribe();
     };
-  }, [authenticationAvailable, loadFromSession]);
+  }, [applySession, authenticationAvailable, loadFromSession]);
 
   const signInWithEmail = async (email: string, password: string) => {
     if (!authenticationAvailable) return { error: SUPABASE_UNAVAILABLE_MESSAGE };
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return { error: error.message };
-    if (data.user) {
-      const authenticatedUser = await fetchAuthUser(data.user.id, data.user.email ?? email);
-      setUser(authenticatedUser);
-    }
+    await loadFromSession();
     return {};
   };
 
@@ -464,7 +499,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       return;
     }
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    if (error) throw error;
+    requests.current.begin();
+    currentActor.current = null;
     setUser(null);
   };
   const refresh = async () => {

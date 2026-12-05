@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { Clock3, LockKeyhole, LogOut, ShieldCheck } from "lucide-react";
@@ -77,7 +78,11 @@ function ApprovalRequiredPage() {
           </Link>
           <button
             className="btn-secondary min-h-11 text-sm"
-            onClick={() => void signOut().then(() => navigate({ to: "/login" }))}
+            onClick={() =>
+                void signOut()
+                .then(() => navigate({ to: "/login" }))
+                .catch(() => toast.error("Could not sign out. Try again."))
+            }
           >
             <LogOut size={15} aria-hidden="true" /> Sign out
           </button>
