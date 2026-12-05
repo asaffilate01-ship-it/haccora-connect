@@ -1,10 +1,19 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import {
-  applySandboxAction,
-  initialSandboxState,
-  sandboxSnapshot,
-} from "../../src/lib/training-sandbox-model";
+import ts from "typescript";
+
+const scenarios = await readFile("shared/uk-demo-scenarios.json", "utf8");
+const modelSource = (await readFile("src/lib/training-sandbox-model.ts", "utf8")).replace(
+  'import scenarios from "../../shared/uk-demo-scenarios.json";',
+  "const scenarios = " + scenarios + ";",
+);
+const compiled = ts.transpileModule(modelSource, {
+  compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const model: typeof import("../../src/lib/training-sandbox-model") = await import(
+  "data:text/javascript;base64," + Buffer.from(compiled).toString("base64")
+);
+const { applySandboxAction, initialSandboxState, sandboxSnapshot } = model;
 
 test("academy demonstrates linked food-safety workflows at every device size", async ({ page }) => {
   // Intercept the exact origin: no production requests, credentials or database writes.

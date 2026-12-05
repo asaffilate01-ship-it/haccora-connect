@@ -286,6 +286,7 @@ progress {
 }
 
 #message:not(:empty) {
+  pointer-events: none;
   position: fixed;
   z-index: 20;
   bottom: 14px;
