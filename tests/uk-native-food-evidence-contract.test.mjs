@@ -30,7 +30,10 @@ test("native allergen lookup scopes and pages recipes without claiming absence",
   assert.match(source, /location_id\.eq\.\$\{locationId\},location_id\.is\.null/);
   assert.match(source, /\.range\(from, to\)/);
   assert.match(source, /<FlatList/);
-  assert.match(source, /Array\.isArray\(row\.allergens\)/);
+  assert.match(source, /describeAllergenEvidence\(row\)/);
+  assert.match(source, /matchesAllergenFilter\(row, allergen, reviewOnly\)/);
+  const helper = await read("mobile/lib/allergen-lookup.ts");
+  assert.match(helper, /Array\.isArray\(row\.allergens\)/);
   assert.match(source, /unknown\.length > 0/);
   assert.match(source, /This is not a guarantee of absence/);
   assert.match(source, /Allergen evidence unavailable/);
