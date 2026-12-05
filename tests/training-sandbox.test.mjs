@@ -220,3 +220,58 @@ test("equipment identifiers, scans and maintenance are scoped and retained", () 
     null,
   );
 });
+
+test("every seeded business and premises exposes scoped evidence for all eight practice roles", () => {
+  const state = initialSandboxState();
+  const roles = sandboxSnapshot(state).roles;
+  for (const business of state.businesses) {
+    for (const site of business.sites) {
+      for (const role of roles) {
+        const selected = applySandboxAction(state, {
+          action: "switch",
+          business: business.id,
+          site,
+          role,
+        });
+        assert.ok(selected, `${business.id} / ${site} / ${role}`);
+        const snapshot = sandboxSnapshot(selected);
+        assert.equal(snapshot.business, business.id);
+        assert.equal(snapshot.site, site);
+        assert.equal(snapshot.role, role);
+        assert.ok(snapshot.modules.length > 0);
+        for (const record of [...snapshot.records, ...snapshot.openIssues, ...snapshot.assets]) {
+          assert.equal(record.business, business.id);
+          assert.equal(record.site, site);
+        }
+        if (role === "inspector" || role === "platform_auditor") {
+          assert.ok(snapshot.modules.every((item) => !item.writable));
+        }
+      }
+    }
+  }
+});
+
+test("training billing permissions match the documented production role boundaries", () => {
+  const state = initialSandboxState();
+  const input = {
+    action: "record",
+    module: "billing",
+    title: "Practice subscription",
+    result: "recorded",
+    note: "Fictional billing review only",
+  };
+  for (const role of sandboxSnapshot(state).roles) {
+    const selected = { ...state, role };
+    const billing = sandboxSnapshot(selected).modules.find((item) => item.id === "billing");
+    if (role === "owner" || role === "platform_owner") {
+      assert.equal(billing?.writable, true);
+      assert.ok(applySandboxAction(selected, input));
+    } else if (role === "platform_auditor") {
+      assert.equal(billing?.writable, false);
+      assert.equal(applySandboxAction(selected, input), null);
+    } else {
+      assert.equal(billing, undefined);
+      assert.equal(applySandboxAction(selected, input), null);
+    }
+  }
+});

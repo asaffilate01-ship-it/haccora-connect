@@ -315,7 +315,12 @@ const inspectorModules = [
 
 export function visibleSandboxModules(role: SandboxRole) {
   if (platformRoles.includes(role))
-    return sandboxModules.filter((item) => managementModules.includes(item.id));
+    return sandboxModules.filter(
+      (item) =>
+        managementModules.includes(item.id) &&
+        (role !== "platform_support" || item.id !== "billing"),
+    );
+  if (role === "manager") return sandboxModules.filter((item) => item.id !== "billing");
   if (role === "inspector")
     return sandboxModules.filter((item) => inspectorModules.includes(item.id));
   if (role === "staff") return sandboxModules.filter((item) => staffModules.includes(item.id));
