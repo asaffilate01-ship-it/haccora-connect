@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/haccora-client";
 import { isSupabaseConfigured } from "@/integrations/supabase/config";
 import { PUBLIC_CONFIG } from "@/lib/public-config";
 
-export function ContactCard() {
+export function ContactCard({ initialFranchiseSites }: { initialFranchiseSites?: number } = {}) {
   const { t, lang } = useI18n();
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [error, setError] = useState("");
@@ -92,7 +92,7 @@ export function ContactCard() {
             name="enquiryType"
             aria-label="How can we help?"
             required
-            defaultValue=""
+            defaultValue={initialFranchiseSites ? "sales" : ""}
             className="fld"
           >
             <option value="" disabled>
@@ -112,6 +112,7 @@ export function ContactCard() {
             inputMode="numeric"
             min={1}
             max={10000}
+            defaultValue={initialFranchiseSites}
             placeholder="Number of premises"
             className="fld"
           />
@@ -123,6 +124,11 @@ export function ContactCard() {
           minLength={10}
           maxLength={2000}
           rows={3}
+          defaultValue={
+            initialFranchiseSites
+              ? "I would like to discuss Haccora Franchise early access for my network."
+              : undefined
+          }
           placeholder="Tell us what you need, how you record food safety today and any timescale."
           className="fld min-h-24 resize-y"
         />

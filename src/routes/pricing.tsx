@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { MarketingShell } from "@/components/MarketingShell";
 import { Pricing } from "@/components/marketing/PricingPlans";
+import { FranchiseQuote } from "@/components/marketing/FranchiseQuote";
 
 const TITLE = "Pricing — Haccora food safety software from £9.99 a month";
 const DESCRIPTION =
@@ -46,6 +47,7 @@ function PricingPage() {
       </section>
 
       <Pricing />
+      <FranchiseQuote />
 
       <section className="bg-[color:var(--color-cream)]">
         <div className="mx-auto max-w-[1400px] px-4 md:px-8 py-14 md:py-20 grid gap-6 md:grid-cols-3">
