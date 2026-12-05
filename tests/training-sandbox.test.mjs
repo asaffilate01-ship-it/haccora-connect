@@ -310,10 +310,7 @@ test("training traces and mock recalls link to accepted stock without granting c
   assert.equal(trace.quantity, 12);
   assert.equal(applySandboxAction(traced, traceInput), null);
   assert.equal(applySandboxAction(traced, recallInput), null);
-  assert.equal(
-    applySandboxAction({ ...received, site: "Different premises" }, traceInput),
-    null,
-  );
+  assert.equal(applySandboxAction({ ...received, site: "Different premises" }, traceInput), null);
   const recalled = applySandboxAction({ ...traced, role: "manager" }, recallInput);
   const recall = recalled.records.at(-1);
   assert.equal(recall.sourceId, trace.id);
