@@ -167,6 +167,8 @@ function LoginPage() {
           setInfo("Account created. Set up your business next.");
         }
       }
+    } catch {
+      setError("We could not complete your request. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
@@ -181,7 +183,7 @@ function LoginPage() {
           <div className="flex items-center gap-3">
             <Link
               to="/"
-              className="hidden sm:inline-flex items-center gap-1.5 text-sm text-white/80 hover:text-white"
+              className="inline-flex min-h-11 items-center gap-1.5 text-sm text-white/80 hover:text-white"
             >
               <ArrowLeft size={14} /> {t("auth.back")}
             </Link>
@@ -189,7 +191,7 @@ function LoginPage() {
         </div>
       </div>
 
-      <div className="mx-auto max-w-[1100px] px-4 md:px-8 py-12 md:py-16 grid lg:grid-cols-[1.1fr_1fr] gap-10 lg:gap-16">
+      <div className="mx-auto grid max-w-[1100px] gap-5 px-4 py-6 sm:px-8 md:py-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:py-16">
         <div>
           <div className="text-xs font-black uppercase tracking-[0.18em] text-[color:var(--color-alert-red)]">
             Haccora
@@ -200,11 +202,11 @@ function LoginPage() {
           <h1 className="mt-3 font-display text-3xl md:text-4xl leading-[1.08] tracking-tight">
             {mode === "signin" ? "Welcome back." : "Accept your invitation."}
           </h1>
-          <p className="mt-4 text-base md:text-lg text-muted-foreground">
+          <p className="mt-2 text-sm text-muted-foreground md:text-base lg:mt-4 lg:text-lg">
             Role-based dashboards for owners, managers, chefs, staff and authorised reviewers.
           </p>
 
-          <div className="mt-8 grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <div className="mt-8 hidden gap-2 lg:grid lg:grid-cols-2 xl:grid-cols-3">
             {ROLES.map((r) => {
               const Icon = ROLE_ICON[r];
               return (
@@ -224,7 +226,8 @@ function LoginPage() {
 
         <form
           onSubmit={submit}
-          className="rounded-2xl border border-black/10 bg-white p-6 md:p-8 shadow-[0_20px_60px_-30px_rgba(0,0,0,0.2)] self-start"
+          aria-busy={busy}
+          className="self-start rounded-2xl border border-black/10 bg-white p-4 shadow-[0_20px_60px_-30px_rgba(0,0,0,0.2)] sm:p-6 md:p-8"
         >
           {!authenticationAvailable && (
             <div
@@ -242,7 +245,7 @@ function LoginPage() {
             <button
               type="button"
               onClick={() => setMode("signin")}
-              className={`flex-1 py-2 rounded-full transition ${mode === "signin" ? "bg-white shadow" : "text-muted-foreground"}`}
+              className={`min-h-11 flex-1 py-2 rounded-full transition ${mode === "signin" ? "bg-white shadow" : "text-muted-foreground"}`}
             >
               {"Existing account"}
             </button>
@@ -250,7 +253,7 @@ function LoginPage() {
               <button
                 type="button"
                 onClick={() => setMode("signup")}
-                className={`flex-1 py-2 rounded-full transition ${mode === "signup" ? "bg-white shadow" : "text-muted-foreground"}`}
+                className={`min-h-11 flex-1 py-2 rounded-full transition ${mode === "signup" ? "bg-white shadow" : "text-muted-foreground"}`}
               >
                 {"Accept invitation"}
               </button>
@@ -342,7 +345,10 @@ function LoginPage() {
           </div>
 
           {error && (
-            <div className="mt-4 text-sm rounded-lg bg-destructive/10 text-destructive px-3 py-2">
+            <div
+              role="alert"
+              className="mt-4 text-sm rounded-lg bg-destructive/10 text-destructive px-3 py-2"
+            >
               {error}
             </div>
           )}
@@ -357,7 +363,10 @@ function LoginPage() {
             </p>
           )}
           {info && (
-            <div className="mt-4 text-sm rounded-lg bg-success/10 text-success px-3 py-2">
+            <div
+              role="status"
+              className="mt-4 text-sm rounded-lg bg-success/10 text-success px-3 py-2"
+            >
               {info}
             </div>
           )}
@@ -365,7 +374,7 @@ function LoginPage() {
           <button
             type="submit"
             disabled={busy || !authenticationAvailable}
-            className="mt-5 w-full inline-flex items-center justify-center gap-2 rounded-full bg-[color:var(--color-alert-red)] text-white px-5 py-3 font-bold hover:brightness-110 transition disabled:opacity-60"
+            className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[color:var(--color-alert-red)] px-5 py-3 font-bold text-white transition hover:brightness-110 disabled:opacity-60"
           >
             {busy && <Loader2 size={16} className="animate-spin" />}
             {mode === "signin" ? "Sign in to Haccora" : "Create account"}
@@ -378,12 +387,17 @@ function LoginPage() {
                 setBusy(true);
                 setError(null);
                 setInfo(null);
-                const result = await requestPasswordReset(email);
-                setBusy(false);
-                if (result.error) setError(result.error);
-                else setInfo("Password reset link sent.");
+                try {
+                  const result = await requestPasswordReset(email);
+                  if (result.error) setError(result.error);
+                  else setInfo("Password reset link sent.");
+                } catch {
+                  setError("We could not request a reset link. Check your connection and try again.");
+                } finally {
+                  setBusy(false);
+                }
               }}
-              className="mt-3 w-full text-xs font-semibold underline underline-offset-2 text-foreground/70 hover:text-foreground disabled:opacity-40"
+              className="mt-2 min-h-11 w-full text-sm font-semibold underline underline-offset-2 text-foreground/70 hover:text-foreground disabled:opacity-40"
             >
               {"Forgot your password?"}
             </button>
@@ -442,8 +456,8 @@ function Field({
           placeholder={placeholder}
           autoComplete={autoComplete}
           name={autoComplete || undefined}
-          className={`mt-1 w-full rounded-lg border border-black/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-[color:var(--color-alert-red)] focus:ring-2 focus:ring-[color:var(--color-alert-red)]/20 ${
-            isPassword ? "pr-10" : ""
+          className={`mt-1 min-h-12 w-full rounded-lg border border-black/15 bg-white px-3 py-2.5 text-base outline-none focus:border-[color:var(--color-alert-red)] focus:ring-2 focus:ring-[color:var(--color-alert-red)]/20 md:text-sm ${
+            isPassword ? "pr-14" : ""
           }`}
         />
         {isPassword && (
@@ -451,7 +465,7 @@ function Field({
             type="button"
             onClick={() => setShowPassword((s) => !s)}
             aria-label={showPassword ? "Hide password" : "Show password"}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-foreground/50 hover:bg-black/5 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-[color:var(--color-alert-red)]/30"
+            className="absolute right-1 top-[calc(50%+2px)] grid h-11 w-11 -translate-y-1/2 place-items-center rounded-md text-foreground/70 hover:bg-black/5 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-[color:var(--color-alert-red)]/30"
           >
             {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
