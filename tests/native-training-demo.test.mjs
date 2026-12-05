@@ -31,11 +31,10 @@ const env = {
   EXPO_PUBLIC_DEMO_TRAINING_ENABLED: "true",
 };
 const options = (overrides = {}) =>
-  load(
-    selector,
-    (path) => (path === "./demo-role-selection" ? guard : scenarios),
-    { ...env, ...overrides },
-  ).getNativeDemoRoleOptions();
+  load(selector, (path) => (path === "./demo-role-selection" ? guard : scenarios), {
+    ...env,
+    ...overrides,
+  }).getNativeDemoRoleOptions();
 
 test("native training choices use separate identities for all business and role combinations", () => {
   const roles = options();
@@ -59,7 +58,10 @@ test("training role expansion preserves the original production backend and host
 
 test("native training selector clears credentials on business and role changes", async () => {
   const login = await read("mobile/app/login.tsx");
-  assert.match(login, /setBusiness\(group\);\s*setDemoRole\(""\);\s*setEmail\(""\);\s*setPassword\(""\)/);
+  assert.match(
+    login,
+    /setBusiness\(group\);\s*setDemoRole\(""\);\s*setEmail\(""\);\s*setPassword\(""\)/,
+  );
   assert.match(login, /setEmail\(role.email\);\s*setPassword\(""\)/);
   assert.match(login, /visibleRoles\.map/);
   assert.match(login, /supabase\.auth\.signInWithPassword/);
