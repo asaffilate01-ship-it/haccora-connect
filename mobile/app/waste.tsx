@@ -39,7 +39,8 @@ type Write = NonNullable<ReturnType<typeof parseWasteForm>> & {
   user_id: string;
 };
 
-const money = (value: number) => value.toLocaleString("en-GB", { style: "currency", currency: "GBP" });
+const money = (value: number) =>
+  value.toLocaleString("en-GB", { style: "currency", currency: "GBP" });
 
 export default function Waste() {
   const { session, workspaceReady, organizationId, locationId, locationName, role, serviceStatus } =
@@ -164,7 +165,11 @@ function WasteWorkspace({
         user_id: userId,
       };
       setPending(values);
-      const result = await supabase.from("waste_entries").insert(values).select(fields).maybeSingle();
+      const result = await supabase
+        .from("waste_entries")
+        .insert(values)
+        .select(fields)
+        .maybeSingle();
       let saved = result.data;
       if (result.error || !saved) {
         const prior = await supabase
@@ -324,7 +329,9 @@ function WasteWorkspace({
                   <Text style={styles.detail}>
                     {row.qty} {row.unit} · {row.reason}
                   </Text>
-                  <Text style={styles.detail}>{cost === null ? "Uncosted in GBP" : money(cost)}</Text>
+                  <Text style={styles.detail}>
+                    {cost === null ? "Uncosted in GBP" : money(cost)}
+                  </Text>
                 </View>
               );
             })}
