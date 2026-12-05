@@ -320,7 +320,11 @@ async function verify(scenario) {
         throw new Error("Training evidence isolation or coverage failed.");
       }
       if (scenario.id !== "new-business" && role === "owner") {
-        const siteId = trainingId(scenario.slot, 100);
+        const siteIndex = scenario.sites.findIndex(
+          (_, index) => trainingId(scenario.slot, 100 + index) === context.location_id,
+        );
+        if (siteIndex < 0) throw new Error("Unexpected training premises.");
+        const siteId = trainingId(scenario.slot, 100 + siteIndex);
         const expectedTables = [
           ["suppliers", 300],
           ["stock_items", 310],
@@ -331,9 +335,15 @@ async function verify(scenario) {
           ["goods_in_logs", 350],
         ];
         for (const [table, suffix] of expectedTables) {
-          const fixtureId = trainingId(scenario.slot, 1000 + suffix);
+          const fixtureId = trainingId(scenario.slot, 1000 + siteIndex * 1000 + suffix);
           let query = client.from(table).select("id,organization_id").eq("id", fixtureId);
-          const scopedTables = ["suppliers", "stock_items", "recipes", "purchase_orders", "goods_in_logs"];
+          const scopedTables = [
+            "suppliers",
+            "stock_items",
+            "recipes",
+            "purchase_orders",
+            "goods_in_logs",
+          ];
           if (scopedTables.includes(table)) {
             query = query.eq("location_id", siteId);
           }
