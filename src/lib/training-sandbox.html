@@ -195,6 +195,13 @@
                     rows="3"
                   ></textarea>
                 </label>
+                <fieldset class="media-capture">
+                  <legend>Photo or video evidence (optional)</legend>
+                  <p class="small">Choose only fictional equipment, no people or real customer records. Photos are resized and stripped of metadata in the browser; video files are stored as selected. Optional GPS above is attached to this event, not embedded into the media.</p>
+                  <label>Take or choose a photo<input id="asset-photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" /></label>
+                  <label>Take or choose a short video<input id="asset-video" type="file" accept="video/mp4,video/webm" capture="environment" /></label>
+                  <p class="small">One attachment per event; four per session. Photo up to 1 MB after resizing; video up to 3 MB.</p>
+                </fieldset>
                 <button type="submit">Save asset evidence</button>
               </form>
               <div class="record-header">
@@ -204,6 +211,12 @@
               <div id="asset-history"></div>
             </div>
           </div>
+        </section>
+        <section id="media-preview" class="card media-preview" hidden aria-labelledby="media-title">
+          <div class="record-header"><h2 id="media-title">Training evidence attachment</h2><button id="close-media" type="button">Close preview</button></div>
+          <div id="media-player"></div>
+          <p id="media-stamp" class="small"></p>
+          <button id="download-media" type="button">Download attachment</button>
         </section>
         <section id="audit-panel" class="card audit-panel" hidden aria-labelledby="audit-title">
           <div class="record-header">
