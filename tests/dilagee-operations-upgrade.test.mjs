@@ -44,8 +44,11 @@ test("UK screens display GBP sourced values and safeguard PPDS labels", async ()
   const ppds = await read("../src/routes/app.ppds.tsx");
   assert.match(recipes, /r\.source_currency === "GBP"/);
   assert.match(recipes, /price_gbp/);
-  assert.match(waste, /source_currency: "GBP"/);
-  assert.match(waste, /cost_gbp/);
+  const wasteEvidence = await read("../src/lib/waste-evidence.ts");
+  assert.match(wasteEvidence, /source_currency: "GBP"/);
+  assert.match(wasteEvidence, /cost_gbp/);
+  assert.match(waste, /parseWasteForm\(form\)/);
+  assert.match(waste, /recordedGbp\(row\)/);
   assert.match(ppds, /unverifiedIngredients/);
   assert.match(ppds, /disabled=\{loading \|\| busy \|\| !!loadError\}/);
   assert.match(ppds, /!canApprove \|\| !recipeId \|\| !completeFormulation/);
