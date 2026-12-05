@@ -6,6 +6,13 @@
   let busy = false;
   let walkthroughOpen = false;
   let walkthroughStep = 0;
+  let selectedAsset = "";
+  let activeAssetScope = "";
+  let scanControls = null;
+  let scanGeneration = 0;
+  let scannerLoading = false;
+  let decoderPromise;
+  let reportAsset = null;
   const message = (text) => {
     byId("message").textContent = text;
   };
@@ -22,6 +29,11 @@
     element.value = selected;
   }
   function showLogin() {
+    stopScanner();
+    selectedAsset = "";
+    activeAssetScope = "";
+    byId("asset-workspace").hidden = true;
+    byId("audit-panel").hidden = true;
     data = null;
     byId("workspace").hidden = true;
     byId("login").hidden = false;
@@ -53,14 +65,36 @@
         throw new Error(value.error || "Training request failed");
       }
       if (value.signedOut) showLogin();
+      if (value.label && data) {
+        byId("asset-qr").src = value.label.qr;
+        byId("asset-token").textContent = value.label.value;
+        byId("asset-label-code").textContent =
+          data.assets.find((item) => item.id === selectedAsset)?.code ?? "";
+        byId("asset-label").hidden = false;
+      }
       if (value.snapshot) {
         data = value.snapshot;
+        if (payload.action === "asset-register" || payload.action === "asset-scan") {
+          const newest = data.records.findLast(
+            (item) =>
+              item.assetId && (item.eventKind === "registered" || item.eventKind === "scan"),
+          );
+          if (newest) {
+            selectedAsset = newest.assetId;
+            byId("asset-label").hidden = true;
+          }
+        }
         render();
       }
       if (payload.action === "record") message("Practice record saved.");
       if (payload.action === "resolve") message("Linked corrective action resolved.");
       if (payload.action === "review-evidence") message("Evidence walkthrough reviewed.");
       if (payload.action === "add-business") message("Practice business created.");
+      if (payload.action === "asset-register")
+        message("Asset identity created. Generate its QR label.");
+      if (payload.action === "asset-scan")
+        message("Asset scan recorded. Review its history or add evidence.");
+      if (payload.action === "asset-event") message("Asset evidence saved to the audit history.");
     } catch (error) {
       if (payload.action === "switch" && data) render();
       message(error instanceof Error ? error.message : "Unable to connect. Please retry.");
@@ -115,7 +149,7 @@
     byId("exercise").textContent = module.explanation;
     const isAction = active === "actions";
     const writable = module.writable && !isAction;
-    byId("record-form").hidden = !writable;
+    byId("record-form").hidden = !writable || active === "equipment";
     byId("readonly").hidden = module.writable;
     byId("title").value = module.item;
     byId("note").value = "";
@@ -131,6 +165,8 @@
     byId("quantity").value = "";
     renderWalkthrough();
     renderCases();
+    renderAssetWorkspace();
+    if (!byId("audit-panel").hidden) renderAudit(reportAsset);
     byId("records").replaceChildren(
       ...data.records
         .filter((item) => item.module === active)
@@ -187,6 +223,11 @@
         button.addEventListener("click", () => {
           if (busy) return;
           active = module.id;
+          if (module.id === "equipment") openAssetWorkspace();
+          else {
+            stopScanner();
+            byId("asset-workspace").hidden = true;
+          }
           walkthroughOpen = false;
           walkthroughStep = 0;
           render();
@@ -207,7 +248,7 @@
     byId("walk-count").textContent = "Step " + (walkthroughStep + 1) + " of " + steps.length;
     byId("walk-back").disabled = walkthroughStep === 0;
     byId("walk-next").disabled = walkthroughStep === steps.length - 1;
-    byId("try-example").hidden = !module.writable || active === "actions";
+    byId("try-example").hidden = !module.writable || active === "actions" || active === "equipment";
   }
 
   function renderCases() {
@@ -235,8 +276,299 @@
     if (!cases.length)
       byId("open-cases").textContent = "No unresolved exceptions at this premises.";
   }
+  function assetScope() {
+    return [data?.business, data?.site, data?.role].join("|");
+  }
+  function formatTime(value) {
+    return value
+      ? new Date(value).toLocaleString("en-GB", { timeZone: "Europe/London" })
+      : "Not supplied";
+  }
+  function geoText(geo) {
+    if (geo?.status === "provided")
+      return (
+        "Device GPS " +
+        geo.latitude.toFixed(4) +
+        ", " +
+        geo.longitude.toFixed(4) +
+        " (reported ±" +
+        geo.accuracy +
+        " m)"
+      );
+    return geo?.status === "unavailable" ? "GPS unavailable / declined" : "GPS not requested";
+  }
+  function recordCard(record) {
+    const item = document.createElement("article");
+    item.className = "record";
+    const title = document.createElement("strong");
+    title.textContent = record.title + " · " + record.result;
+    const note = document.createElement("p");
+    note.textContent = record.note;
+    const time = document.createElement("small");
+    time.textContent = "Server: " + formatTime(record.created) + " · " + roleName(record.actor);
+    item.append(title, note, time);
+    if (record.eventKind) {
+      const details = document.createElement("p");
+      details.textContent = [
+        "Event: " + record.eventKind,
+        record.scanSource ? "Reported scan: " + record.scanSource : "",
+        "Device time: " + formatTime(record.deviceAt),
+        geoText(record.geo),
+        record.scanId ? "Linked scan: " + record.scanId : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      item.append(details);
+    }
+    const identity = document.createElement("small");
+    identity.textContent = "Record ID: " + record.id;
+    item.append(identity);
+    return item;
+  }
+  function renderAssetWorkspace() {
+    if (!data) return;
+    const scope = assetScope();
+    if (scope !== activeAssetScope) {
+      if (activeAssetScope) selectedAsset = "";
+      activeAssetScope = scope;
+      stopScanner();
+      byId("asset-label").hidden = true;
+      byId("asset-gps").checked = false;
+      byId("asset-name").value = "";
+      byId("asset-category").value = "";
+      byId("asset-area").value = "";
+      byId("asset-code").value = "";
+    }
+    const allowed = data.modules.some((module) => module.id === "equipment");
+    byId("open-assets").hidden = !allowed;
+    if (!allowed) {
+      byId("asset-workspace").hidden = true;
+      return;
+    }
+    const assets = data.assets ?? [];
+    byId("asset-register-form").hidden = !data.canManageAssets;
+    if (!assets.some((asset) => asset.id === selectedAsset)) selectedAsset = assets[0]?.id ?? "";
+    byId("asset-list").replaceChildren(
+      ...assets.map((asset) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent =
+          asset.name + " · " + asset.code + (asset.status === "retired" ? " · Retired" : "");
+        button.setAttribute("aria-current", String(asset.id === selectedAsset));
+        button.addEventListener("click", () => {
+          if (busy) return;
+          selectedAsset = asset.id;
+          byId("asset-label").hidden = true;
+          renderAssetWorkspace();
+        });
+        return button;
+      }),
+    );
+    const asset = assets.find((item) => item.id === selectedAsset);
+    const writable = data.modules.find((module) => module.id === "equipment")?.writable;
+    byId("selected-asset-title").textContent = asset?.name ?? "Create or select an asset";
+    byId("selected-asset-meta").textContent = asset
+      ? asset.code + " · " + asset.category + " · " + asset.area + " · " + asset.status
+      : "No assets at this premises.";
+    byId("generate-label").hidden = !asset;
+    byId("asset-event-form").hidden = !asset || !writable || asset.status !== "active";
+    byId("asset-event-kind").options[4].disabled = !data.canManageAssets;
+    if (!data.canManageAssets && byId("asset-event-kind").value === "retired")
+      byId("asset-event-kind").value = "check";
+    byId("asset-report").disabled = !asset;
+    const history = data.records
+      .filter((item) => item.assetId === selectedAsset)
+      .slice()
+      .reverse();
+    byId("asset-history").replaceChildren(...history.map(recordCard));
+    if (!history.length)
+      byId("asset-history").textContent = "No practice history for this asset yet.";
+    byId("asset-note").value = "";
+    if (!asset || byId("asset-label-code").textContent !== asset.code)
+      byId("asset-label").hidden = true;
+  }
+  function openAssetWorkspace() {
+    if (!data?.modules.some((module) => module.id === "equipment")) return;
+    byId("asset-workspace").hidden = false;
+    byId("audit-panel").hidden = true;
+    renderAssetWorkspace();
+    byId("asset-workspace").scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+  async function locationStamp() {
+    if (!byId("asset-gps").checked) return { status: "not-requested" };
+    if (!navigator.geolocation) return { status: "unavailable" };
+    return new Promise((resolve) =>
+      navigator.geolocation.getCurrentPosition(
+        (position) =>
+          resolve({
+            status: "provided",
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracy: position.coords.accuracy,
+          }),
+        () => resolve({ status: "unavailable" }),
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 0 },
+      ),
+    );
+  }
+  async function logScan(code, scanSource) {
+    if (busy || !data || !data.modules.some((module) => module.id === "equipment")) return;
+    const scope = assetScope();
+    const revision = data.revision;
+    const deviceAt = new Date().toISOString();
+    stopScanner();
+    const geo = await locationStamp();
+    if (!data || assetScope() !== scope || data.revision !== revision || busy) return;
+    await api({ action: "asset-scan", code, scanSource, deviceAt, geo });
+  }
+  function decoder() {
+    if (window.ZXingBrowser?.BrowserQRCodeReader) return Promise.resolve(window.ZXingBrowser);
+    if (!decoderPromise) {
+      decoderPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "/training-qr-decoder.js";
+        script.onload = () =>
+          window.ZXingBrowser?.BrowserQRCodeReader
+            ? resolve(window.ZXingBrowser)
+            : reject(Error("QR decoder unavailable"));
+        script.onerror = () => reject(Error("QR decoder unavailable"));
+        document.head.append(script);
+      }).catch((error) => {
+        decoderPromise = undefined;
+        throw error;
+      });
+    }
+    return decoderPromise;
+  }
+  function stopScanner() {
+    scanGeneration++;
+    scanControls?.stop();
+    scanControls = null;
+    const video = byId("scan-video");
+    if (video.srcObject) {
+      for (const track of video.srcObject.getTracks()) track.stop();
+      video.srcObject = null;
+    }
+    video.hidden = true;
+    byId("camera-stop").hidden = true;
+  }
+  async function startScanner() {
+    if (scannerLoading || busy || !data) return;
+    stopScanner();
+    const generation = scanGeneration;
+    scannerLoading = true;
+    byId("scan-video").hidden = false;
+    byId("camera-stop").hidden = false;
+    try {
+      const library = await decoder();
+      if (generation !== scanGeneration) return;
+      const reader = new library.BrowserQRCodeReader();
+      const controls = await reader.decodeFromConstraints(
+        { audio: false, video: { facingMode: { ideal: "environment" } } },
+        byId("scan-video"),
+        (result, _error, controls) => {
+          if (result && generation === scanGeneration) {
+            controls.stop();
+            void logScan(result.getText(), "camera");
+          }
+        },
+      );
+      if (generation !== scanGeneration) controls.stop();
+      else scanControls = controls;
+    } catch {
+      if (generation === scanGeneration) {
+        stopScanner();
+        message("Camera unavailable. Allow permission, scan an image, or enter the printed code.");
+      }
+    } finally {
+      scannerLoading = false;
+    }
+  }
+  function renderAudit(assetId = null) {
+    if (!data) return;
+    const records = data.records.filter((item) => !assetId || item.assetId === assetId);
+    reportAsset = assetId;
+    byId("audit-scope").textContent =
+      data.businesses.find((item) => item.id === data.business).name +
+      " · " +
+      data.site +
+      " · " +
+      roleName(data.role) +
+      " · " +
+      records.length +
+      " records" +
+      (assetId ? " · Selected asset" : "");
+    byId("audit-rows").replaceChildren(...records.slice().reverse().map(recordCard));
+    if (!records.length) byId("audit-rows").textContent = "No evidence in this report.";
+  }
+  function printMode(mode) {
+    document.body.classList.add(mode);
+    window.print();
+    document.body.classList.remove(mode);
+  }
+  function csvDownload(records, filename) {
+    const cell = (value) => {
+      let text = String(value ?? "");
+      if (/^[=+\-@\s]/.test(text)) text = "'" + text;
+      return '"' + text.replaceAll('"', '""') + '"';
+    };
+    const columns = [
+      "Record ID",
+      "Business",
+      "Premises",
+      "Module",
+      "Asset ID",
+      "Event",
+      "Title",
+      "Outcome",
+      "Notes",
+      "Role",
+      "Server UTC",
+      "Device UTC",
+      "GPS status",
+      "Latitude",
+      "Longitude",
+      "Reported accuracy m",
+      "Scan source",
+      "Linked scan",
+      "Source ID",
+    ];
+    const rows = records.map((item) => [
+      item.id,
+      item.business,
+      item.site,
+      item.module,
+      item.assetId,
+      item.eventKind,
+      item.title,
+      item.result,
+      item.note,
+      item.actor,
+      item.created,
+      item.deviceAt,
+      item.geo?.status,
+      item.geo?.latitude,
+      item.geo?.longitude,
+      item.geo?.accuracy,
+      item.scanSource,
+      item.scanId,
+      item.sourceId,
+    ]);
+    const url = URL.createObjectURL(
+      new Blob([[columns, ...rows].map((row) => row.map(cell).join(",")).join("\r\n")], {
+        type: "text/csv",
+      }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   function change() {
     if (!data) return;
+    stopScanner();
+    byId("audit-panel").hidden = true;
     const business = data.businesses.find((item) => item.id === byId("business").value);
     if (!business) return;
     const site = business.sites.includes(byId("site").value)
@@ -362,6 +694,111 @@
     link.download = "haccora-practice-evidence.csv";
     link.click();
     URL.revokeObjectURL(url);
+  });
+  byId("open-assets").addEventListener("click", openAssetWorkspace);
+  byId("show-assets").addEventListener("click", () => {
+    stopScanner();
+    byId("asset-workspace").hidden = true;
+  });
+  byId("open-audit").addEventListener("click", () => {
+    byId("audit-panel").hidden = false;
+    renderAudit();
+    byId("audit-panel").scrollIntoView({ block: "start" });
+  });
+  byId("close-audit").addEventListener("click", () => {
+    byId("audit-panel").hidden = true;
+  });
+  byId("asset-register-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    void api({
+      action: "asset-register",
+      name: byId("asset-name").value,
+      category: byId("asset-category").value,
+      area: byId("asset-area").value,
+      deviceAt: new Date().toISOString(),
+    });
+  });
+  byId("asset-scan-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    void logScan(byId("asset-code").value, "manual");
+  });
+  byId("camera-start").addEventListener("click", () => void startScanner());
+  byId("camera-stop").addEventListener("click", stopScanner);
+  window.addEventListener("pagehide", stopScanner);
+  byId("qr-image").addEventListener("change", async () => {
+    const file = byId("qr-image").files?.[0];
+    byId("qr-image").value = "";
+    if (!file) return;
+    if (file.size > 5000000 || busy || !data) return message("Choose a QR image under 5 MB.");
+    const scope = assetScope();
+    const revision = data.revision;
+    const url = URL.createObjectURL(file);
+    try {
+      const library = await decoder();
+      const reader = new library.BrowserQRCodeReader();
+      const result = await reader.decodeFromImageUrl(url);
+      if (data && assetScope() === scope && data.revision === revision)
+        await logScan(result.getText(), "image");
+    } catch {
+      message("QR image could not be decoded. Try a clearer label or enter its code.");
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  });
+  byId("generate-label").addEventListener("click", () => {
+    if (selectedAsset) void api({ action: "asset-label", assetId: selectedAsset });
+  });
+  byId("print-label").addEventListener("click", () => printMode("print-label"));
+  byId("download-label").addEventListener("click", () => {
+    const src = byId("asset-qr").src;
+    if (!src.startsWith("data:image/svg+xml")) return;
+    const link = document.createElement("a");
+    link.href = src;
+    link.download = "haccora-training-qr.svg";
+    link.click();
+  });
+  byId("asset-event-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!selectedAsset || !data || busy) return;
+    const scope = assetScope();
+    const revision = data.revision;
+    const scan = data.records.findLast(
+      (record) =>
+        record.assetId === selectedAsset &&
+        record.eventKind === "scan" &&
+        record.actor === data.role,
+    );
+    const payload = {
+      action: "asset-event",
+      assetId: selectedAsset,
+      eventKind: byId("asset-event-kind").value,
+      result: byId("asset-outcome").value,
+      note: byId("asset-note").value,
+      deviceAt: new Date().toISOString(),
+      scanId: scan?.id,
+    };
+    if (
+      payload.eventKind === "retired" &&
+      !window.confirm("Retire this fictional asset? History is retained.")
+    )
+      return;
+    const geo = await locationStamp();
+    if (data && scope === assetScope() && data.revision === revision && !busy)
+      void api({ ...payload, geo });
+  });
+  byId("asset-report").addEventListener("click", () => {
+    if (!selectedAsset) return;
+    byId("audit-panel").hidden = false;
+    renderAudit(selectedAsset);
+    printMode("print-report");
+  });
+  byId("print-audit").addEventListener("click", () => printMode("print-report"));
+  byId("audit-csv").addEventListener("click", () => {
+    if (data)
+      csvDownload(
+        data.records.filter((item) => !reportAsset || item.assetId === reportAsset),
+        "haccora-practice-audit.csv",
+      );
   });
   void api({ action: "load" });
 })();

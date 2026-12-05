@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import ts from "typescript";
+import { renderSVG } from "uqr";
 
 const scenarios = await readFile("shared/uk-demo-scenarios.json", "utf8");
 const modelSource = (await readFile("src/lib/training-sandbox-model.ts", "utf8")).replace(
@@ -105,5 +106,100 @@ test("academy demonstrates linked food-safety workflows at every device size", a
     client: element.clientWidth,
     scroll: element.scrollWidth,
   }));
+  expect(layout.scroll).toBeLessThanOrEqual(layout.client + 1);
+});
+
+test("asset QR image decodes and produces linked history on each viewport", async ({ page }) => {
+  const origin = "https://haccora.co.uk";
+  const assets = new Map([
+    ["/training", ["src/lib/training-sandbox.html", "text/html"]],
+    ["/training-sandbox.js", ["src/lib/training-sandbox.js", "text/javascript"]],
+    ["/training-sandbox.css", ["src/lib/training-sandbox.css", "text/css"]],
+    [
+      "/training-qr-decoder.js",
+      ["node_modules/@zxing/browser/umd/zxing-browser.min.js", "text/javascript"],
+    ],
+  ]);
+  let state = initialSandboxState();
+  let signedIn = false;
+  let revision = 0;
+  await page.route(origin + "/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const asset = assets.get(path);
+    if (asset) {
+      await route.fulfill({ contentType: asset[1], body: await readFile(asset[0], "utf8") });
+      return;
+    }
+    if (path !== "/api/training-sandbox") {
+      await route.fulfill({ status: 404, body: "" });
+      return;
+    }
+    const input = route.request().postDataJSON();
+    if (input.action === "login" && input.code === "local-test-code-only") {
+      signedIn = true;
+    } else if (!signedIn) {
+      await route.fulfill({ status: 401, json: { error: "Enter the demo access code" } });
+      return;
+    } else if (input.action === "asset-label") {
+      const value = model.trainingAssetLabel(state, input.assetId);
+      if (!value) {
+        await route.fulfill({ status: 404, json: { error: "Asset not available" } });
+        return;
+      }
+      await route.fulfill({
+        json: {
+          label: {
+            value,
+            qr:
+              "data:image/svg+xml;charset=utf-8," +
+              encodeURIComponent(renderSVG(value, { ecc: "M", border: 4 })),
+          },
+        },
+      });
+      return;
+    } else if (input.action !== "load") {
+      const next = applySandboxAction(state, input);
+      if (!next || input.revision !== revision) {
+        await route.fulfill({ status: 400, json: { error: "Invalid action" } });
+        return;
+      }
+      state = next;
+      revision++;
+    }
+    await route.fulfill({ json: { snapshot: { ...sandboxSnapshot(state), revision } } });
+  });
+  await page.goto(origin + "/training");
+  await page.getByLabel("Training access code").fill("local-test-code-only");
+  await page.getByRole("button", { name: "Open practice workspace" }).click();
+  await page.getByRole("button", { name: "Equipment & QR scanner" }).click();
+  await page.locator("#asset-name").fill("Practice oven");
+  await page.locator("#asset-category").fill("Cooking");
+  await page.locator("#asset-area").fill("Hot line");
+  await page.getByRole("button", { name: "Create asset ID and QR" }).click();
+  await expect(page.locator("#selected-asset-title")).toHaveText("Practice oven");
+  await page.getByRole("button", { name: "Generate QR label" }).click();
+  await expect(page.locator("#asset-qr")).toBeVisible();
+  await expect(page.locator("#asset-token")).toHaveText(/^HACCORA-TRAINING:/);
+  await page.locator("#asset-qr").evaluate(async (image: HTMLImageElement) => {
+    await image.decode();
+  });
+  const image = await page.locator("#asset-qr").screenshot();
+  await page
+    .locator("#qr-image")
+    .setInputFiles({ name: "training-label.png", mimeType: "image/png", buffer: image });
+  await expect(page.locator("#asset-history")).toContainText("Reported scan: image");
+  await page.locator("#asset-event-kind").selectOption("maintenance");
+  await page.locator("#asset-note").fill("Service check complete");
+  await page.getByRole("button", { name: "Save asset evidence" }).click();
+  await expect(page.locator("#asset-history")).toContainText("Service check complete");
+  await expect(page.locator("#asset-history")).toContainText("Linked scan:");
+  await page.getByRole("button", { name: "Audit trail & reports" }).click();
+  await expect(page.locator("#audit-rows")).toContainText("Service check complete");
+  await page.locator("#role").selectOption("inspector");
+  await expect(page.locator("#scope")).toContainText("inspector");
+  await expect(page.locator("#asset-event-form")).toBeHidden();
+  const layout = await page
+    .locator("html")
+    .evaluate((element) => ({ client: element.clientWidth, scroll: element.scrollWidth }));
   expect(layout.scroll).toBeLessThanOrEqual(layout.client + 1);
 });

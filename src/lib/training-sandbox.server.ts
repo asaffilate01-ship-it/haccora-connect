@@ -1,4 +1,10 @@
-import { applySandboxAction, initialSandboxState, sandboxSnapshot } from "./training-sandbox-model";
+import {
+  applySandboxAction,
+  initialSandboxState,
+  sandboxSnapshot,
+  trainingAssetLabel,
+} from "./training-sandbox-model";
+import { renderQrDataUrl } from "./qr";
 import type { SandboxState } from "./training-sandbox-model";
 import { isTrainingSandboxOrigin } from "./training-host";
 
@@ -79,6 +85,10 @@ export async function handleTrainingSandbox(request: Request) {
       "record",
       "resolve",
       "review-evidence",
+      "asset-register",
+      "asset-scan",
+      "asset-event",
+      "asset-label",
     ].some((action) => action === input.action)
   )
     return json({ error: "Invalid practice action" }, 400);
@@ -167,6 +177,11 @@ export async function handleTrainingSandbox(request: Request) {
   }
   if (input.revision !== result.data.revision) {
     return json({ error: "Workspace changed. Refresh and try again." }, 409);
+  }
+  if (input.action === "asset-label") {
+    const value = trainingAssetLabel(state, input.assetId);
+    if (!value) return json({ error: "Asset is not available at this premises" }, 404);
+    return json({ label: { value, qr: renderQrDataUrl(value, 4) } });
   }
   const next = applySandboxAction(state, input);
   if (!next) return json({ error: "Action unavailable for this role or invalid details" }, 400);

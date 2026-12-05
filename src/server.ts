@@ -12,6 +12,7 @@ import { handleTrainingSandbox } from "./lib/training-sandbox.server";
 import trainingPage from "./lib/training-sandbox.html?raw";
 import trainingCss from "./lib/training-sandbox.css?raw";
 import trainingScript from "./lib/training-sandbox.js?raw";
+import trainingQrDecoder from "@zxing/browser/umd/zxing-browser.min.js?raw";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -120,9 +121,12 @@ function withSecurityHeaders(response: Response, request: Request): Response {
     headers.set(
       "Content-Security-Policy",
       "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; " +
-        "base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'",
+        "img-src 'self' data: blob:; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'",
     );
-    headers.set("Permissions-Policy", "camera=(), geolocation=(), microphone=(), payment=()");
+    headers.set(
+      "Permissions-Policy",
+      "camera=(self), geolocation=(self), microphone=(), payment=()",
+    );
   }
   return new Response(response.body, {
     status: response.status,
@@ -164,6 +168,7 @@ export default {
           const assets: Record<string, [string, string]> = {
             "/training-sandbox.css": [trainingCss, "text/css; charset=utf-8"],
             "/training-sandbox.js": [trainingScript, "text/javascript; charset=utf-8"],
+            "/training-qr-decoder.js": [trainingQrDecoder, "text/javascript; charset=utf-8"],
           };
           const asset = assets[url.pathname];
           if (asset) {
