@@ -15,6 +15,6 @@ test("additional-business setup is bound to the seeded sixth workspace and owner
   assert.match(source, /p_location_id: ADDITIONAL_TRAINING_SITE/);
   assert.match(source, /p_action: "rename"/);
   assert.match(source, /result.data\?\.id !== ADDITIONAL_TRAINING_ORG/);
-  assert.match(source, /Changes are shared with the current training cohort/);
+  assert.match(source, /Changes\s+are shared with the current training cohort/);
   assert.doesNotMatch(source, /service_role|platform_operators|auth\.admin/);
 });

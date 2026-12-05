@@ -36,7 +36,8 @@ export function AdditionalTrainingBusinessSetup({
   const [error, setError] = useState("");
   const lock = useRef(false);
   const identity = getWebDemoRoleOptions().find(
-    (option) => option.training && option.id === "new-business:owner" && option.email === user?.email,
+    (option) =>
+      option.training && option.id === "new-business:owner" && option.email === user?.email,
   );
   if (
     typeof window === "undefined" ||
@@ -113,15 +114,16 @@ export function AdditionalTrainingBusinessSetup({
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             This reserved blank workspace already has training roles. Name the business and first
-            premises, then add your team, checks and equipment using the normal tools below.
-            Changes are shared with the current training cohort.
+            premises, then add your team, checks and equipment using the normal tools below. Changes
+            are shared with the current training cohort.
           </p>
         </div>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <label className="block space-y-2 text-sm font-semibold">
-          Business name
+        <div className="space-y-2 text-sm font-semibold">
+          <label htmlFor="training-business-name">Business name</label>
           <input
+            id="training-business-name"
             value={name}
             onChange={(event) => setName(event.target.value)}
             maxLength={80}
@@ -134,13 +136,18 @@ export function AdditionalTrainingBusinessSetup({
             onClick={() => void save("business")}
             className="btn-secondary min-h-11 w-full"
           >
-            {busy === "business" ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
+            {busy === "business" ? (
+              <Loader2 size={15} className="animate-spin" />
+            ) : (
+              <Check size={15} />
+            )}
             Save business name
           </button>
-        </label>
-        <label className="block space-y-2 text-sm font-semibold">
-          First premises name
+        </div>
+        <div className="space-y-2 text-sm font-semibold">
+          <label htmlFor="training-premises-name">First premises name</label>
           <input
+            id="training-premises-name"
             value={site}
             onChange={(event) => setSite(event.target.value)}
             maxLength={80}
@@ -153,13 +160,25 @@ export function AdditionalTrainingBusinessSetup({
             onClick={() => void save("site")}
             className="btn-secondary min-h-11 w-full"
           >
-            {busy === "site" ? <Loader2 size={15} className="animate-spin" /> : <MapPin size={15} />}
+            {busy === "site" ? (
+              <Loader2 size={15} className="animate-spin" />
+            ) : (
+              <MapPin size={15} />
+            )}
             Save first premises
           </button>
-        </label>
+        </div>
       </div>
-      {message && <p role="status" className="text-sm font-semibold text-success">{message}</p>}
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {message && (
+        <p role="status" className="text-sm font-semibold text-success">
+          {message}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
     </section>
   );
 }
