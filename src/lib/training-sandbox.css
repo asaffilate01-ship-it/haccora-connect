@@ -298,3 +298,36 @@ progress {
   border-radius: 12px;
   box-shadow: 0 8px 28px #10233526;
 }
+
+.asset-workspace,.audit-panel { margin: 18px 0; }
+.asset-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); gap:20px; align-items:start; }
+.asset-tools,.asset-detail { min-width:0; border:1px solid #dce3e9; padding:16px; border-radius:14px; }
+.asset-buttons { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.asset-buttons button { font-size:14px; }
+.feature-links { margin: 18px 0; }
+.asset-list { display:grid; gap:8px; }
+.asset-list button { text-align:left; overflow-wrap:anywhere; }
+.asset-list button[aria-current="true"] { background:#101d2c; color:white; }
+.check-label { display:flex; align-items:center; gap:8px; margin:12px 0; }
+.check-label input { width:20px; min-height:20px; flex-shrink:0; }
+.scan-video { width:100%; max-height:260px; background:#101d2c; border-radius:12px; margin:10px 0; object-fit:contain; }
+.qr-label { display:grid; justify-items:center; gap:6px; margin:12px 0; padding:16px; border:1px dashed #8a9aa5; border-radius:10px; background:#fff; overflow-wrap:anywhere; }
+.qr-label img { display:block; width:min(180px,100%); height:auto; aspect-ratio:1; }
+#asset-token { font-family:monospace; text-align:center; overflow-wrap:anywhere; }
+#audit-rows .record { break-inside:avoid; }
+@media(max-width:760px) {
+  .asset-grid { grid-template-columns:1fr; gap:12px; }
+  .asset-tools,.asset-detail { padding:12px; }
+  .feature-links button { flex:1; }
+}
+@media print {
+  body.print-label * { visibility:hidden; }
+  body.print-label #asset-label,body.print-label #asset-label * { visibility:visible; }
+  body.print-label #asset-label { position:absolute; top:0; left:0; width:210px; margin:0; }
+  body.print-label #asset-label button { display:none; }
+  body.print-report * { visibility:hidden; }
+  body.print-report #audit-panel,body.print-report #audit-panel * { visibility:visible; }
+  body.print-report #audit-panel { position:absolute; top:0; left:0; width:100%; border:none; }
+  body.print-report #audit-panel button { display:none; }
+  body.print-report #message { display:none; }
+}
