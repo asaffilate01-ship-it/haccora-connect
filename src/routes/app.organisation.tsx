@@ -1,5 +1,6 @@
 import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
 import { BusinessNetworkPanel } from "@/components/BusinessNetworkPanel";
+import { AdditionalTrainingBusinessSetup } from "@/components/AdditionalTrainingBusinessSetup";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -306,6 +307,13 @@ function OrganisationPage() {
           detail="Bounded by base role"
         />
       </section>
+
+      <AdditionalTrainingBusinessSetup
+        key={user.organizationId}
+        initialName={user.organizationName ?? ""}
+        initialSite={locations[0]?.name ?? ""}
+        reload={load}
+      />
 
       {user.role === "owner" && <BusinessNetworkPanel key={user.organizationId} />}
 
