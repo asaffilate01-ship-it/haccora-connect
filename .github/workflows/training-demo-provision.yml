@@ -4,13 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Verify existing training accounts, or provision the isolated project
+        description: Verify, provision, or exercise the isolated training project
         required: true
         default: verify-only
         type: choice
         options:
           - verify-only
           - provision
+          - exercise
       include_additional_business:
         description: Provision the reserved blank sixth business
         required: true
@@ -62,3 +63,8 @@ jobs:
         run: npm run demo:training
       - name: Verify training authentication and tenant isolation
         run: npm run demo:training:verify
+      - name: Exercise actual purchasing and stock workflows
+        if: inputs.mode == 'exercise'
+        env:
+          HACCORA_TRAINING_EXERCISE_CONFIRM: HACCORA_FICTIONAL_RECORDS_ONLY
+        run: node scripts/exercise-training-supply-chain.mjs

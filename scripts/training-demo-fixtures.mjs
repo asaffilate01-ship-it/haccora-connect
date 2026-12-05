@@ -9,6 +9,15 @@ export async function seedTrainingSite({
   dateDaysFromNow,
 }) {
   const siteReference = locationId.slice(-7);
+  await seedTrainingSupplyChain({
+    insertOnce,
+    id,
+    organizationId,
+    locationId,
+    users,
+    isoDaysFromNow,
+    dateDaysFromNow,
+  });
   await insertOnce("checks", [
     {
       id: id(20),
@@ -302,6 +311,179 @@ export async function seedTrainingSite({
       next_due_at: isoDaysFromNow(30),
       recorded_by: users.manager.id,
       recorded_by_name: "Training manager",
+    },
+  ]);
+}
+
+/** Real records for existing purchasing, receiving, stock and PPDS workflows.
+ * Do not post the receipt, send an order, or release a label during provisioning.
+ */
+export async function seedTrainingSupplyChain({
+  insertOnce,
+  id,
+  organizationId,
+  locationId,
+  users,
+  isoDaysFromNow,
+  dateDaysFromNow,
+}) {
+  const scope = { organization_id: organizationId, location_id: locationId };
+  const manager = users.manager.id;
+  const siteReference = locationId.slice(-7);
+  const supplier = "Demo Pantry Supplies Ltd";
+  const product = "Dried wheat pasta";
+  await insertOnce("suppliers", [
+    {
+      ...scope,
+      id: id(300),
+      created_by: manager,
+      name: supplier,
+      category: "Dry goods",
+      contact: "Fictional supplier contact",
+      email: "pantry@example.test",
+      status: "approved",
+      note: "Fictional approved supplier for a receiving exercise.",
+    },
+    {
+      ...scope,
+      id: id(301),
+      created_by: manager,
+      name: "Demo Chilled Foods Ltd",
+      category: "Chilled ingredients",
+      contact: "Fictional supplier contact",
+      email: "chilled@example.test",
+      status: "pending",
+      note: "Review required before operational approval.",
+    },
+  ]);
+  await insertOnce("stock_items", [
+    {
+      ...scope,
+      id: id(310),
+      created_by: manager,
+      name: product,
+      category: "Dry ingredients",
+      supplier,
+      qty: 0,
+      par: 10,
+      unit: "kg",
+    },
+  ]);
+  await insertOnce("ingredients", [
+    {
+      id: id(320),
+      organization_id: organizationId,
+      supplier_id: id(300),
+      name: product,
+      ingredient_statement: "Durum WHEAT semolina, water",
+      allergens: ["gluten"],
+      may_contain: [],
+      specification_version: "TRAINING-1",
+      reviewed_at: isoDaysFromNow(-1),
+    },
+    {
+      id: id(321),
+      organization_id: organizationId,
+      supplier_id: id(301),
+      name: "Plain yoghurt",
+      ingredient_statement: "MILK, live cultures",
+      allergens: ["milk"],
+      may_contain: [],
+      specification_version: "TRAINING-1",
+      reviewed_at: isoDaysFromNow(-1),
+    },
+  ]);
+  await insertOnce("recipes", [
+    {
+      ...scope,
+      id: id(330),
+      created_by: manager,
+      name: "Training pasta and yoghurt salad",
+      category: "Lunch",
+      allergens: ["gluten", "milk"],
+      flagged: true,
+      notes: "Fictional product. Review ingredient specifications before any practice label.",
+    },
+  ]);
+  await insertOnce(
+    "recipe_ingredients",
+    [
+      {
+        organization_id: organizationId,
+        recipe_id: id(330),
+        ingredient_id: id(320),
+        quantity: 150,
+        unit: "g",
+      },
+      {
+        organization_id: organizationId,
+        recipe_id: id(330),
+        ingredient_id: id(321),
+        quantity: 30,
+        unit: "g",
+      },
+    ],
+    "recipe_id,ingredient_id",
+  );
+  await insertOnce("purchase_orders", [
+    {
+      ...scope,
+      id: id(340),
+      created_by: manager,
+      created_at: isoDaysFromNow(-2),
+      po_number: "TRAIN-PO-" + siteReference,
+      supplier,
+      total_eur: 24,
+      line_count: 1,
+      expected_date: dateDaysFromNow(-1),
+      status: "sent",
+      notes: "Fictional order, not dispatched to a real supplier.",
+    },
+    {
+      ...scope,
+      id: id(341),
+      created_by: manager,
+      po_number: "TRAIN-DRAFT-" + siteReference,
+      supplier,
+      total_eur: 0,
+      line_count: 0,
+      expected_date: dateDaysFromNow(7),
+      status: "draft",
+      notes: "Fictional draft; practise the actual purchasing workflow.",
+    },
+  ]);
+  await insertOnce("purchase_order_lines", [
+    {
+      id: id(342),
+      organization_id: organizationId,
+      purchase_order_id: id(340),
+      ingredient_id: id(320),
+      description: product,
+      quantity: 12,
+      unit: "kg",
+      unit_price_eur: 2,
+    },
+  ]);
+  await insertOnce("goods_in_logs", [
+    {
+      ...scope,
+      id: id(350),
+      user_id: users.staff.id,
+      supplier,
+      product,
+      quantity: 12,
+      unit: "kg",
+      delivery_reference: "TRAIN-DN-" + siteReference,
+      batch_lot: "TRAIN-LOT-" + siteReference,
+      condition_ok: true,
+      packaging_ok: true,
+      allergen_label_ok: true,
+      temp_ok: true,
+      status: "accepted",
+      stock_posting_eligible: true,
+      received_at: isoDaysFromNow(-1),
+      notes:
+        "Accepted fictional delivery. Link the order and review stock posting in the real app.",
     },
   ]);
 }
