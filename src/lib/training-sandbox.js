@@ -129,6 +129,7 @@
     byId("workspace").hidden = false;
     byId("signout").hidden = false;
     const business = data.businesses.find((item) => item.id === data.business);
+    byId("shortcut-qr").hidden = !data.modules.some((module) => module.id === "equipment");
     byId("company").textContent = business.name;
     byId("scope").textContent = business.type + " · " + data.site + " · " + roleName(data.role);
     choices(
@@ -829,6 +830,30 @@
     link.download = "haccora-practice-evidence.csv";
     link.click();
     URL.revokeObjectURL(url);
+  });
+  function returnToPractice(target) {
+    if (!data || busy) return;
+    stopScanner();
+    closeMedia();
+    byId("asset-workspace").hidden = true;
+    byId("audit-panel").hidden = true;
+    const section = byId(target);
+    section.focus({ preventScroll: true });
+    section.scrollIntoView({ block: "start" });
+  }
+  byId("shortcut-overview").addEventListener("click", () => returnToPractice("training-overview"));
+  byId("shortcut-lessons").addEventListener("click", () => returnToPractice("training-lessons"));
+  byId("shortcut-qr").addEventListener("click", () => {
+    if (!data || busy) return;
+    closeMedia();
+    openAssetWorkspace();
+  });
+  byId("shortcut-report").addEventListener("click", () => {
+    if (!data || busy) return;
+    stopScanner();
+    closeMedia();
+    byId("asset-workspace").hidden = true;
+    byId("open-audit").click();
   });
   byId("open-assets").addEventListener("click", openAssetWorkspace);
   byId("show-assets").addEventListener("click", () => {

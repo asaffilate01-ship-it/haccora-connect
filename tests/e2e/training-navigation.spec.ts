@@ -1,0 +1,85 @@
+import { readFile } from "node:fs/promises";
+import { expect, test } from "@playwright/test";
+import ts from "typescript";
+
+const scenarios = await readFile("shared/uk-demo-scenarios.json", "utf8");
+const source = (await readFile("src/lib/training-sandbox-model.ts", "utf8")).replace(
+  'import scenarios from "../../shared/uk-demo-scenarios.json";',
+  "const scenarios = " + scenarios + ";",
+);
+const compiled = ts.transpileModule(source, {
+  compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const model: typeof import("../../src/lib/training-sandbox-model") = await import(
+  "data:text/javascript;base64," + Buffer.from(compiled).toString("base64")
+);
+
+test("training shortcuts navigate scoped tools without leaving the practice session", async ({
+  page,
+}) => {
+  const origin = "https://haccora.co.uk";
+  const assets = new Map([
+    ["/training", ["training-sandbox.html", "text/html"]],
+    ["/training-sandbox.js", ["training-sandbox.js", "text/javascript"]],
+    ["/training-sandbox.css", ["training-sandbox.css", "text/css"]],
+  ]);
+  let state = model.initialSandboxState();
+  let revision = 0;
+  let signedIn = false;
+  await page.route(origin + "/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const asset = assets.get(path);
+    if (asset) {
+      await route.fulfill({
+        contentType: asset[1],
+        body: await readFile("src/lib/" + asset[0], "utf8"),
+      });
+      return;
+    }
+    if (path !== "/api/training-sandbox") {
+      await route.fulfill({ status: 404, body: "" });
+      return;
+    }
+    const input = route.request().postDataJSON();
+    if (input.action === "login" && input.code === "local-test-code-only") {
+      signedIn = true;
+    } else if (!signedIn) {
+      await route.fulfill({ status: 401, json: { error: "Enter the demo access code" } });
+      return;
+    } else if (input.action !== "load") {
+      const next = model.applySandboxAction(state, input);
+      if (!next || input.revision !== revision) {
+        await route.fulfill({ status: 400, json: { error: "Invalid practice action" } });
+        return;
+      }
+      state = next;
+      revision++;
+    }
+    await route.fulfill({ json: { snapshot: { ...model.sandboxSnapshot(state), revision } } });
+  });
+
+  await page.goto(origin + "/training");
+  const nav = page.getByRole("navigation", { name: "Training workspace shortcuts" });
+  await expect(nav).toBeHidden();
+  await page.getByLabel("Training access code").fill("local-test-code-only");
+  await page.getByRole("button", { name: "Open practice workspace" }).click();
+  await expect(nav).toBeVisible();
+  await nav.getByRole("button", { name: "Scan QR", exact: true }).click();
+  await expect(page.locator("#asset-workspace")).toBeVisible();
+  await nav.getByRole("button", { name: "Reports" }).click();
+  await expect(page.locator("#asset-workspace")).toBeHidden();
+  await expect(page.locator("#audit-panel")).toBeVisible();
+  await nav.getByRole("button", { name: "Lessons" }).click();
+  await expect(page.locator("#audit-panel")).toBeHidden();
+  await expect(page.locator("#training-lessons")).toBeFocused();
+  await nav.getByRole("button", { name: "Overview" }).click();
+  await expect(page.locator("#training-overview")).toBeFocused();
+  await page.locator("#role").selectOption("platform_support");
+  await expect(page.locator("#scope")).toContainText("platform support");
+  await expect(nav.getByRole("button", { name: "Scan QR", exact: true })).toBeHidden();
+  const dimensions = await page.locator("html").evaluate((element) => ({
+    client: element.clientWidth,
+    scroll: element.scrollWidth,
+  }));
+  expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.client + 1);
+});
