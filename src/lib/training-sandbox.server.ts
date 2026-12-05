@@ -68,6 +68,35 @@ export async function handleTrainingSandbox(request: Request) {
   }
   const input = await body(request);
   if (!input) return json({ error: "Invalid request" }, 400);
+  if (
+    ![
+      "login",
+      "load",
+      "logout",
+      "switch",
+      "reset",
+      "add-business",
+      "record",
+      "resolve",
+      "review-evidence",
+    ].some((action) => action === input.action)
+  )
+    return json({ error: "Invalid practice action" }, 400);
+  const cookie = request.headers.get("Cookie") ?? "";
+  const token = cookie
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(COOKIE + "="))
+    ?.slice(COOKIE.length + 1);
+  if (input.action !== "login" && (!token || !digestPattern.test(token))) {
+    return json({ error: "Enter the demo access code" }, 401);
+  }
+  if (
+    input.action === "login" &&
+    (typeof input.code !== "string" || input.code.length < 16 || input.code.length > 128)
+  ) {
+    return json({ error: "Access code not accepted" }, 401);
+  }
   // Never expose this server client, or use it for any production record here.
   const { supabaseAdmin } = await import("../integrations/supabase/client.server");
   const db = supabaseAdmin as any;
@@ -116,14 +145,7 @@ export async function handleTrainingSandbox(request: Request) {
       sessionCookie(token),
     );
   }
-  const cookie = request.headers.get("Cookie") ?? "";
-  const token = cookie
-    .split(";")
-    .map((part) => part.trim())
-    .find((part) => part.startsWith(COOKIE + "="))
-    ?.slice(COOKIE.length + 1);
-  if (!token || !digestPattern.test(token))
-    return json({ error: "Enter the demo access code" }, 401);
+  if (!token) return json({ error: "Enter the demo access code" }, 401);
   const hash = await digest(token);
   const sessions = db.from("training_sandbox_sessions");
   if (input.action === "logout") {
