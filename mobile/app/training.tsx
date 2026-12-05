@@ -213,8 +213,8 @@ function TrainingWorkspace() {
       <View style={styles.form}>
         <Text style={styles.formTitle}>Practise before recording</Text>
         <Text style={styles.intro}>
-          Open the actual Haccora demo with fictional businesses and real workflows. Demo use never changes
-          your real training or certificate evidence.
+          Open the full Haccora demo with fictional businesses and real workflows. Demo records
+          never change your real training or certificate evidence.
         </Text>
         <Pressable
           accessibilityRole="link"
