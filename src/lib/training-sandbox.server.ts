@@ -146,6 +146,7 @@ export async function handleTrainingSandbox(request: Request) {
       "record",
       "resolve",
       "review-evidence",
+      "assess-practice",
       "asset-register",
       "asset-scan",
       "asset-event",

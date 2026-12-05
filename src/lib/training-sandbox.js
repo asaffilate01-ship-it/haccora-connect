@@ -97,6 +97,7 @@
       if (payload.action === "record") message("Practice record saved.");
       if (payload.action === "resolve") message("Linked corrective action resolved.");
       if (payload.action === "review-evidence") message("Evidence walkthrough reviewed.");
+      if (payload.action === "assess-practice") message("Supervisor assessment saved.");
       if (payload.action === "add-business") message("Practice business created.");
       if (payload.action === "asset-register")
         message("Asset identity created. Generate its QR label.");
@@ -208,6 +209,7 @@
     byId("quantity").value = "";
     renderWalkthrough();
     renderCases();
+    renderAssessments();
     renderAssetWorkspace();
     if (!byId("audit-panel").hidden) renderAudit(reportAsset);
     byId("records").replaceChildren(
@@ -231,6 +233,8 @@
           if (record.temperatureC !== undefined) details.push(record.temperatureC + "°C");
           if (record.batch) details.push("Batch " + record.batch, record.quantity + " units");
           if (record.sourceId) details.push("Linked source: " + record.sourceId);
+          if (record.assessmentOutcome)
+            details.push("Practice assessment: " + record.assessmentOutcome, record.learnerRole);
           if (details.length) {
             const detail = document.createElement("p");
             detail.textContent = details.join(" · ");
@@ -319,6 +323,22 @@
     if (!cases.length)
       byId("open-cases").textContent = "No unresolved exceptions at this premises.";
   }
+  function renderAssessments() {
+    const visible = active === "training" && data.canAssessPractice;
+    const candidates = data.assessmentCandidates ?? [];
+    byId("assessment-panel").hidden = !visible;
+    byId("assessment-form").hidden = !visible || candidates.length === 0;
+    byId("assessment-empty").textContent = candidates.length
+      ? "Select submitted evidence and record the supervisor's decision."
+      : "No unassessed exercises here. Switch to staff or chef and complete a practice record.";
+    choices(
+      "assessment-source",
+      candidates.map((record) => [record.id, record.title + " · " + roleName(record.actor)]),
+      candidates[0]?.id ?? "",
+    );
+    byId("assessment-note").value = "";
+    byId("assessment-outcome").value = "demonstrated";
+  }
   function assetScope() {
     return [data?.business, data?.site, data?.role].join("|");
   }
@@ -382,6 +402,12 @@
         () => void api({ action: "media-get", mediaId: record.attachment.id }),
       );
       item.append(metadata, button);
+    }
+    if (record.assessmentOutcome) {
+      const assessment = document.createElement("p");
+      assessment.textContent =
+        "Practice assessment: " + record.assessmentOutcome + " · Learner: " + record.learnerRole;
+      item.append(assessment);
     }
     if (record.batch || record.sourceId) {
       const details = document.createElement("p");
@@ -696,6 +722,8 @@
       "Scan source",
       "Linked scan",
       "Source ID",
+      "Assessment outcome",
+      "Learner role",
       "Batch",
       "Quantity",
       "Attachment ID",
@@ -723,6 +751,8 @@
       item.scanSource,
       item.scanId,
       item.sourceId,
+      item.assessmentOutcome,
+      item.learnerRole,
       item.batch,
       item.quantity,
       item.attachment?.id,
@@ -812,6 +842,15 @@
       action: "resolve",
       id: byId("case-id").value,
       note: byId("resolution-note").value,
+    });
+  });
+  byId("assessment-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    void api({
+      action: "assess-practice",
+      id: byId("assessment-source").value,
+      outcome: byId("assessment-outcome").value,
+      note: byId("assessment-note").value,
     });
   });
   byId("record-form").addEventListener("submit", (event) => {
