@@ -15,10 +15,8 @@ entitlements. Existing solo, complete and group billing remains unchanged.
 
 - [ ] Server-owned franchise plan and network-wide entitlement, including independent franchisees.
 - [ ] Atomic capacity checks for joining, activating, suspending and removing operational sites.
-- [ ] Clearly defined HQ versus franchisee payer and invoice handling, verified Stripe products,
-  prices, recurring add-on quantities, cancellations, proration and webhook replay.
-- [ ] Explicit scoped delegation with expiry and automatic revocation; deny cross-network access
-  to records, files, reports and realtime channels.
+- [ ] Clearly defined HQ versus franchisee payer and invoice handling, verified Stripe products, prices, recurring add-on quantities, cancellations, proration and webhook replay.
+- [ ] Explicit scoped delegation with expiry and automatic revocation; deny cross-network access to records, files, reports and realtime channels.
 - [ ] Separate owner/franchisee/regional-manager/staff/inspector role journeys.
 - [ ] Versioned central standards, policy acknowledgement, audits, exceptions and training.
 - [ ] Native iOS/Android context switching, offline sync and device acceptance.
