@@ -126,6 +126,9 @@ export async function enqueue(table: Table, payload: Record<string, unknown>) {
     if (typeof payload.organization_id !== "string" || !payload.organization_id.trim()) {
       throw new Error("Select an organisation before recording evidence");
     }
+    if (typeof payload.location_id !== "string" || !payload.location_id.trim()) {
+      throw new Error("Select a premises before recording evidence");
+    }
     const jobs = await read();
     jobs.push({
       id,

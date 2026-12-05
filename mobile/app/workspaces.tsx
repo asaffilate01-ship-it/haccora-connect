@@ -48,6 +48,7 @@ function WorkspaceChoices({ userId }: { userId: string }) {
     setError("");
     try {
       await switchWorkspace(choice);
+      if (router.canDismiss()) router.dismissAll();
       router.replace("/");
     } catch {
       setError("Selection not confirmed. Reconnect and check your workspace before recording.");
