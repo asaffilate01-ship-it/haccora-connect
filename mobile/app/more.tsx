@@ -164,7 +164,9 @@ export default function More() {
         style={({ pressed }) => [styles.account, pressed && styles.pressed]}
       >
         <LogOut size={18} color={colours.brand} />
-        <Text style={styles.label}>{signingOut ? "Signing out…" : "Sign out / switch account"}</Text>
+        <Text style={styles.label}>
+          {signingOut ? "Signing out…" : "Sign out / switch account"}
+        </Text>
         <ChevronRight size={18} color={colours.subtle} />
       </Pressable>
       <View style={styles.search}>
