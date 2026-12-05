@@ -284,6 +284,27 @@ function TrainingWorkspace() {
         <p className="text-muted-foreground mt-1">{t("training.sub")}</p>
       </div>
 
+      <section className="surface flex flex-wrap items-center justify-between gap-4 p-5">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <PlayCircle size={20} className="text-primary" />
+            <h2 className="font-display text-lg">Practical training demonstration</h2>
+          </div>
+          <p className="mt-2 max-w-xl text-sm text-muted-foreground">
+            Watch a guided example, practise a fictional task and switch roles safely. Practice
+            records never count towards your real training or certificate evidence.
+          </p>
+        </div>
+        <a
+          href="https://haccora.co.uk/training?lesson=training"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn-secondary min-h-11 text-sm"
+        >
+          Open practice academy
+        </a>
+      </section>
+
       {user && user.role !== "inspector" && (
         <FoodHygieneRegister key={`${user.id}:${user.organizationId}:${user.role}`} />
       )}

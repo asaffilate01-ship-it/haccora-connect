@@ -107,6 +107,14 @@ function InductionsPage() {
         <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-600">
           Assign site instructions and retain named, time-stamped acknowledgement evidence.
         </p>
+        <a
+          href="https://haccora.co.uk/training?lesson=training"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-3 inline-flex min-h-11 items-center rounded-xl border border-slate-300 px-4 text-sm font-semibold"
+        >
+          Practise an induction in the demo
+        </a>
       </header>
 
       {manager && (
