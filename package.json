@@ -33,6 +33,8 @@
     "release:sbom": "node scripts/generate-sboms.mjs",
     "release:record-deployment": "node scripts/report-github-deployment.mjs",
     "demo:seed": "node --env-file-if-exists=.env.demo scripts/seed-demo-client.mjs",
+    "demo:training": "node --env-file-if-exists=.env.demo scripts/seed-training-demo.mjs",
+    "demo:training:verify": "node --env-file-if-exists=.env.demo scripts/seed-training-demo.mjs --verify",
     "demo:verify": "node --env-file-if-exists=.env.demo scripts/verify-demo-client.mjs",
     "demo:persistence": "node --env-file-if-exists=.env.demo scripts/check-demo-role-persistence.mjs",
     "roles:persistence": "node scripts/check-demo-role-persistence.mjs",
