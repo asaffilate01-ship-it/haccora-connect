@@ -1,5 +1,9 @@
 import { readRuntimeSupabaseEnv } from "@/lib/runtime-supabase-env";
-import { isTrainingHost, trainingConnection, type TrainingPublicSettings } from "@/lib/training-host";
+import {
+  isTrainingHost,
+  trainingConnection,
+  type TrainingPublicSettings,
+} from "@/lib/training-host";
 
 type PublicSupabaseConfig = {
   url: string | null;

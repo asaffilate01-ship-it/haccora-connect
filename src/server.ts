@@ -140,7 +140,10 @@ export default {
       const url = new URL(request.url);
       if (isTrainingHost(url.hostname)) {
         if (!trainingServerRequestAllowed(request.method, url.pathname)) {
-          return withSecurityHeaders(new Response("Unavailable in training mode", { status: 403 }), request);
+          return withSecurityHeaders(
+            new Response("Unavailable in training mode", { status: 403 }),
+            request,
+          );
         }
         if (!getPublicSupabaseConfig(url.hostname).configured) {
           return withSecurityHeaders(

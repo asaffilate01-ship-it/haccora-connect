@@ -69,7 +69,8 @@ function BillingPage() {
     <div className="p-5 md:p-10 space-y-6 max-w-5xl">
       {training ? (
         <p role="status" className="rounded-xl border border-border bg-secondary p-4 text-sm">
-          Training mode: subscription records are fictional. Live checkout and billing changes are disabled.
+          Training mode: subscription records are fictional. Live checkout and billing changes are
+          disabled.
         </p>
       ) : (
         <PaymentTestModeBanner />
