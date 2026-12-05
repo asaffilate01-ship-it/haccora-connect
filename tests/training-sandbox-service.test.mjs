@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 import { renderSVG } from "uqr";
+import { verifyHostedTraining } from "../scripts/check-hosted-training.mjs";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 const compile = (source, require) => {
@@ -318,4 +319,23 @@ test("short video is stored as selected and invalid signatures are rejected", as
     login.cookie,
   );
   assert.equal(invalid.status, 400);
+});
+
+test("hosted acceptance runner checks the real handler contract without production credentials", async () => {
+  const fixture = fakeDatabase();
+  const releaseSha = "a".repeat(40);
+  const request = async (url, init) => {
+    const pathname = new URL(url).pathname;
+    if (pathname === "/health.json") {
+      return Response.json({ release: releaseSha }, { headers: { "x-haccora-release": releaseSha } });
+    }
+    if (pathname === "/training") return new Response('<form id="login-form"></form>');
+    assert.equal(pathname, "/api/training-sandbox");
+    return fixture.handleTrainingSandbox(new Request(url, init));
+  };
+  const report = await verifyHostedTraining({ code, releaseSha, request });
+  assert.equal(report.scopes, 64);
+  assert.equal(report.checks.length, 5);
+  assert.equal(fixture.tables.training_sandbox_sessions.length, 0);
+  assert.doesNotMatch(JSON.stringify(report), /test-only-private-code|__Host-haccora-training/);
 });
