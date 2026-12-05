@@ -93,7 +93,10 @@ export async function verifyHostedTraining({ code, releaseSha, request = fetch }
       "record scope",
     );
     if (role === "inspector" || role === "platform_auditor") {
-      requireCheck(state.modules.every((item) => !item.writable), "read-only role");
+      requireCheck(
+        state.modules.every((item) => !item.writable),
+        "read-only role",
+      );
     }
     if (role === "manager" || role === "platform_support") {
       requireCheck(!state.modules.some((item) => item.id === "billing"), "billing boundary");
@@ -153,7 +156,10 @@ export async function verifyHostedTraining({ code, releaseSha, request = fetch }
     };
     await call(a, check);
     await call(a, { action: "load" });
-    requireCheck(a.snapshot.records.some((row) => row.title === marker), "saved practice record");
+    requireCheck(
+      a.snapshot.records.some((row) => row.title === marker),
+      "saved practice record",
+    );
     await call(a, { action: "reset", revision: oldRevision }, 409);
     await call(b, { action: "load" });
     requireCheck(!b.snapshot.records.some((row) => row.title === marker), "second session scope");
@@ -185,7 +191,11 @@ export async function verifyHostedTraining({ code, releaseSha, request = fetch }
     await call(b, { action: "media-get", mediaId: media.id }, 404);
     checks.push("qr-and-private-media-isolation");
 
-    await call(a, { action: "add-business", name: "Hosted practice business", site: "Test kitchen" });
+    await call(a, {
+      action: "add-business",
+      name: "Hosted practice business",
+      site: "Test kitchen",
+    });
     requireCheck(a.snapshot.businesses.length === scenarios.length + 1, "additional business");
     await call(b, { action: "load" });
     requireCheck(b.snapshot.businesses.length === scenarios.length, "additional business isolated");
