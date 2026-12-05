@@ -17,6 +17,11 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { SUPABASE_UNAVAILABLE_MESSAGE } from "@/integrations/supabase/config";
 import { getWebDemoRoleOptions } from "@/lib/web-demo-role-options";
+import {
+  clearTrainingAccessCode,
+  readTrainingAccessCode,
+  rememberTrainingAccessCode,
+} from "@/lib/training-access";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -71,6 +76,7 @@ function LoginPage() {
   const [inviteAttempted, setInviteAttempted] = useState(false);
   const [demoRoles, setDemoRoles] = useState<ReturnType<typeof getWebDemoRoleOptions>>([]);
   const [demoRole, setDemoRole] = useState("");
+  const [rememberTraining, setRememberTraining] = useState(true);
 
   useEffect(() => {
     setDemoRoles(getWebDemoRoleOptions());
@@ -81,6 +87,7 @@ function LoginPage() {
 
   const selectDemo = (id: string) => {
     const selected = demoRoles.find((role) => role.id === id);
+    if (!selected?.training || selected.platform) clearTrainingAccessCode();
     setDemoRole(selected?.id ?? "");
     setEmail(selected?.email ?? "");
     setPassword("");
@@ -142,8 +149,37 @@ function LoginPage() {
     setBusy(true);
     try {
       if (mode === "signin") {
-        const { error } = await signInWithEmail(email, password);
-        if (error) setError(error);
+        if (selectedDemo?.training && !selectedDemo.platform && email === selectedDemo.email) {
+          const code = password || readTrainingAccessCode();
+          if (!code) {
+            setError("Enter your training access code.");
+            return;
+          }
+          const result = await signInWithEmail(email, code);
+          if (result.error) {
+            clearTrainingAccessCode();
+            setError(result.error);
+            return;
+          }
+          // Only server-owned metadata can confirm that this is a seeded training identity.
+          const verified = await supabase.auth.getUser();
+          const [scenario, role] = selectedDemo.id.split(":");
+          if (
+            !verified.error &&
+            verified.data.user?.email?.toLowerCase() === selectedDemo.email &&
+            verified.data.user.app_metadata?.haccora_training_scenario === scenario &&
+            verified.data.user.app_metadata?.haccora_training_role === role &&
+            rememberTraining
+          ) {
+            rememberTrainingAccessCode(code);
+          } else {
+            clearTrainingAccessCode();
+          }
+        } else {
+          clearTrainingAccessCode();
+          const { error } = await signInWithEmail(email, password);
+          if (error) setError(error);
+        }
       } else {
         if (!invitationSignup) {
           setError("New Haccora accounts require an approval or a secure invitation.");
@@ -295,7 +331,7 @@ function LoginPage() {
                   <p className="font-semibold">{selectedDemo.description}</p>
                   <p className="text-muted-foreground">
                     {selectedDemo.training
-                      ? "Enter your private training access code. Sign out to change business or role."
+                      ? "Enter your private training access code. The training switch can reuse it for up to 15 minutes in this tab."
                       : "Enter the private password supplied for this demo identity."}{" "}
                     Selecting a role does not change account permissions.
                   </p>
@@ -342,13 +378,39 @@ function LoginPage() {
               placeholder="you@restaurant.co.uk"
               autoComplete="email"
             />
+            {selectedDemo?.training && (
+              <label className="flex min-h-11 items-start gap-3 rounded-lg bg-secondary/40 p-3 text-xs">
+                <input
+                  type="checkbox"
+                  checked={rememberTraining}
+                  onChange={(event) => {
+                    setRememberTraining(event.target.checked);
+                    if (!event.target.checked) clearTrainingAccessCode();
+                  }}
+                  className="mt-0.5 size-4"
+                />
+                Reuse the training code for role changes in this tab for 15 minutes. Never saved to
+                browser storage.
+              </label>
+            )}
+            {selectedDemo?.training && rememberTraining && readTrainingAccessCode() && (
+              <p role="status" className="rounded-lg bg-secondary p-3 text-xs">
+                Training code available for this tab. Leave the code field blank to continue.
+              </p>
+            )}
             <Field
               label={selectedDemo?.training ? "Demo access code" : "Password"}
               value={password}
               onChange={setPassword}
               type="password"
               placeholder="••••••••"
-              autoComplete={mode === "signin" ? "current-password" : "new-password"}
+              autoComplete={
+                selectedDemo?.training
+                  ? "off"
+                  : mode === "signin"
+                    ? "current-password"
+                    : "new-password"
+              }
             />
           </div>
 
