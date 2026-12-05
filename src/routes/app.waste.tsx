@@ -194,7 +194,11 @@ function SiteWaste({
         user_id: userId,
       };
       setPending(values);
-      const result = await supabase.from("waste_entries").insert(values).select(fields).maybeSingle();
+      const result = await supabase
+        .from("waste_entries")
+        .insert(values)
+        .select(fields)
+        .maybeSingle();
       let saved = result.data;
       if (result.error || !saved) {
         const prior = await supabase
@@ -217,7 +221,9 @@ function SiteWaste({
       }
     } catch {
       if (mounted.current) {
-        setNotice("Save not confirmed. Retry the same entry or review the register before leaving.");
+        setNotice(
+          "Save not confirmed. Retry the same entry or review the register before leaving.",
+        );
       }
     } finally {
       lock.current = false;
@@ -271,7 +277,8 @@ function SiteWaste({
       </div>
       <p className="text-xs text-muted-foreground">
         Waste records are observations, not stock movements. Costs are entered by staff, not
-        verified invoices. No stock deduction, currency conversion or food-cost estimate is inferred.
+        verified invoices. No stock deduction, currency conversion or food-cost estimate is
+        inferred.
       </p>
       {notice && (
         <p role="status" className="surface p-3 text-sm">
@@ -314,7 +321,9 @@ function SiteWaste({
         <section className="grid gap-3 lg:grid-cols-2" aria-label="Waste analysis">
           <div className="surface space-y-2 p-4">
             <h2 className="font-display text-lg">Quantities by unit</h2>
-            <p className="text-xs text-muted-foreground">Different units are never added together.</p>
+            <p className="text-xs text-muted-foreground">
+              Different units are never added together.
+            </p>
             {summary.units.length === 0 && <p className="text-sm">No visible quantities.</p>}
             {summary.units.map(([unit, qty]) => (
               <div key={unit} className="flex justify-between gap-2 border-t border-border py-2">
@@ -325,7 +334,9 @@ function SiteWaste({
           </div>
           <div className="surface space-y-2 p-4">
             <h2 className="font-display text-lg">Reasons for waste</h2>
-            <p className="text-xs text-muted-foreground">Ranked by recorded GBP cost, then entries.</p>
+            <p className="text-xs text-muted-foreground">
+              Ranked by recorded GBP cost, then entries.
+            </p>
             {summary.reasons.length === 0 && <p className="text-sm">No visible waste reasons.</p>}
             {summary.reasons.map((row) => (
               <button
@@ -413,7 +424,9 @@ function SiteWaste({
               onClick={() => {
                 if (
                   pending &&
-                  !window.confirm("Review the previous save in the register before creating another.")
+                  !window.confirm(
+                    "Review the previous save in the register before creating another.",
+                  )
                 ) {
                   return;
                 }
