@@ -882,9 +882,7 @@ export function sandboxSnapshot(state: SandboxState) {
         )
       : [],
     canManageAssets: mayManageAssets(state),
-    traceSources: canRecordSandbox(state.role, "traceability")
-      ? acceptedTraceSources(state)
-      : [],
+    traceSources: canRecordSandbox(state.role, "traceability") ? acceptedTraceSources(state) : [],
     openIssues: openCases(state).filter(
       (record) =>
         modules.some((item) => item.id === record.module) ||
