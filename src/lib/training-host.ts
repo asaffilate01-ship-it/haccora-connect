@@ -5,18 +5,22 @@ export const TRAINING_CANONICAL_ORIGIN = "https://haccora.co.uk";
 export const TRAINING_ENTRY = TRAINING_CANONICAL_ORIGIN + "/training";
 
 export function isTrainingSandboxOrigin(origin: string): boolean {
-  return origin === TRAINING_ORIGIN || origin === TRAINING_CANONICAL_ORIGIN;
+  return origin === TRAINING_CANONICAL_ORIGIN;
 }
 
 export function isTrainingSandboxPath(pathname: string): boolean {
   return [
-    "/training",
-    "/training/",
+    "/practice",
+    "/practice/",
     "/training-sandbox.css",
     "/training-sandbox.js",
     "/training-qr-decoder.js",
     "/api/training-sandbox",
   ].includes(pathname);
+}
+
+export function isFullTrainingEntry(pathname: string): boolean {
+  return ["/training", "/training/", "/demo", "/demo/"].includes(pathname);
 }
 
 export type TrainingPublicSettings = {
@@ -72,5 +76,11 @@ export function trainingConnection(
 /** Demo requests must never reach real payment, integration or server-function handlers. */
 export function trainingServerRequestAllowed(method: string, pathname: string): boolean {
   if (method !== "GET" && method !== "HEAD") return false;
-  return !/^\/(?:api|_serverFn|_server|functions)(?:\/|$)/i.test(pathname);
+  if (pathname.includes("%") || pathname.includes("\\")) return false;
+  return (
+    ["/", "/login", "/onboarding", "/account-status", "/health.json"].includes(pathname) ||
+    /^\/(?:app|platform|platform-prospects|platform-support)(?:\/|$)/.test(pathname) ||
+    /^\/(?:assets|_build|icons|brand|media|images|downloads)\//.test(pathname) ||
+    ["/sw.js", "/manifest.webmanifest", "/favicon.ico", "/favicon.png"].includes(pathname)
+  );
 }

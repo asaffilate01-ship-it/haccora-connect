@@ -41,7 +41,9 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/platform") ||
     url.pathname.startsWith("/account-status") ||
     url.pathname.startsWith("/api/") ||
-    url.pathname.startsWith("/training");
+    url.pathname.startsWith("/training") ||
+    url.pathname.startsWith("/demo") ||
+    url.pathname.startsWith("/practice");
   if (sensitiveRoute) {
     event.respondWith(fetch(request));
     return;
