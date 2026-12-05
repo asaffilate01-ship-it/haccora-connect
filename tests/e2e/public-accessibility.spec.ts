@@ -119,3 +119,28 @@ test("health endpoint exposes only non-sensitive readiness metadata", async ({ r
     release: expect.stringMatching(/^(?:[0-9a-f]{40}|unverified)$/),
   });
 });
+
+test("franchise estimate updates and carries the selected premises into sales enquiries", async ({
+  page,
+}) => {
+  await page.goto("/pricing");
+  const count = page.getByLabel("Operational food premises");
+  const quote = page.getByRole("region", { name: "One network. Separate food businesses." });
+  await expect(count).toHaveValue("5");
+  await expect(quote.getByText("£149.99", { exact: true })).toBeVisible();
+
+  await count.fill("10");
+  await expect(quote.getByText("£274.94", { exact: true })).toBeVisible();
+  await count.fill("0");
+  await expect(quote.getByText("Enter a valid location count")).toBeVisible();
+  await expect(quote.getByRole("link", { name: "Request franchise early access" })).toHaveCount(0);
+
+  await count.fill("10");
+  await quote.getByRole("link", { name: "Request franchise early access" }).click();
+  await expect(page).toHaveURL(/\/contact\?franchiseSites=10$/);
+  await expect(page.getByRole("spinbutton", { name: "Number of premises" })).toHaveValue("10");
+  await expect(page.getByRole("combobox", { name: "How can we help?" })).toHaveValue("sales");
+  await expect(page.getByRole("textbox", { name: "Tell us what you need" })).toHaveValue(
+    /Haccora Franchise early access/,
+  );
+});
