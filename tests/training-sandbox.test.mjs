@@ -393,3 +393,57 @@ test("unresolved exceptions cannot be assessed as demonstrated", () => {
   assert.equal(repeat.records.at(-1).assessmentOutcome, "repeat");
   assert.ok(sandboxSnapshot(repeat).openIssues.some((item) => item.id === source.id));
 });
+
+test("recipe changes require a new allergen review before a practice PPDS label review", () => {
+  const state = initialSandboxState();
+  const recipeInput = {
+    action: "record",
+    module: "menu",
+    title: "Fictional dish",
+    note: "Version one ingredients",
+    result: "recorded",
+  };
+  const reviewed = applySandboxAction(state, recipeInput);
+  const recipe = reviewed.records.at(-1);
+  const allergenInput = {
+    ...recipeInput,
+    module: "allergens",
+    sourceId: recipe.id,
+    note: "Checked fictional supplier information",
+  };
+  const labelInput = { ...allergenInput, module: "labels" };
+  assert.equal(applySandboxAction(reviewed, labelInput), null);
+  assert.equal(applySandboxAction({ ...reviewed, role: "inspector" }, allergenInput), null);
+  const flagged = applySandboxAction(reviewed, { ...allergenInput, result: "review" });
+  const issue = flagged.records.at(-1);
+  assert.equal(issue.sourceId, recipe.id);
+  assert.equal(sandboxSnapshot(flagged).recipeSources.labels.length, 0);
+  assert.equal(sandboxSnapshot(flagged).recipeSources.allergens.length, 0);
+  const resolved = applySandboxAction(flagged, {
+    action: "resolve",
+    id: issue.id,
+    note: "Fictional discrepancy investigated",
+  });
+  assert.equal(sandboxSnapshot(resolved).recipeSources.labels.length, 0);
+  const approved = applySandboxAction(resolved, allergenInput);
+  const review = approved.records.at(-1);
+  assert.equal(review.sourceId, recipe.id);
+  assert.equal(applySandboxAction(approved, allergenInput), null);
+  const label = applySandboxAction(approved, { ...labelInput, sourceId: review.id });
+  assert.equal(label.records.at(-1).sourceId, review.id);
+  assert.equal(applySandboxAction(label, { ...labelInput, sourceId: review.id }), null);
+  const revised = applySandboxAction(label, { ...recipeInput, note: "Version two ingredients" });
+  assert.equal(sandboxSnapshot(revised).recipeSources.labels.length, 0);
+  assert.equal(applySandboxAction(revised, allergenInput), null);
+  assert.equal(applySandboxAction(revised, { ...labelInput, sourceId: review.id }), null);
+  const latest = revised.records.at(-1);
+  assert.equal(sandboxSnapshot(revised).recipeSources.allergens[0].id, latest.id);
+  assert.equal(
+    sandboxSnapshot({ ...revised, site: "Other premises" }).recipeSources.allergens.length,
+    0,
+  );
+  const inspector = sandboxSnapshot({ ...revised, role: "inspector" });
+  assert.ok(inspector.records.some((record) => record.id === recipe.id));
+  assert.ok(inspector.records.some((record) => record.id === review.id));
+  assert.equal(inspector.recipeSources.labels.length, 0);
+});

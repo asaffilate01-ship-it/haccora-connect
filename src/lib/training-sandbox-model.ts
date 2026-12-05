@@ -124,9 +124,9 @@ const lessons: Record<SandboxModule, readonly [string, string, string, string]> 
   ],
   allergens: [
     "Allergen information",
-    "Review a fictional recipe against supplier information; record a discrepancy as an exception. Never rely on this simulation for actual allergen advice.",
+    "Select a current fictional recipe version and review its supplier information. A discrepancy blocks the label review until corrected and re-reviewed. This is not actual allergen advice."
     "Example: check a sauce label against the recipe ingredient list.",
-    "Review the Menu & recipes and PPDS label lessons before approving real information.",
+    "Save a satisfactory review before practising PPDS label review. A newer recipe version requires a fresh review."
   ],
   stock: [
     "Inventory and traceability",
@@ -190,7 +190,7 @@ const lessons: Record<SandboxModule, readonly [string, string, string, string]> 
   ],
   menu: [
     "Recipe review",
-    "Review the fictional recipe, ingredients and version. Flag an unresolved substitution before any label changes.",
+    "Enter a fictional dish name and ingredient review. Reusing the same dish name creates a new version and requires a fresh allergen review."
     "Example recipe version checked against supplier specification.",
     "Open Allergens and PPDS labels to practise related checks.",
   ],
@@ -214,9 +214,9 @@ const lessons: Record<SandboxModule, readonly [string, string, string, string]> 
   ],
   labels: [
     "PPDS label review",
-    "Review a fictional ingredient and allergen label against the recipe. Flag any discrepancy; this is not a legal label approval.",
+    "Select a satisfactory allergen review for the current fictional recipe version. Record the practice label review; it does not approve or print a real label."
     "Check sample ingredient list against the fictional recipe version.",
-    "Review Allergens and record the follow-up before closing an exception.",
+    "Switch to inspector to review the recipe, allergen and label evidence. Resolve discrepancies before repeating the exercise."
   ],
   franchise: [
     "Franchise review",
@@ -333,6 +333,7 @@ const inspectorModules = [
   "traceability",
   "recalls",
   "allergens",
+  "menu",
   "expiry",
   "training",
   "equipment",
@@ -551,6 +552,37 @@ function acceptedTraceSources(state: SandboxState) {
         recalled: Boolean(recall),
       };
     });
+}
+
+function recipeReviewChoices(state: SandboxState, module: "allergens" | "labels") {
+  if (!canRecordSandbox(state.role, module)) return [];
+  const records = state.records.filter((record) => sameSite(state, record));
+  const latest = new Map<string, Evidence>();
+  for (const record of records) {
+    if (record.module === "menu") latest.set(record.title.trim().toLowerCase(), record);
+  }
+  const issues = new Set(openCases(state).map((record) => record.id));
+  const choices: { id: string; title: string }[] = [];
+  for (const recipe of latest.values()) {
+    if (recipe.result !== "recorded" || issues.has(recipe.id)) continue;
+    const review = records.findLast(
+      (record) => record.module === "allergens" && record.sourceId === recipe.id,
+    );
+    if (module === "allergens") {
+      if (!review || (review.result === "review" && !issues.has(review.id))) {
+        choices.push({ id: recipe.id, title: recipe.title });
+      }
+      continue;
+    }
+    if (!review || review.result !== "recorded" || issues.has(review.id)) continue;
+    const label = records.findLast(
+      (record) => record.module === "labels" && record.sourceId === review.id,
+    );
+    if (!label || (label.result === "review" && !issues.has(label.id))) {
+      choices.push({ id: review.id, title: recipe.title });
+    }
+  }
+  return choices;
 }
 
 function mayAssessPractice(role: SandboxRole) {
@@ -823,6 +855,26 @@ export function applySandboxAction(
     };
     return { ...state, records: [...state.records, evidence] };
   }
+  if (module.id === "allergens" || module.id === "labels") {
+    const source = recipeReviewChoices(state, module.id).find((item) => item.id === input.sourceId);
+    if (!source) return null;
+    const evidence: Evidence = {
+      id: crypto.randomUUID(),
+      business: state.business,
+      site: state.site,
+      module: module.id,
+      title:
+        (module.id === "allergens" ? "Allergen review: " : "Label review: ") +
+        source.title.slice(0, 80),
+      result: requestedResult,
+      note,
+      actor: state.role,
+      created: new Date().toISOString(),
+      sourceId: source.id,
+      exercise: true,
+    };
+    return { ...state, records: [...state.records, evidence] };
+  }
   let result: "recorded" | "review" = requestedResult;
   let temperatureC: number | undefined;
   let batch: string | undefined;
@@ -928,6 +980,10 @@ export function sandboxSnapshot(state: SandboxState) {
         )
       : [],
     canManageAssets: mayManageAssets(state),
+    recipeSources: {
+      allergens: recipeReviewChoices(state, "allergens"),
+      labels: recipeReviewChoices(state, "labels"),
+    },
     canAssessPractice: mayAssessPractice(state.role),
     assessmentCandidates: mayAssessPractice(state.role) ? practiceCandidates(state) : [],
     traceSources: canRecordSandbox(state.role, "traceability") ? acceptedTraceSources(state) : [],
