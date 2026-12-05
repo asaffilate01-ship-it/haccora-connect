@@ -221,7 +221,10 @@ function TrainingWorkspace() {
           style={styles.primary}
           onPress={() => {
             void Linking.openURL("https://haccora.co.uk/training?lesson=training").catch(() =>
-              Alert.alert("Practice academy unavailable", "Open haccora.co.uk/training in a browser."),
+              Alert.alert(
+                "Practice academy unavailable",
+                "Open haccora.co.uk/training in a browser.",
+              ),
             );
           }}
         >
