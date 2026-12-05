@@ -599,6 +599,7 @@ export function applySandboxAction(
       actor: state.role,
       created: new Date().toISOString(),
       sourceId: source.id,
+      ...(source.assetId ? { assetId: source.assetId } : {}),
       exercise: true,
     };
     return { ...state, records: [...state.records, closure] };

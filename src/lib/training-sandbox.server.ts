@@ -176,7 +176,7 @@ export async function handleTrainingSandbox(request: Request) {
   if (input.action === "asset-label") {
     const value = trainingAssetLabel(state, input.assetId);
     if (!value) return json({ error: "Asset is not available at this premises" }, 404);
-    return json({ label: { value, qr: renderQrDataUrl(value) } });
+    return json({ label: { value, qr: renderQrDataUrl(value, 4) } });
   }
   const next = applySandboxAction(state, input);
   if (!next) return json({ error: "Action unavailable for this role or invalid details" }, 400);

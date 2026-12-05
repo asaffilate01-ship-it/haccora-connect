@@ -143,7 +143,7 @@
     byId("exercise").textContent = module.explanation;
     const isAction = active === "actions";
     const writable = module.writable && !isAction;
-    byId("record-form").hidden = !writable;
+    byId("record-form").hidden = !writable || active === "equipment";
     byId("readonly").hidden = module.writable;
     byId("title").value = module.item;
     byId("note").value = "";
@@ -218,6 +218,10 @@
           if (busy) return;
           active = module.id;
           if (module.id === "equipment") openAssetWorkspace();
+          else {
+            stopScanner();
+            byId("asset-workspace").hidden = true;
+          }
           walkthroughOpen = false;
           walkthroughStep = 0;
           render();
@@ -238,7 +242,7 @@
     byId("walk-count").textContent = "Step " + (walkthroughStep + 1) + " of " + steps.length;
     byId("walk-back").disabled = walkthroughStep === 0;
     byId("walk-next").disabled = walkthroughStep === steps.length - 1;
-    byId("try-example").hidden = !module.writable || active === "actions";
+    byId("try-example").hidden = !module.writable || active === "actions" || active === "equipment";
   }
 
   function renderCases() {
@@ -311,6 +315,10 @@
       stopScanner();
       byId("asset-label").hidden = true;
       byId("asset-gps").checked = false;
+      byId("asset-name").value = "";
+      byId("asset-category").value = "";
+      byId("asset-area").value = "";
+      byId("asset-code").value = "";
     }
     const allowed = data.modules.some((module) => module.id === "equipment");
     byId("open-assets").hidden = !allowed;
