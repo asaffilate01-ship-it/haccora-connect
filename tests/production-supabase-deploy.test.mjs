@@ -21,3 +21,15 @@ test("production Supabase deploy is protected and verifies the Omniqora bridge f
   assert.match(workflow, /production-release-evidence\/functions-list\.txt/);
   assert.doesNotMatch(workflow, /SUPABASE_SERVICE_ROLE_KEY/);
 });
+
+test("production migration drift and managed-host guard run before writes", () => {
+  assert.match(workflow, /default: verify-only/);
+  assert.match(workflow, /PRODUCTION_DATABASE_MANAGER.*direct-supabase/);
+  assert.match(workflow, /github.ref == 'refs\/heads\/main'/);
+  assert.match(workflow, /node scripts\/plan-production-migrations\.mjs/);
+  assert.ok(
+    workflow.indexOf("node scripts/plan-production-migrations.mjs") <
+      workflow.indexOf("supabase db push --dry-run"),
+  );
+  assert.doesNotMatch(workflow, /--include-all/);
+});
