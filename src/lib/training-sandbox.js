@@ -176,31 +176,32 @@
     byId("reading-field").hidden = active !== "temperature";
     byId("temperature").required = active === "temperature" && writable;
     byId("temperature").value = "";
-    const linked = active === "traceability" || active === "recalls";
-    const sources = (data.traceSources ?? []).filter((item) =>
-      active === "recalls" ? item.traceId && !item.recalled : !item.traceId,
-    );
+    const linkedBatch = active === "traceability" || active === "recalls";
+    const linkedRecipe = active === "allergens" || active === "labels";
+    const linked = linkedBatch || linkedRecipe;
+    const sources = linkedRecipe
+      ? (data.recipeSources?.[active] ?? []).map((item) => [item.id, item.title])
+      : (data.traceSources ?? [])
+          .filter((item) => (active === "recalls" ? item.traceId && !item.recalled : !item.traceId))
+          .map((item) => [
+            item.id,
+            item.title + " · " + item.batch + " · " + item.quantity + " units",
+          ]);
     byId("trace-fields").hidden = !linked;
     byId("trace-source").required = linked && writable;
     byId("title-field").hidden = linked;
     byId("title").required = !linked && writable;
-    byId("outcome-field").hidden = linked;
-    choices(
-      "trace-source",
-      [
-        ["", "Choose an accepted delivery"],
-        ...sources.map((item) => [
-          item.id,
-          item.title + " · " + item.batch + " · " + item.quantity + " units",
-        ]),
-      ],
-      "",
-    );
-    byId("trace-hint").textContent = sources.length
-      ? "The server links this exercise to the original batch and received quantity."
-      : active === "recalls"
-        ? "Trace an accepted delivery first. Already recalled batches cannot be recalled again."
-        : "Save an accepted Goods in delivery first. Already traced batches are not repeated.";
+    byId("outcome-field").hidden = linkedBatch;
+    choices("trace-source", [["", "Choose source evidence"], ...sources], "");
+    byId("trace-hint").textContent = linkedRecipe
+      ? sources.length
+        ? "Linked to the current recipe version. Flag any uncertainty for corrective action."
+        : "No eligible current version. Review the recipe and resolve discrepancies first."
+      : sources.length
+        ? "The server links this exercise to the original batch and received quantity."
+        : active === "recalls"
+          ? "Trace an accepted delivery first. Already recalled batches cannot be recalled again."
+          : "Save an accepted Goods in delivery first. Already traced batches are not repeated.";
     const batchModule = active === "goods-in" || active === "stock";
     byId("batch-fields").hidden = !batchModule;
     byId("batch").required = batchModule && writable;
@@ -829,7 +830,7 @@
       byId("quantity").value = "12";
     }
     byId("result").value = "recorded";
-    if (active === "traceability" || active === "recalls") {
+    if (["traceability", "recalls", "allergens", "labels"].includes(active)) {
       const first = byId("trace-source").options[1];
       if (first) byId("trace-source").value = first.value;
     }

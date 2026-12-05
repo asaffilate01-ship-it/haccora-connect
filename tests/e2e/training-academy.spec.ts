@@ -154,6 +154,27 @@ test("academy demonstrates linked food-safety workflows at every device size", a
   await expect(page.locator("#scope")).toContainText("staff");
   await expect(page.locator("#assessment-panel")).toBeHidden();
   await expect(page.locator("#records")).toContainText("Practice assessment: demonstrated");
+
+  await page.locator("#role").selectOption("manager");
+  await expect(page.locator("#scope")).toContainText("manager");
+  await page.getByRole("button", { name: "Menu & recipes", exact: true }).click();
+  await page.locator("#title").fill("Fictional dish");
+  await page.locator("#note").fill("Fictional recipe version one.");
+  await page.getByRole("button", { name: "Save practice record" }).click();
+  await expect(page.locator("#records")).toContainText("Fictional dish");
+  const recipe = state.records.find((record) => record.title === "Fictional dish")!;
+  await page.getByRole("button", { name: "Allergens", exact: true }).click();
+  await page.locator("#trace-source").selectOption(recipe.id);
+  await page.locator("#note").fill("Reviewed fictional ingredient information.");
+  await page.getByRole("button", { name: "Save practice record" }).click();
+  await expect(page.locator("#records")).toContainText("Allergen review: Fictional dish");
+  const allergen = state.records.find((record) => record.sourceId === recipe.id)!;
+  await page.getByRole("button", { name: "PPDS labels", exact: true }).click();
+  await page.locator("#trace-source").selectOption(allergen.id);
+  await page.locator("#note").fill("Compared fictional label with the reviewed version.");
+  await page.getByRole("button", { name: "Save practice record" }).click();
+  await expect(page.locator("#records")).toContainText("Label review: Fictional dish");
+  await expect(page.locator("#trace-source option")).toHaveCount(1);
 });
 
 test("asset QR image decodes and produces linked history on each viewport", async ({ page }) => {
