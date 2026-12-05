@@ -42,10 +42,7 @@ const groups: readonly Group[] = [
       ["Equipment & QR history", "/assets", ALL_WORKSPACE_ROLES, ScanLine],
     ],
   ],
-  [
-    "Inventory",
-    [["Stock & replenishment", "/stock", ALL_TENANT_ROLES, Boxes]],
-  ],
+  ["Inventory", [["Stock & replenishment", "/stock", ALL_TENANT_ROLES, Boxes]]],
   [
     "People",
     [
