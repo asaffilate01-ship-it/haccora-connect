@@ -16,3 +16,15 @@ business remains blank. Repeat provisioning does not reset completed workflows.
 The protected verify mode checks the actual owner-visible operational fixtures.
 Model tests verify the relationships but cannot replace a real isolated-project
 provisioning run and authenticated browser/device acceptance.
+
+## Protected operational exercise
+
+Choose exercise in the protected training provisioning workflow after provisioning
+and verification. It authenticates the actual owner, staff, inspector and another
+business owner before writing. New fictional acceptance records exercise draft
+purchase order creation, marking sent, accepted goods-in, receipt association,
+stock posting, duplicate-retry protection, persisted balance, inspector reads
+and cross-tenant/inspector mutation denial. These are real Supabase RLS and RPC
+operations on the allowlisted isolated project, not mocked API responses.
+The separate acceptance records are retained as audit evidence, and the learner
+fixtures remain unposted.
