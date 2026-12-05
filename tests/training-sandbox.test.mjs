@@ -275,3 +275,60 @@ test("training billing permissions match the documented production role boundari
     }
   }
 });
+
+test("training traces and mock recalls link to accepted stock without granting cross-site access", () => {
+  const state = initialSandboxState();
+  const deliveryInput = {
+    action: "record",
+    module: "goods-in",
+    title: "Training delivery",
+    note: "Fictional accepted batch",
+    result: "recorded",
+    batch: "TRAIN-TRACE-01",
+    quantity: 12,
+  };
+  const received = applySandboxAction(state, deliveryInput);
+  const delivery = received.records.at(-2);
+  const traceInput = {
+    action: "record",
+    module: "traceability",
+    title: "Trace",
+    note: "Matched the receipt",
+    result: "recorded",
+    sourceId: delivery.id,
+  };
+  const recallInput = {
+    ...traceInput,
+    module: "recalls",
+    note: "Fictional containment plan",
+  };
+  assert.equal(applySandboxAction(received, recallInput), null);
+  const traced = applySandboxAction({ ...received, role: "staff" }, traceInput);
+  const trace = traced.records.at(-1);
+  assert.equal(trace.sourceId, delivery.id);
+  assert.equal(trace.batch, delivery.batch);
+  assert.equal(trace.quantity, 12);
+  assert.equal(applySandboxAction(traced, traceInput), null);
+  assert.equal(applySandboxAction(traced, recallInput), null);
+  assert.equal(applySandboxAction({ ...received, site: "Different premises" }, traceInput), null);
+  const recalled = applySandboxAction({ ...traced, role: "manager" }, recallInput);
+  const recall = recalled.records.at(-1);
+  assert.equal(recall.sourceId, trace.id);
+  assert.equal(recall.result, "review");
+  assert.equal(recall.batch, "TRAIN-TRACE-01");
+  assert.equal(applySandboxAction(recalled, recallInput), null);
+  assert.ok(sandboxSnapshot(recalled).openIssues.some((item) => item.id === recall.id));
+  const resolved = applySandboxAction(recalled, {
+    action: "resolve",
+    id: recall.id,
+    note: "Fictional follow-up completed",
+  });
+  assert.equal(resolved.records.at(-1).sourceId, recall.id);
+  assert.equal(resolved.records.at(-1).batch, recall.batch);
+  const inspector = { ...resolved, role: "inspector" };
+  assert.equal(sandboxSnapshot(inspector).traceSources.length, 0);
+  assert.ok(sandboxSnapshot(inspector).records.some((item) => item.id === recall.id));
+  assert.equal(applySandboxAction(inspector, recallInput), null);
+  const held = applySandboxAction(state, { ...deliveryInput, result: "review" });
+  assert.equal(sandboxSnapshot(held).traceSources.length, 0);
+});
