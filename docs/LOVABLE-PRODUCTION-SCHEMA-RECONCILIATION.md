@@ -22,26 +22,26 @@ Lovable support. Do not edit or fabricate the managed Drizzle history.
 2 of 18 feature groups had all sampled required catalogue
 objects present. This is a presence/RLS check, not a behavioral or provider pass.
 
-| Feature | Migration | Objects | Result |
-| --- | --- | --- | --- |
-| omniqora-evidence | 20261004013000 | 0/4 | Incomplete |
-| dishbee-runtime | 20261004071500 | 0/5 | Incomplete |
-| dishbee-owner-setup | 20261004200500 | 0/2 | Incomplete |
-| omniqora-locations | 20261005082000 | 0/1 | Incomplete |
-| safe-method-review | 20261015223000 | 0/2 | Incomplete |
-| ingredient-change-review | 20261015232000 | 0/2 | Incomplete |
-| batch-traceability | 20261016010000 | 0/4 | Incomplete |
-| dishbee-batch-reconciliation | 20261016020000 | 0/4 | Incomplete |
-| recall-history | 20261127193000 | 0/2 | Incomplete |
-| corrective-action-transition | 20261201120000 | 2/2 | Present |
-| franchise-workspaces | 20261202220000 | 0/5 | Incomplete |
-| food-hygiene-register | 20261202221000 | 0/3 | Incomplete |
-| cleaning-site-boundary | 20261202233000 | 2/3 | Incomplete |
-| qualification-reminders | 20261202234000 | 0/1 | Incomplete |
-| stock-ledger | 20261203151000 | 1/3 | Incomplete |
-| goods-in-posting | 20261203224000 | 1/2 | Incomplete |
-| purchase-order-association | 20261204202000 | 0/2 | Incomplete |
-| training-private-media | 20261205194452 | 1/1 | Present |
+| Feature                      | Migration      | Objects | Result     |
+| ---------------------------- | -------------- | ------- | ---------- |
+| omniqora-evidence            | 20261004013000 | 0/4     | Incomplete |
+| dishbee-runtime              | 20261004071500 | 0/5     | Incomplete |
+| dishbee-owner-setup          | 20261004200500 | 0/2     | Incomplete |
+| omniqora-locations           | 20261005082000 | 0/1     | Incomplete |
+| safe-method-review           | 20261015223000 | 0/2     | Incomplete |
+| ingredient-change-review     | 20261015232000 | 0/2     | Incomplete |
+| batch-traceability           | 20261016010000 | 0/4     | Incomplete |
+| dishbee-batch-reconciliation | 20261016020000 | 0/4     | Incomplete |
+| recall-history               | 20261127193000 | 0/2     | Incomplete |
+| corrective-action-transition | 20261201120000 | 2/2     | Present    |
+| franchise-workspaces         | 20261202220000 | 0/5     | Incomplete |
+| food-hygiene-register        | 20261202221000 | 0/3     | Incomplete |
+| cleaning-site-boundary       | 20261202233000 | 2/3     | Incomplete |
+| qualification-reminders      | 20261202234000 | 0/1     | Incomplete |
+| stock-ledger                 | 20261203151000 | 1/3     | Incomplete |
+| goods-in-posting             | 20261203224000 | 1/2     | Incomplete |
+| purchase-order-association   | 20261204202000 | 0/2     | Incomplete |
+| training-private-media       | 20261205194452 | 1/1     | Present    |
 
 Run `scripts/audit-production-schema.sql` as a read-only query in the actual
 Lovable Cloud database. It returns only schema metadata and no customer rows.
