@@ -61,8 +61,10 @@ for (let page = 1; ; page += 1) {
   if (data.users.length < 100) break;
 }
 const platform = accounts.get(demoEmails().platformOwner.toLowerCase());
-if (platform?.app_metadata?.haccora_demo_seed !== true ||
-    platform.user_metadata?.haccora_demo_revoked === true) {
+if (
+  platform?.app_metadata?.haccora_demo_seed !== true ||
+  platform.user_metadata?.haccora_demo_revoked === true
+) {
   throw new Error("Run the protected base demo seed first.");
 }
 const operator = check(
@@ -73,7 +75,12 @@ if (operator.role !== "platform_owner" || operator.status !== "active") {
   throw new Error("The protected demo platform owner is not active.");
 }
 const plan = check(
-  await admin.from("platform_plan_catalog").select("enabled_modules").eq("code", "group").eq("active", true).single(),
+  await admin
+    .from("platform_plan_catalog")
+    .select("enabled_modules")
+    .eq("code", "group")
+    .eq("active", true)
+    .single(),
   "Read group plan",
 );
 
@@ -138,55 +145,69 @@ async function provision(scenario) {
       enabled_modules: plan.enabled_modules,
     },
   ]);
-  await insertOnce("subscriptions", [
-    {
-      organization_id: organizationId,
-      plan: "group",
-      status: "trialing",
-      seats: 10,
-      location_limit: 3,
-      trial_ends_at: isoDaysFromNow(60),
-      current_period_end: isoDaysFromNow(60),
-      currency: "gbp",
-      billing_email: trainingEmail(scenario, "owner", domain),
-    },
-  ], "organization_id");
+  await insertOnce(
+    "subscriptions",
+    [
+      {
+        organization_id: organizationId,
+        plan: "group",
+        status: "trialing",
+        seats: 10,
+        location_limit: 3,
+        trial_ends_at: isoDaysFromNow(60),
+        current_period_end: isoDaysFromNow(60),
+        currency: "gbp",
+        billing_email: trainingEmail(scenario, "owner", domain),
+      },
+    ],
+    "organization_id",
+  );
   await insertOnce("locations", sites);
-  await insertOnce("organization_memberships",
-    trainingRoles.filter((role) => role !== "inspector").map((role, index) => ({
-      id: id(200 + index),
-      organization_id: organizationId,
-      user_id: users[role].id,
-      role,
-      status: "active",
-      accepted_at: now.toISOString(),
-      invited_by: users.owner.id,
-      default_location_id: locationId,
-    })),
+  await insertOnce(
+    "organization_memberships",
+    trainingRoles
+      .filter((role) => role !== "inspector")
+      .map((role, index) => ({
+        id: id(200 + index),
+        organization_id: organizationId,
+        user_id: users[role].id,
+        role,
+        status: "active",
+        accepted_at: now.toISOString(),
+        invited_by: users.owner.id,
+        default_location_id: locationId,
+      })),
   );
   for (const role of trainingRoles) {
     const profile = check(
-      await admin.from("profiles").select("current_organization_id").eq("id", users[role].id).maybeSingle(),
+      await admin
+        .from("profiles")
+        .select("current_organization_id")
+        .eq("id", users[role].id)
+        .maybeSingle(),
       "Check training profile",
     );
     if (profile?.current_organization_id && profile.current_organization_id !== organizationId) {
       throw new Error("Unexpected active organisation for training identity.");
     }
     if (!profile?.current_organization_id) {
-      check(await admin.from("profiles").upsert({
-        id: users[role].id,
-        full_name: `Training ${role}`,
-        current_organization_id: organizationId,
-        current_location_id: locationId,
-        restaurant_name: scenario.name,
-        location: scenario.sites[0],
-        language: "en",
-        vertical: "restaurant",
-        business_state: "England",
-        onboarded_at: now.toISOString(),
-        push_alerts: false,
-        email_alerts: false,
-      }), "Set training context");
+      check(
+        await admin.from("profiles").upsert({
+          id: users[role].id,
+          full_name: `Training ${role}`,
+          current_organization_id: organizationId,
+          current_location_id: locationId,
+          restaurant_name: scenario.name,
+          location: scenario.sites[0],
+          language: "en",
+          vertical: "restaurant",
+          business_state: "England",
+          onboarded_at: now.toISOString(),
+          push_alerts: false,
+          email_alerts: false,
+        }),
+        "Set training context",
+      );
     }
   }
   await insertOnce("inspector_access_grants", [
@@ -195,7 +216,18 @@ async function provision(scenario) {
       organization_id: organizationId,
       inspector_user_id: users.inspector.id,
       location_ids: sites.map((site) => site.id),
-      evidence_scopes: ["haccp", "temperature", "cleaning", "allergens", "training", "traceability", "audits", "documents", "incidents", "equipment"],
+      evidence_scopes: [
+        "haccp",
+        "temperature",
+        "cleaning",
+        "allergens",
+        "training",
+        "traceability",
+        "audits",
+        "documents",
+        "incidents",
+        "equipment",
+      ],
       valid_from: isoDaysFromNow(-1),
       valid_until: isoDaysFromNow(60),
       granted_by: users.owner.id,
@@ -226,10 +258,13 @@ async function verify(scenario) {
       auth: { autoRefreshToken: false, persistSession: false },
     });
     try {
-      check(await client.auth.signInWithPassword({
-        email: trainingEmail(scenario, role, domain),
-        password: code,
-      }), "Sign in training identity");
+      check(
+        await client.auth.signInWithPassword({
+          email: trainingEmail(scenario, role, domain),
+          password: code,
+        }),
+        "Sign in training identity",
+      );
       const context = check(await client.rpc("get_my_context"), "Read context");
       if (context.organization_id !== organizationId || context.role !== role) {
         throw new Error("Training tenant or role mismatch.");
@@ -242,8 +277,10 @@ async function verify(scenario) {
         await client.from("temperature_logs").select("organization_id"),
         "Read temperature evidence",
       );
-      if (rows.some((row) => row.organization_id !== organizationId) ||
-          (scenario.id !== "new-business" && rows.length === 0)) {
+      if (
+        rows.some((row) => row.organization_id !== organizationId) ||
+        (scenario.id !== "new-business" && rows.length === 0)
+      ) {
         throw new Error("Training evidence isolation or coverage failed.");
       }
       const forbidden = await client.rpc("get_platform_overview");
@@ -293,4 +330,6 @@ if (!process.argv.includes("--verify")) {
   }
 }
 for (const scenario of scenarios) await verify(scenario);
-process.stdout.write("Training role and tenant read-boundary checks passed. Browser acceptance is separate.\n");
+process.stdout.write(
+  "Training role and tenant read-boundary checks passed. Browser acceptance is separate.\n",
+);

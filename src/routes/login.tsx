@@ -280,11 +280,13 @@ function LoginPage() {
                 <option value="">Choose a role or sign in normally</option>
                 {Array.from(new Set(demoRoles.map((role) => role.group))).map((group) => (
                   <optgroup key={group} label={group}>
-                    {demoRoles.filter((role) => role.group === group).map((role) => (
-                      <option key={role.id} value={role.id}>
-                        {role.label}
-                      </option>
-                    ))}
+                    {demoRoles
+                      .filter((role) => role.group === group)
+                      .map((role) => (
+                        <option key={role.id} value={role.id}>
+                          {role.label}
+                        </option>
+                      ))}
                   </optgroup>
                 ))}
               </select>

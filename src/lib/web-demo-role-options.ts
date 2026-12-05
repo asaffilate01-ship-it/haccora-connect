@@ -23,22 +23,30 @@ export function getWebDemoRoleOptions() {
     training: false,
   }));
   const domain = String(import.meta.env.VITE_DEMO_EMAIL_DOMAIN ?? "").trim().toLowerCase();
-  if (!options.length || import.meta.env.VITE_DEMO_TRAINING_ENABLED !== "true" ||
-      !/^[a-z0-9.-]+\.test$/.test(domain)) return standard;
+  if (
+    !options.length ||
+    import.meta.env.VITE_DEMO_TRAINING_ENABLED !== "true" ||
+    !/^[a-z0-9.-]+\.test$/.test(domain)
+  )
+    return standard;
   const roles = DEMO_ROLES.filter((role) => !role.platform && role.id !== "isolation_owner");
   return [
     ...scenarios
-      .filter((scenario) => scenario.id !== "new-business" ||
-        import.meta.env.VITE_DEMO_TRAINING_CUSTOM === "true")
-      .flatMap((scenario) => roles.map((role) => ({
-        ...role,
-        id: `${scenario.id}:${role.id}`,
-        label: String(role.label),
-        description: String(role.description),
-        email: `training-${scenario.id}-${role.id}@${domain}`,
-        group: `${scenario.name} · ${scenario.type}`,
-        training: true,
-      }))),
+      .filter(
+        (scenario) =>
+          scenario.id !== "new-business" || import.meta.env.VITE_DEMO_TRAINING_CUSTOM === "true",
+      )
+      .flatMap((scenario) =>
+        roles.map((role) => ({
+          ...role,
+          id: `${scenario.id}:${role.id}`,
+          label: String(role.label),
+          description: String(role.description),
+          email: `training-${scenario.id}-${role.id}@${domain}`,
+          group: `${scenario.name} · ${scenario.type}`,
+          training: true,
+        })),
+      ),
     ...standard.filter((role) => role.platform),
   ];
 }

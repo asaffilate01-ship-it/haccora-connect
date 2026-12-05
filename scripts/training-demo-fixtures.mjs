@@ -8,6 +8,7 @@ export async function seedTrainingSite({
   isoDaysFromNow,
   dateDaysFromNow,
 }) {
+  const siteReference = locationId.slice(-7);
   await insertOnce("checks", [
     {
       id: id(20),
@@ -55,7 +56,6 @@ export async function seedTrainingSite({
       status: "alert",
       note: "Demo exception: investigate and record corrective action",
     },
-
   ]);
   await insertOnce("cleaning_tasks", [
     {
@@ -106,8 +106,8 @@ export async function seedTrainingSite({
       product: "Pasteurised milk",
       quantity: 12,
       unit: "litres",
-      delivery_reference: "DEMO-DEL-1042",
-      batch_lot: "MILK-DEMO-01",
+      delivery_reference: `DEMO-DEL-${siteReference}`,
+      batch_lot: `MILK-DEMO-${siteReference}`,
       delivery_temp_c: 3.8,
       temp_ok: true,
       condition_ok: true,
@@ -150,7 +150,7 @@ export async function seedTrainingSite({
       location_id: locationId,
       name: "Prepared chicken filling",
       location: "Walk-in fridge",
-      batch: "DEMO-BATCH-7",
+      batch: `DEMO-BATCH-${siteReference}`,
       qty: 2,
       unit: "trays",
       expires_on: dateDaysFromNow(1),
@@ -170,7 +170,7 @@ export async function seedTrainingSite({
       score: 92,
       completed_at: isoDaysFromNow(-330),
       certificate_valid_to: dateDaysFromNow(35),
-      certificate_reference: "DEMO-CERT-002",
+      certificate_reference: `DEMO-CERT-${siteReference}`,
       verified_at: isoDaysFromNow(-329),
       verified_by: users.manager.id,
       verification_note:
@@ -210,7 +210,7 @@ export async function seedTrainingSite({
     {
       id: id(100),
       qr_token: id(110),
-      asset_code: "EQ-DEMO-001",
+      asset_code: `EQ-${siteReference}-01`,
       organization_id: organizationId,
       location_id: locationId,
       created_by: users.manager.id,
@@ -219,7 +219,7 @@ export async function seedTrainingSite({
       location: "Main kitchen",
       manufacturer: "Demo Refrigeration",
       model: "CHILL-900",
-      serial: "DEMO-FR-001",
+      serial: `DEMO-FR-${siteReference}`,
       next_service_at: dateDaysFromNow(28),
       status: "ok",
       notes: "Demonstration equipment record. Replace with the premises' real asset details.",
@@ -227,7 +227,7 @@ export async function seedTrainingSite({
     {
       id: id(101),
       qr_token: id(111),
-      asset_code: "EQ-DEMO-002",
+      asset_code: `EQ-${siteReference}-02`,
       organization_id: organizationId,
       location_id: locationId,
       created_by: users.manager.id,
@@ -236,7 +236,7 @@ export async function seedTrainingSite({
       location: "Chef station",
       manufacturer: "Demo Instruments",
       model: "PROBE-2",
-      serial: "DEMO-TP-002",
+      serial: `DEMO-TP-${siteReference}`,
       next_service_at: dateDaysFromNow(14),
       status: "ok",
     },

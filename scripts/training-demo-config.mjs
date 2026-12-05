@@ -19,13 +19,10 @@ export function trainingEnvironment() {
     throw new Error("A separate disposable training project and explicit confirmation are required.");
   }
   const code = env.DEMO_TRAINING_CODE;
-  if (
-    !code ||
-    code.length < 16 ||
-    code === env.DEMO_PASSWORD ||
-    code === env.DEMO_OWNER_PASSWORD
-  ) {
-    throw new Error("Use a private training code distinct from operator credentials (16+ characters).");
+  if (!code || code.length < 16 || code === env.DEMO_PASSWORD || code === env.DEMO_OWNER_PASSWORD) {
+    throw new Error(
+      "Use a private training code distinct from operator credentials (16+ characters).",
+    );
   }
   const domain = env.DEMO_EMAIL_DOMAIN?.trim().toLowerCase();
   if (!domain || !/^[a-z0-9.-]+\.test$/.test(domain)) {
@@ -35,8 +32,14 @@ export function trainingEnvironment() {
 }
 
 export function trainingId(slot, suffix) {
-  if (!Number.isInteger(slot) || slot < 1 || slot > 7 ||
-      !Number.isInteger(suffix) || suffix < 0 || suffix >= 1000000) {
+  if (
+    !Number.isInteger(slot) ||
+    slot < 1 ||
+    slot > 7 ||
+    !Number.isInteger(suffix) ||
+    suffix < 0 ||
+    suffix >= 1000000
+  ) {
     throw new Error("Invalid training fixture identity.");
   }
   return `d1000000-0000-4000-8000-${String(slot * 1000000 + suffix).padStart(12, "0")}`;
