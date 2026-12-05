@@ -21,21 +21,61 @@ export const sandboxModules = [
   { id: "allergens", title: "Allergens", item: "Recipe allergen review", action: "Review recipe" },
   { id: "stock", title: "Stock", item: "Ingredient stock count", action: "Record count" },
   { id: "expiry", title: "Expiry", item: "Date label review", action: "Review date label" },
-  { id: "training", title: "Staff training", item: "Food safety induction", action: "Record training" },
+  {
+    id: "training",
+    title: "Staff training",
+    item: "Food safety induction",
+    action: "Record training",
+  },
   { id: "equipment", title: "Equipment", item: "Fridge maintenance", action: "Log maintenance" },
-  { id: "actions", title: "Corrective actions", item: "Review temperature exception", action: "Review action" },
-  { id: "audits", title: "Inspection & audit", item: "Practice inspection", action: "Record review" },
+  {
+    id: "actions",
+    title: "Corrective actions",
+    item: "Review temperature exception",
+    action: "Review action",
+  },
+  {
+    id: "audits",
+    title: "Inspection & audit",
+    item: "Practice inspection",
+    action: "Record review",
+  },
   { id: "documents", title: "Evidence", item: "Practice evidence note", action: "Record evidence" },
-  { id: "incidents", title: "Incidents", item: "Practice incident report", action: "Record incident" },
+  {
+    id: "incidents",
+    title: "Incidents",
+    item: "Practice incident report",
+    action: "Record incident",
+  },
   { id: "menu", title: "Menu & recipes", item: "Recipe review", action: "Review menu" },
   { id: "rota", title: "Rota", item: "Shift coverage", action: "Review rota" },
   { id: "suppliers", title: "Suppliers", item: "Supplier review", action: "Review supplier" },
   { id: "waste", title: "Waste", item: "Food waste log", action: "Record waste" },
   { id: "labels", title: "PPDS labels", item: "Label review", action: "Review label" },
-  { id: "franchise", title: "Business network", item: "Franchise standards review", action: "Review standards" },
-  { id: "billing", title: "Subscription", item: "Training plan: Group", action: "Review mock plan" },
-  { id: "integrations", title: "Integrations", item: "Test connection review", action: "Review connection" },
-  { id: "organisation", title: "Organisation & team", item: "Team role review", action: "Review role" },
+  {
+    id: "franchise",
+    title: "Business network",
+    item: "Franchise standards review",
+    action: "Review standards",
+  },
+  {
+    id: "billing",
+    title: "Subscription",
+    item: "Training plan: Group",
+    action: "Review mock plan",
+  },
+  {
+    id: "integrations",
+    title: "Integrations",
+    item: "Test connection review",
+    action: "Review connection",
+  },
+  {
+    id: "organisation",
+    title: "Organisation & team",
+    item: "Team role review",
+    action: "Review role",
+  },
 ] as const;
 export type SandboxModule = (typeof sandboxModules)[number]["id"];
 
@@ -60,12 +100,39 @@ export type SandboxState = {
 };
 const platformRoles = ["platform_owner", "platform_support", "platform_auditor"];
 const managementModules = ["franchise", "billing", "integrations", "organisation", "rota"];
-const staffModules = ["checks", "temperature", "cleaning", "goods-in", "stock", "expiry", "waste", "incidents", "documents"];
-const inspectorModules = ["checks", "temperature", "cleaning", "haccp", "goods-in", "allergens", "expiry", "training", "equipment", "actions", "audits", "documents", "incidents", "labels"];
+const staffModules = [
+  "checks",
+  "temperature",
+  "cleaning",
+  "goods-in",
+  "stock",
+  "expiry",
+  "waste",
+  "incidents",
+  "documents",
+];
+const inspectorModules = [
+  "checks",
+  "temperature",
+  "cleaning",
+  "haccp",
+  "goods-in",
+  "allergens",
+  "expiry",
+  "training",
+  "equipment",
+  "actions",
+  "audits",
+  "documents",
+  "incidents",
+  "labels",
+];
 
 export function visibleSandboxModules(role: SandboxRole) {
-  if (platformRoles.includes(role)) return sandboxModules.filter((item) => managementModules.includes(item.id));
-  if (role === "inspector") return sandboxModules.filter((item) => inspectorModules.includes(item.id));
+  if (platformRoles.includes(role))
+    return sandboxModules.filter((item) => managementModules.includes(item.id));
+  if (role === "inspector")
+    return sandboxModules.filter((item) => inspectorModules.includes(item.id));
   if (role === "staff") return sandboxModules.filter((item) => staffModules.includes(item.id));
   if (role === "chef") return sandboxModules.filter((item) => !managementModules.includes(item.id));
   return sandboxModules;
@@ -88,7 +155,10 @@ function initialEvidence(business: Business): Evidence[] {
       module,
       title: sandboxModules.find((item) => item.id === module)!.item,
       result: module === "temperature" ? "review" : "recorded",
-      note: module === "temperature" ? "Practice reading: 8°C; investigate the fictional fridge." : "Fictional example.",
+      note:
+        module === "temperature"
+          ? "Practice reading: 8°C; investigate the fictional fridge."
+          : "Fictional example.",
       actor: "chef",
       created: new Date().toISOString(),
     })),
@@ -111,7 +181,8 @@ export function initialSandboxState(): SandboxState {
 function plainText(value: unknown, max: number): string | null {
   if (typeof value !== "string") return null;
   const clean = value.trim();
-  if (!clean || clean.length > max || Array.from(clean).some((char) => char.charCodeAt(0) < 32)) return null;
+  if (!clean || clean.length > max || Array.from(clean).some((char) => char.charCodeAt(0) < 32))
+    return null;
   return clean;
 }
 
@@ -130,7 +201,13 @@ export function applySandboxAction(
   if (input.action === "add-business") {
     const name = plainText(input.name, 80);
     const site = plainText(input.site, 60);
-    if (state.role !== "owner" || !name || !site || state.businesses.some((item) => item.id === "new-business")) return null;
+    if (
+      state.role !== "owner" ||
+      !name ||
+      !site ||
+      state.businesses.some((item) => item.id === "new-business")
+    )
+      return null;
     const business = { id: "new-business", name, type: "Your practice business", sites: [site] };
     return { ...state, businesses: [...state.businesses, business], business: business.id, site };
   }

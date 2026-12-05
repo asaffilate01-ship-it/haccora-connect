@@ -3,8 +3,7 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { RELEASE_SHA, RELEASE_VERIFIED } from "./lib/release";
-import { isTrainingHost, trainingServerRequestAllowed } from "./lib/training-host";
-import { getPublicSupabaseConfig } from "./integrations/supabase/config";
+import { isTrainingHost, TRAINING_ORIGIN } from "./lib/training-host";
 import { handleTrainingSandbox } from "./lib/training-sandbox.server";
 import trainingPage from "./lib/training-sandbox.html?raw";
 import trainingCss from "./lib/training-sandbox.css?raw";
@@ -112,6 +111,13 @@ function withSecurityHeaders(response: Response, request: Request): Response {
   }
   if (isTrainingHost(requestUrl.hostname)) {
     headers.set("Cache-Control", "private, no-store");
+    headers.set("Referrer-Policy", "no-referrer");
+    headers.set(
+      "Content-Security-Policy",
+      "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; " +
+        "base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'",
+    );
+    headers.set("Permissions-Policy", "camera=(), geolocation=(), microphone=(), payment=()");
   }
   return new Response(response.body, {
     status: response.status,
@@ -142,7 +148,10 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const url = new URL(request.url);
-      if (isTrainingHost(url.hostname) && url.protocol === "https:") {
+      if (isTrainingHost(url.hostname)) {
+        if (url.origin !== TRAINING_ORIGIN) {
+          return withSecurityHeaders(new Response("HTTPS required", { status: 403 }), request);
+        }
         if (url.pathname === "/api/training-sandbox") {
           return withSecurityHeaders(await handleTrainingSandbox(request), request);
         }
@@ -169,24 +178,10 @@ export default {
             );
           }
         }
-        return withSecurityHeaders(new Response("Not available in training mode", { status: 404 }), request);
-      }
-      if (isTrainingHost(url.hostname)) {
-        if (!trainingServerRequestAllowed(request.method, url.pathname)) {
-          return withSecurityHeaders(
-            new Response("Unavailable in training mode", { status: 403 }),
-            request,
-          );
-        }
-        if (!getPublicSupabaseConfig(url.hostname).configured) {
-          return withSecurityHeaders(
-            new Response("Haccora training is awaiting its isolated backend configuration.", {
-              status: 503,
-              headers: { "content-type": "text/plain; charset=utf-8" },
-            }),
-            request,
-          );
-        }
+        return withSecurityHeaders(
+          new Response("Not available in training mode", { status: 404 }),
+          request,
+        );
       }
       const hostRedirect = canonicalHostRedirect(request);
       if (hostRedirect) return withSecurityHeaders(hostRedirect, request);

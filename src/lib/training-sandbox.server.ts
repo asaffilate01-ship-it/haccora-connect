@@ -57,7 +57,8 @@ async function body(request: Request): Promise<Record<string, unknown> | null> {
 
 export async function handleTrainingSandbox(request: Request) {
   const url = new URL(request.url);
-  if (url.origin !== ORIGIN || url.pathname !== "/api/training-sandbox") return json({ error: "Not found" }, 404);
+  if (url.origin !== ORIGIN || url.pathname !== "/api/training-sandbox")
+    return json({ error: "Not found" }, 404);
   if (
     request.method !== "POST" ||
     request.headers.get("Origin") !== ORIGIN ||
@@ -70,7 +71,11 @@ export async function handleTrainingSandbox(request: Request) {
   // Never expose this server client, or use it for any production record here.
   const { supabaseAdmin } = await import("../integrations/supabase/client.server");
   const db = supabaseAdmin as any;
-  const settings = await db.from("training_sandbox_settings").select("enabled,code_digest,generation").eq("singleton", true).maybeSingle();
+  const settings = await db
+    .from("training_sandbox_settings")
+    .select("enabled,code_digest,generation")
+    .eq("singleton", true)
+    .maybeSingle();
   if (settings.error || !settings.data?.enabled) {
     return json({ error: "Training setup is not activated. Contact Haccora support." }, 503);
   }
@@ -83,13 +88,20 @@ export async function handleTrainingSandbox(request: Request) {
       return json({ error: "Access code not accepted" }, 401);
     }
     const now = new Date();
-    const deleted = await db.from("training_sandbox_sessions").delete().lte("expires_at", now.toISOString());
+    const deleted = await db
+      .from("training_sandbox_sessions")
+      .delete()
+      .lte("expires_at", now.toISOString());
     if (deleted.error) return json({ error: "Training service unavailable" }, 503);
-    const capacity = await db.from("training_sandbox_sessions").select("token_digest", { count: "exact", head: true });
+    const capacity = await db
+      .from("training_sandbox_sessions")
+      .select("token_digest", { count: "exact", head: true });
     if (capacity.error || capacity.count === null || capacity.count >= 100) {
       return json({ error: "Training capacity reached. Retry later." }, 503);
     }
-    const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
     const state = initialSandboxState();
     const result = await db.from("training_sandbox_sessions").insert({
       token_digest: await digest(token),
@@ -98,11 +110,16 @@ export async function handleTrainingSandbox(request: Request) {
       state,
     });
     if (result.error) return json({ error: "Training service unavailable" }, 503);
-    return json({ snapshot: sandboxSnapshot(state) }, 200, sessionCookie(token));
+    return json({ snapshot: { ...sandboxSnapshot(state), revision: 0 } }, 200, sessionCookie(token));
   }
   const cookie = request.headers.get("Cookie") ?? "";
-  const token = cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(COOKIE + "="))?.slice(COOKIE.length + 1);
-  if (!token || !digestPattern.test(token)) return json({ error: "Enter the demo access code" }, 401);
+  const token = cookie
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(COOKIE + "="))
+    ?.slice(COOKIE.length + 1);
+  if (!token || !digestPattern.test(token))
+    return json({ error: "Enter the demo access code" }, 401);
   const hash = await digest(token);
   const sessions = db.from("training_sandbox_sessions");
   if (input.action === "logout") {
@@ -110,15 +127,36 @@ export async function handleTrainingSandbox(request: Request) {
     if (result.error) return json({ error: "Sign-out could not be confirmed" }, 503);
     return json({ signedOut: true }, 200, sessionCookie("", 0));
   }
-  const result = await sessions.select("state,revision").eq("token_digest", hash).eq("generation", generation).gt("expires_at", new Date().toISOString()).maybeSingle();
+  const result = await sessions
+    .select("state,revision")
+    .eq("token_digest", hash)
+    .eq("generation", generation)
+    .gt("expires_at", new Date().toISOString())
+    .maybeSingle();
   if (result.error) return json({ error: "Training service unavailable" }, 503);
   if (!result.data) return json({ error: "Training session expired" }, 401, sessionCookie("", 0));
   const state = result.data.state as SandboxState;
-  if (input.action === "load") return json({ snapshot: sandboxSnapshot(state) });
+  if (input.action === "load") {
+    return json({ snapshot: { ...sandboxSnapshot(state), revision: result.data.revision } });
+  }
+  if (input.revision !== result.data.revision) {
+    return json({ error: "Workspace changed. Refresh and try again." }, 409);
+  }
   const next = applySandboxAction(state, input);
   if (!next) return json({ error: "Action unavailable for this role or invalid details" }, 400);
-  const saved = await db.from("training_sandbox_sessions").update({ state: next, revision: result.data.revision + 1 }).eq("token_digest", hash).eq("generation", generation).eq("revision", result.data.revision).gt("expires_at", new Date().toISOString()).select("revision").maybeSingle();
+  if (new TextEncoder().encode(JSON.stringify(next)).byteLength > 60000) {
+    return json({ error: "Practice session is full. Export or reset it." }, 400);
+  }
+  const saved = await db
+    .from("training_sandbox_sessions")
+    .update({ state: next, revision: result.data.revision + 1 })
+    .eq("token_digest", hash)
+    .eq("generation", generation)
+    .eq("revision", result.data.revision)
+    .gt("expires_at", new Date().toISOString())
+    .select("revision")
+    .maybeSingle();
   if (saved.error) return json({ error: "Training record could not be saved" }, 503);
   if (!saved.data) return json({ error: "Workspace changed. Refresh and try again." }, 409);
-  return json({ snapshot: sandboxSnapshot(next) });
+  return json({ snapshot: { ...sandboxSnapshot(next), revision: saved.data.revision } });
 }

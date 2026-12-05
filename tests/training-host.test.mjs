@@ -53,7 +53,7 @@ test("browser and server boundaries share the same fail-closed host policy", asy
     read("src/lib/stripe.ts"),
   ]);
   assert.match(config, /return trainingConnection\(getTrainingPublicSettings\(\)/);
-  assert.match(server, /getPublicSupabaseConfig\(url.hostname\).configured/);
+  assert.match(server, /url.origin !== TRAINING_ORIGIN/);
   assert.match(auth, /isTrainingHost\(new URL\(request.url\).hostname\)/);
   assert.match(stripe, /if \(trainingHost\(\)\) return false/);
 });

@@ -20,7 +20,7 @@ create index if not exists training_sandbox_expiry_idx
 alter table public.training_sandbox_settings enable row level security;
 alter table public.training_sandbox_sessions enable row level security;
 revoke all on public.training_sandbox_settings, public.training_sandbox_sessions
-  from public, anon, authenticated;
+  from public, anon, authenticated, service_role;
 grant select on public.training_sandbox_settings to service_role;
 grant select, insert, update, delete on public.training_sandbox_sessions to service_role;
 

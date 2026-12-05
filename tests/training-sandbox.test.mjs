@@ -21,25 +21,46 @@ test("a fresh practice session includes five business types and a franchise part
   assert.equal(state.businesses.length, 6);
   assert.ok(state.businesses.some((item) => item.id === "multi-branch" && item.sites.length === 3));
   assert.equal(sandboxSnapshot(state).roles.length, 8);
-  const next = applySandboxAction(state, { action: "add-business", name: "Practice cafe", site: "Kitchen" });
+  const next = applySandboxAction(state, {
+    action: "add-business",
+    name: "Practice cafe",
+    site: "Kitchen",
+  });
   assert.equal(next.businesses.length, 7);
   assert.equal(next.business, "new-business");
-  assert.equal(applySandboxAction(next, { action: "add-business", name: "Other", site: "Kitchen" }), null);
+  assert.equal(
+    applySandboxAction(next, { action: "add-business", name: "Other", site: "Kitchen" }),
+    null,
+  );
   assert.equal(sandboxSnapshot(next).records.length, 0);
   assert.equal(initialSandboxState().businesses.length, 6);
 });
 
 test("record writes are scoped to the current fictional business, site and role", () => {
   const state = initialSandboxState();
-  const input = { action: "record", module: "checks", title: "Opening check", result: "recorded", note: "Practice only" };
+  const input = {
+    action: "record",
+    module: "checks",
+    title: "Opening check",
+    result: "recorded",
+    note: "Practice only",
+  };
   const next = applySandboxAction(state, input);
   assert.equal(next.records.length, state.records.length + 1);
   assert.equal(next.records.at(-1).business, state.business);
-  const inspector = applySandboxAction(next, { action: "switch", business: next.business, site: next.site, role: "inspector" });
+  const inspector = applySandboxAction(next, {
+    action: "switch",
+    business: next.business,
+    site: next.site,
+    role: "inspector",
+  });
   assert.equal(applySandboxAction(inspector, input), null);
   const auditor = { ...next, role: "platform_auditor" };
   assert.equal(applySandboxAction(auditor, { ...input, module: "billing" }), null);
-  assert.equal(applySandboxAction(next, { action: "switch", business: "real", site: "Other", role: "owner" }), null);
+  assert.equal(
+    applySandboxAction(next, { action: "switch", business: "real", site: "Other", role: "owner" }),
+    null,
+  );
 });
 
 test("the sandbox never calls production tables or grants real auth roles", async () => {
@@ -50,8 +71,13 @@ test("the sandbox never calls production tables or grants real auth roles", asyn
   assert.match(service, /request.headers.get\("Origin"\) !== ORIGIN/);
   assert.match(service, /\.eq\("generation", generation\)/);
   assert.match(service, /\.eq\("revision", result.data.revision\)/);
+  assert.match(service, /input.revision !== result.data.revision/);
+  assert.match(server, /url.origin !== TRAINING_ORIGIN/);
   assert.doesNotMatch(service, /auth\.admin|platform_operators|organization_memberships|\.rpc\(/);
-  assert.ok(server.indexOf("await handleTrainingSandbox(request)") < server.indexOf("await getServerEntry()"));
+  assert.ok(
+    server.indexOf("await handleTrainingSandbox(request)") <
+      server.indexOf("await getServerEntry()"),
+  );
   const browser = await read("src/lib/training-sandbox.js");
   assert.doesNotMatch(browser, /innerHTML|localStorage|sessionStorage/);
   new Function(browser);
