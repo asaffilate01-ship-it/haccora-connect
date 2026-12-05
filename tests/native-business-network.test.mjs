@@ -88,18 +88,3 @@ test("native network is reachable by owners and reads only the guarded summary",
   assert.match(screen, /useFocusedEvidence\(load\)/);
   assert.doesNotMatch(screen, /\.from\(|create_franchise_invite|revoke_franchise_link|\.insert\(/);
 });
-
-test("native network screen formatting diagnostic", async () => {
-  const prettier = await import("prettier");
-  const path = "mobile/app/business-network.tsx";
-  const source = await read(path);
-  const config = await prettier.resolveConfig(path);
-  const formatted = await prettier.format(source, { ...config, filepath: path });
-  if (formatted !== source) {
-    const actual = source.split("\n");
-    const expected = formatted.split("\n");
-    const index = actual.findIndex((line, index) => line !== expected[index]);
-    console.log("FORMAT_EXPECTED_START\n" + formatted + "FORMAT_EXPECTED_END");
-    assert.fail("First formatting difference at line " + (index + 1));
-  }
-});
