@@ -40,7 +40,13 @@
         </p>
       </section>
       <section id="workspace" hidden>
-        <div class="context">
+        <nav id="training-shortcuts" aria-label="Training workspace shortcuts">
+          <button id="shortcut-overview" type="button">Overview</button>
+          <button id="shortcut-lessons" type="button">Lessons</button>
+          <button id="shortcut-qr" type="button" hidden>Scan QR</button>
+          <button id="shortcut-report" type="button">Reports</button>
+        </nav>
+        <div id="training-overview" class="context" tabindex="-1">
           <div>
             <p class="eyebrow">Your practice session</p>
             <h1 id="company"></h1>
@@ -261,7 +267,7 @@
           </p>
           <div id="audit-rows"></div>
         </section>
-        <div class="layout">
+        <div id="training-lessons" class="layout" tabindex="-1">
           <nav aria-label="Practice tools" id="modules"></nav>
           <section class="card detail">
             <p class="eyebrow">Guided exercise</p>
