@@ -1,6 +1,7 @@
 import { createFileRoute, Outlet, Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 import { getWebDemoRoleOptions } from "@/lib/web-demo-role-options";
 import { useI18n } from "@/lib/i18n";
 import { useAlertPreview } from "@/lib/use-alert-preview";
@@ -211,7 +212,8 @@ const canOpenAi = (role: string) => ["owner", "manager", "chef"].includes(role);
 
 function AppShell() {
   const { t } = useI18n();
-  const { user, signOut, hydrated } = useAuth();
+  const { user, signOut, switchTrainingAccount, hydrated } = useAuth();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const authRedirectStarted = useRef(false);
@@ -432,6 +434,17 @@ function AppShell() {
   const trainingIdentity = getWebDemoRoleOptions().find(
     (option) => option.training && option.email === user?.email.toLowerCase(),
   );
+
+  const doTrainingSwitch = async () => {
+    try {
+      await queryClient.cancelQueries();
+      await switchTrainingAccount();
+      queryClient.clear();
+      navigate({ to: "/login", replace: true });
+    } catch {
+      toast.error("Could not switch training accounts. Retry or sign out normally.");
+    }
+  };
 
   const current = visibleFlat.find((i) => isWorkspaceRoute(pathname, i.to, i.exact));
   const knownRoute = ALL_ITEMS.find((i) => isWorkspaceRoute(pathname, i.to, i.exact));
@@ -907,7 +920,7 @@ function AppShell() {
               </div>
               <button
                 type="button"
-                onClick={() => void doSignOut()}
+                onClick={() => void doTrainingSwitch()}
                 className="min-h-11 shrink-0 rounded-lg border border-border bg-card px-3 text-xs font-bold"
               >
                 Switch demo role or business

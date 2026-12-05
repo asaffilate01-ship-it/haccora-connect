@@ -9,6 +9,8 @@ import {
 } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { createAuthRequestGuard } from "./auth-request-guard";
+import { clearTrainingAccessCode, onDedicatedTrainingHost } from "./training-access";
+import { getWebDemoRoleOptions } from "./web-demo-role-options";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { isSupabaseConfigured, SUPABASE_UNAVAILABLE_MESSAGE } from "@/integrations/supabase/config";
 
@@ -367,6 +369,7 @@ type Ctx = {
   }) => Promise<{ error?: string; needsEmailConfirmation?: boolean }>;
   requestPasswordReset: (email: string) => Promise<{ error?: string }>;
   signOut: () => Promise<void>;
+  switchTrainingAccount: () => Promise<void>;
   refresh: () => Promise<void>;
 };
 const AuthContext = createContext<Ctx | null>(null);
@@ -378,6 +381,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const requests = useRef(createAuthRequestGuard());
   const currentActor = useRef<string | null>(null);
+  const trainingSwitch = useRef(false);
 
   const applySession = useCallback(async (session: Session | null, version: number) => {
     if (!requests.current.isCurrent(version)) return;
@@ -432,6 +436,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       const version = requests.current.begin();
+      if (event === "SIGNED_OUT" && !trainingSwitch.current) clearTrainingAccessCode();
       const nextSession = event === "SIGNED_OUT" ? null : session;
       const actor = nextSession?.user.id ?? null;
       // Remove the old account synchronously; deferred RPC results cannot
@@ -504,6 +509,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
+    if (!trainingSwitch.current) clearTrainingAccessCode();
     if (!authenticationAvailable) {
       setUser(null);
       return;
@@ -518,6 +524,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setHydrated(true);
     }
   };
+  const switchTrainingAccount = async () => {
+    const identity = getWebDemoRoleOptions().find(
+      (option) => option.training && !option.platform && option.email === user?.email.toLowerCase(),
+    );
+    if (!onDedicatedTrainingHost() || !identity || !user?.organizationId || user.platformRole) {
+      throw new Error("A verified training identity is required.");
+    }
+    if (trainingSwitch.current) throw new Error("A training switch is already in progress.");
+    trainingSwitch.current = true;
+    try {
+      await signOut();
+    } finally {
+      trainingSwitch.current = false;
+    }
+  };
+
   const refresh = async () => {
     await loadFromSession();
   };
@@ -532,6 +554,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signUpWithEmail,
         requestPasswordReset,
         signOut,
+        switchTrainingAccount,
         refresh,
       }}
     >
