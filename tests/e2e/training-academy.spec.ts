@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import ts from "typescript";
 import { renderSVG } from "uqr";
@@ -123,6 +124,7 @@ test("asset QR image decodes and produces linked history on each viewport", asyn
   let state = initialSandboxState();
   let signedIn = false;
   let revision = 0;
+  const media = new Map<string, { base64: string; mime: string; recordId: string }>();
   await page.route(origin + "/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const asset = assets.get(path);
@@ -157,11 +159,38 @@ test("asset QR image decodes and produces linked history on each viewport", asyn
         },
       });
       return;
+    } else if (input.action === "media-get") {
+      const file = media.get(input.mediaId);
+      const record = sandboxSnapshot(state).records.find(
+        (item) => item.attachment?.id === input.mediaId,
+      );
+      if (!file || !record?.attachment) {
+        await route.fulfill({ status: 404, json: { error: "Attachment unavailable" } });
+        return;
+      }
+      await route.fulfill({ json: { media: { ...file, ...record.attachment } } });
+      return;
     } else if (input.action !== "load") {
       const next = applySandboxAction(state, input);
       if (!next || input.revision !== revision) {
         await route.fulfill({ status: 400, json: { error: "Invalid action" } });
         return;
+      }
+      if (input.attachment) {
+        const record = next.records.at(-1)!;
+        const id = randomUUID();
+        const bytes = Buffer.from(input.attachment.base64, "base64");
+        record.attachment = {
+          id,
+          mime: input.attachment.mime,
+          bytes: bytes.length,
+          sha256: createHash("sha256").update(bytes).digest("hex"),
+        };
+        media.set(id, {
+          base64: input.attachment.base64,
+          mime: input.attachment.mime,
+          recordId: record.id,
+        });
       }
       state = next;
       revision++;
@@ -190,9 +219,31 @@ test("asset QR image decodes and produces linked history on each viewport", asyn
   await expect(page.locator("#asset-history")).toContainText("Reported scan: image");
   await page.locator("#asset-event-kind").selectOption("maintenance");
   await page.locator("#asset-note").fill("Service check complete");
+  await page
+    .locator("#asset-photo")
+    .setInputFiles({ name: "practice-image.png", mimeType: "image/png", buffer: image });
   await page.getByRole("button", { name: "Save asset evidence" }).click();
   await expect(page.locator("#asset-history")).toContainText("Service check complete");
   await expect(page.locator("#asset-history")).toContainText("Linked scan:");
+  await expect(page.locator("#asset-history")).toContainText("image/jpeg");
+  await page.getByRole("button", { name: "View saved photo", exact: true }).click();
+  await expect(page.locator("#media-player img")).toBeVisible();
+  await expect(page.locator("#media-stamp")).toContainText("SHA-256");
+  await page.getByRole("button", { name: "Close preview" }).click();
+  const clip = Buffer.from(
+    (await readFile("tests/fixtures/training-sandbox-video.base64.txt", "utf8")).trim(),
+    "base64",
+  );
+  await page.locator("#asset-note").fill("Short practice video");
+  await page
+    .locator("#asset-video")
+    .setInputFiles({ name: "training.webm", mimeType: "video/webm", buffer: clip });
+  await page.getByRole("button", { name: "Save asset evidence" }).click();
+  await expect(page.locator("#asset-history")).toContainText("Short practice video");
+  await page.getByRole("button", { name: "Play saved video", exact: true }).click();
+  await expect(page.locator("#media-player video")).toBeVisible();
+  await expect(page.locator("#media-stamp")).toContainText("Short practice video");
+  await page.getByRole("button", { name: "Close preview" }).click();
   await page.getByRole("button", { name: "Audit trail & reports" }).click();
   await expect(page.locator("#audit-rows")).toContainText("Service check complete");
   await page.locator("#role").selectOption("inspector");

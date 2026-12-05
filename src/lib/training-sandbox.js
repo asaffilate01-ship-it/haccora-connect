@@ -13,6 +13,9 @@
   let scannerLoading = false;
   let decoderPromise;
   let reportAsset = null;
+  let mediaUrl = "";
+  let mediaMime = "";
+  let preparingMedia = false;
   const message = (text) => {
     byId("message").textContent = text;
   };
@@ -30,6 +33,7 @@
   }
   function showLogin() {
     stopScanner();
+    closeMedia();
     selectedAsset = "";
     activeAssetScope = "";
     byId("asset-workspace").hidden = true;
@@ -52,7 +56,10 @@
         method: "POST",
         credentials: "same-origin",
         cache: "no-store",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(payload.attachment ? { "X-Haccora-Training-Media": "1" } : {}),
+        },
         body: JSON.stringify({ ...payload, revision: data?.revision }),
       });
       const value = await response.json();
@@ -65,6 +72,7 @@
         throw new Error(value.error || "Training request failed");
       }
       if (value.signedOut) showLogin();
+      if (value.media && data) displayMedia(value.media);
       if (value.label && data) {
         byId("asset-qr").src = value.label.qr;
         byId("asset-token").textContent = value.label.value;
@@ -94,7 +102,16 @@
         message("Asset identity created. Generate its QR label.");
       if (payload.action === "asset-scan")
         message("Asset scan recorded. Review its history or add evidence.");
-      if (payload.action === "asset-event") message("Asset evidence saved to the audit history.");
+      if (payload.action === "asset-event") {
+        byId("asset-photo").value = "";
+        byId("asset-video").value = "";
+        message("Asset evidence saved to the audit history.");
+      }
+      if (payload.action === "reset") {
+        closeMedia();
+        byId("asset-photo").value = "";
+        byId("asset-video").value = "";
+      }
     } catch (error) {
       if (payload.action === "switch" && data) render();
       message(error instanceof Error ? error.message : "Unable to connect. Please retry.");
@@ -320,6 +337,26 @@
         .join(" · ");
       item.append(details);
     }
+    if (record.attachment) {
+      const metadata = document.createElement("p");
+      metadata.textContent =
+        "Attachment: " +
+        record.attachment.mime +
+        " · " +
+        record.attachment.bytes +
+        " bytes · SHA-256 " +
+        record.attachment.sha256;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = record.attachment.mime.startsWith("image/")
+        ? "View saved photo"
+        : "Play saved video";
+      button.addEventListener(
+        "click",
+        () => void api({ action: "media-get", mediaId: record.attachment.id }),
+      );
+      item.append(metadata, button);
+    }
     const identity = document.createElement("small");
     identity.textContent = "Record ID: " + record.id;
     item.append(identity);
@@ -332,6 +369,9 @@
       if (activeAssetScope) selectedAsset = "";
       activeAssetScope = scope;
       stopScanner();
+      closeMedia();
+      byId("asset-photo").value = "";
+      byId("asset-video").value = "";
       byId("asset-label").hidden = true;
       byId("asset-gps").checked = false;
       byId("asset-name").value = "";
@@ -358,6 +398,9 @@
         button.addEventListener("click", () => {
           if (busy) return;
           selectedAsset = asset.id;
+          closeMedia();
+          byId("asset-photo").value = "";
+          byId("asset-video").value = "";
           byId("asset-label").hidden = true;
           renderAssetWorkspace();
         });
@@ -484,6 +527,90 @@
       scannerLoading = false;
     }
   }
+  function closeMedia() {
+    if (mediaUrl) URL.revokeObjectURL(mediaUrl);
+    mediaUrl = "";
+    mediaMime = "";
+    byId("media-player").replaceChildren();
+    byId("media-preview").hidden = true;
+  }
+  function displayMedia(media) {
+    const record = data.records.find(
+      (item) => item.id === media.recordId && item.attachment?.id === media.id,
+    );
+    if (
+      !record ||
+      !["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"].includes(media.mime)
+    )
+      return;
+    closeMedia();
+    const bytes = Uint8Array.from(atob(media.base64), (char) => char.charCodeAt(0));
+    mediaUrl = URL.createObjectURL(new Blob([bytes], { type: media.mime }));
+    mediaMime = media.mime;
+    const player = document.createElement(media.mime.startsWith("image/") ? "img" : "video");
+    player.src = mediaUrl;
+    if (player.tagName === "VIDEO") {
+      player.controls = true;
+      player.playsInline = true;
+    } else player.alt = "Fictional asset evidence";
+    byId("media-player").append(player);
+    byId("media-stamp").textContent =
+      record.title +
+      " · " +
+      record.note +
+      " · Server recorded " +
+      formatTime(record.created) +
+      " · Device time " +
+      formatTime(record.deviceAt) +
+      " · " +
+      geoText(record.geo) +
+      " · SHA-256 " +
+      record.attachment.sha256;
+    byId("media-preview").hidden = false;
+    byId("media-preview").scrollIntoView({ block: "start" });
+  }
+  async function prepareAttachment() {
+    const photo = byId("asset-photo").files?.[0];
+    const video = byId("asset-video").files?.[0];
+    if (photo && video) throw Error("Choose one photo or video for this evidence event.");
+    if (!photo && !video) return undefined;
+    let file = photo || video;
+    if (photo) {
+      if (!["image/jpeg", "image/png", "image/webp"].includes(photo.type) || photo.size > 20000000)
+        throw Error("Choose a JPEG, PNG or WebP photo below 20 MB.");
+      const bitmap = await createImageBitmap(photo);
+      try {
+        const canvas = document.createElement("canvas");
+        const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext("2d");
+        if (!context) throw Error("Photo could not be prepared.");
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        file = await new Promise((resolve, reject) =>
+          canvas.toBlob(
+            (blob) => (blob ? resolve(blob) : reject(Error("Photo could not be prepared."))),
+            "image/jpeg",
+            0.75,
+          ),
+        );
+      } finally {
+        bitmap.close();
+      }
+      if (file.size > 1024 * 1024) throw Error("Prepared photo exceeds 1 MB. Try a smaller photo.");
+    } else if (!["video/mp4", "video/webm"].includes(file.type) || file.size > 3 * 1024 * 1024) {
+      throw Error("Choose a short MP4 or WebM video up to 3 MB.");
+    }
+    const base64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(Error("Attachment could not be read."));
+      reader.onload = () => resolve(String(reader.result).split(",")[1]);
+      reader.readAsDataURL(file);
+    });
+    return { mime: file.type, base64 };
+  }
   function renderAudit(assetId = null) {
     if (!data) return;
     const records = data.records.filter((item) => !assetId || item.assetId === assetId);
@@ -532,6 +659,10 @@
       "Scan source",
       "Linked scan",
       "Source ID",
+      "Attachment ID",
+      "Attachment MIME",
+      "Attachment bytes",
+      "Attachment SHA-256",
     ];
     const rows = records.map((item) => [
       item.id,
@@ -553,6 +684,10 @@
       item.scanSource,
       item.scanId,
       item.sourceId,
+      item.attachment?.id,
+      item.attachment?.mime,
+      item.attachment?.bytes,
+      item.attachment?.sha256,
     ]);
     const url = URL.createObjectURL(
       new Blob([[columns, ...rows].map((row) => row.map(cell).join(",")).join("\r\n")], {
@@ -759,9 +894,10 @@
   });
   byId("asset-event-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!selectedAsset || !data || busy) return;
+    if (!selectedAsset || !data || busy || preparingMedia) return;
     const scope = assetScope();
     const revision = data.revision;
+    const assetId = selectedAsset;
     const scan = data.records.findLast(
       (record) =>
         record.assetId === selectedAsset &&
@@ -770,7 +906,7 @@
     );
     const payload = {
       action: "asset-event",
-      assetId: selectedAsset,
+      assetId,
       eventKind: byId("asset-event-kind").value,
       result: byId("asset-outcome").value,
       note: byId("asset-note").value,
@@ -782,10 +918,46 @@
       !window.confirm("Retire this fictional asset? History is retained.")
     )
       return;
-    const geo = await locationStamp();
-    if (data && scope === assetScope() && data.revision === revision && !busy)
-      void api({ ...payload, geo });
+    preparingMedia = true;
+    try {
+      const attachment = await prepareAttachment();
+      if (attachment && payload.eventKind === "retired")
+        throw Error("Save photo or video evidence before retiring the asset.");
+      const geo = await locationStamp();
+      if (
+        data &&
+        scope === assetScope() &&
+        selectedAsset === assetId &&
+        data.revision === revision &&
+        !busy
+      ) {
+        await api({ ...payload, geo, ...(attachment ? { attachment } : {}) });
+      } else {
+        message("Workspace changed. Review your asset before saving.");
+      }
+    } catch (error) {
+      message(error instanceof Error ? error.message : "Attachment could not be prepared.");
+    } finally {
+      preparingMedia = false;
+    }
   });
+  byId("close-media").addEventListener("click", closeMedia);
+  byId("download-media").addEventListener("click", () => {
+    if (!mediaUrl) return;
+    const extension = {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+      "video/mp4": "mp4",
+      "video/webm": "webm",
+    }[mediaMime];
+    if (!extension) return;
+    const link = document.createElement("a");
+    link.href = mediaUrl;
+    link.download = "haccora-training-evidence." + extension;
+    link.click();
+  });
+  window.addEventListener("pagehide", closeMedia);
   byId("asset-report").addEventListener("click", () => {
     if (!selectedAsset) return;
     byId("audit-panel").hidden = false;
