@@ -243,10 +243,10 @@ function LoginPage() {
           </p>
 
           <a
-            href="https://haccora.co.uk/training"
+            href="https://haccora.co.uk/demo"
             className="mt-5 inline-flex min-h-11 items-center rounded-full border border-black/15 px-5 text-sm font-bold hover:bg-secondary"
           >
-            Open the practice demo
+            Open the full application demo
           </a>
 
           <div className="mt-8 hidden gap-2 lg:grid lg:grid-cols-2 xl:grid-cols-3">

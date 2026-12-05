@@ -220,15 +220,15 @@ function TrainingWorkspace() {
           accessibilityRole="link"
           style={styles.primary}
           onPress={() => {
-            void Linking.openURL("https://haccora.co.uk/training?lesson=training").catch(() =>
+            void Linking.openURL("https://haccora.co.uk/demo").catch(() =>
               Alert.alert(
                 "Practice academy unavailable",
-                "Open haccora.co.uk/training in a browser.",
+                "Open haccora.co.uk/demo in a browser.",
               ),
             );
           }}
         >
-          <Text style={styles.primaryText}>Open training demo</Text>
+          <Text style={styles.primaryText}>Open full application demo</Text>
         </Pressable>
       </View>
       {status === "error" && (

@@ -296,12 +296,12 @@ function TrainingWorkspace() {
           </p>
         </div>
         <a
-          href="https://haccora.co.uk/training?lesson=training"
+          href="https://haccora.co.uk/demo"
           target="_blank"
           rel="noopener noreferrer"
           className="btn-secondary min-h-11 text-sm"
         >
-          Open practice academy
+          Open real application demo
         </a>
       </section>
 

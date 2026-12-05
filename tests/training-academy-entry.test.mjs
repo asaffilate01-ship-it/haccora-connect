@@ -9,13 +9,13 @@ test("learning routes open fictional practice without forwarding real account da
     "mobile/app/training.tsx",
   ]) {
     const source = await readFile(path, "utf8");
-    assert.ok(source.includes("https://haccora.co.uk/training?lesson=training"));
+    assert.ok(source.includes("https://haccora.co.uk/demo"));
     assert.doesNotMatch(
       source,
-      /haccora\.co\.uk\/training\?[^"']*(?:user_id|token|organization_id)=/,
+      /haccora\.co\.uk\/demo\?[^"']*(?:user_id|token|organization_id)=/,
     );
   }
   const home = await readFile("src/routes/index.tsx", "utf8");
   assert.match(home, /href="https:\/\/haccora.co.uk\/training"/);
-  assert.match(home, /Interactive training demo/);
+  assert.match(home, /Full interactive application demo/);
 });
