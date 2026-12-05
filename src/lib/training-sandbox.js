@@ -556,6 +556,8 @@
     byId("media-player").append(player);
     byId("media-stamp").textContent =
       record.title +
+      " · " +
+      record.note +
       " · Server recorded " +
       formatTime(record.created) +
       " · Device time " +
