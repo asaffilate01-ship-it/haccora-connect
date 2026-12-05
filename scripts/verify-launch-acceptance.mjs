@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { productionWorkflowInventory } from "./production-workflow-inventory.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const requiredWorkflows = productionWorkflowInventory(root);
 const approvalRoles = [
   "productOwner",
   "security",
@@ -137,6 +139,19 @@ export function validateLaunchAcceptance(
     text(errors, `checks.${name}.evidenceRef`, check.evidenceRef);
   }
 
+  const workflowEvidence = object(candidate.workflowEvidence);
+  const passedWorkflows = [];
+  for (const { id, mode } of requiredWorkflows) {
+    const label = "workflowEvidence." + id;
+    const item = object(workflowEvidence[id]);
+    const before = errors.length;
+    if (item.status !== "passed") errors.push(label + ".status must be passed");
+    if (item.mode !== mode) errors.push(label + ".mode must be " + mode);
+    timestamp(errors, label + ".completedAt", item.completedAt, now, 30);
+    text(errors, label + ".evidenceRef", item.evidenceRef);
+    if (errors.length === before) passedWorkflows.push(id);
+  }
+
   const restore = object(checks.backupRestore);
   const measuredRpo = number(
     errors,
@@ -251,12 +266,20 @@ export function validateLaunchAcceptance(
       market: market.countryCode === "GB" ? "GB" : null,
       approvals: approvalRoles.filter((role) => approvals[role]?.status === "approved"),
       checks: requiredChecks.filter((name) => checks[name]?.status === "passed"),
+      workflowCoverage: {
+        required: requiredWorkflows.length,
+        passed: passedWorkflows.length,
+      },
       riskAcceptances: requiredRisks.map((risk) => risk.id),
     },
   };
 }
 
 async function main() {
+  if (process.argv.includes("--list-workflows")) {
+    console.log(JSON.stringify(requiredWorkflows, null, 2));
+    return;
+  }
   const raw = (process.env.LAUNCH_ACCEPTANCE_JSON ?? "").trim();
   if (!raw)
     throw new Error("LAUNCH_ACCEPTANCE_JSON is required in the protected production environment");
