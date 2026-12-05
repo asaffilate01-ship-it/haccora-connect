@@ -39,8 +39,7 @@ type Write = NonNullable<ReturnType<typeof parseWasteForm>> & {
   user_id: string;
 };
 
-const money = (value: number) =>
-  value.toLocaleString("en-GB", { style: "currency", currency: "GBP" });
+const money = (value: number) => value.toLocaleString("en-GB", { style: "currency", currency: "GBP" });
 
 export default function Waste() {
   const { session, workspaceReady, organizationId, locationId, locationName, role, serviceStatus } =
@@ -213,7 +212,7 @@ function WasteWorkspace({
               ["cost", "Recorded total cost (£, optional)", true, 14],
             ] as const
           ).map(([field, label, decimal, maxLength]) => (
-            <View key={field} style={styles.field}>
+            <View key={field} style={[styles.field, width >= 700 && styles.wideField]}>
               <Text style={styles.label}>{label}</Text>
               <TextInput
                 accessibilityLabel={label}
@@ -297,11 +296,11 @@ function WasteWorkspace({
               {evidence.data.from} to {evidence.data.day}
             </Text>
             <View style={[styles.form, width >= 700 && styles.wide]}>
-              <View style={styles.field}>
+              <View style={[styles.field, width >= 700 && styles.wideField]}>
                 <Text style={styles.label}>Recorded GBP loss</Text>
                 <Text style={styles.number}>{money(evidence.data.summary.recordedGbp)}</Text>
               </View>
-              <View style={styles.field}>
+              <View style={[styles.field, width >= 700 && styles.wideField]}>
                 <Text style={styles.label}>Visible entries / uncosted in GBP</Text>
                 <Text style={styles.number}>
                   {evidence.data.summary.entries} / {evidence.data.summary.unpriced}
@@ -359,7 +358,8 @@ const styles = StyleSheet.create({
   },
   form: { gap: 12 },
   wide: { flexDirection: "row", flexWrap: "wrap" },
-  field: { flexGrow: 1, flexBasis: 0, minWidth: 140, gap: 5 },
+  field: { minWidth: 0, gap: 5 },
+  wideField: { flexGrow: 1, flexBasis: "45%", minWidth: 140 },
   input: {
     minHeight: 48,
     borderColor: colours.line,
