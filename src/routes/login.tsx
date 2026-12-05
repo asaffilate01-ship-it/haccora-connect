@@ -342,7 +342,9 @@ function LoginPage() {
                 className="mt-1 min-h-11 w-full rounded-lg border border-border bg-card px-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
               >
                 <option value="">
-                  {dedicatedDemo ? "Choose a business and role" : "Choose a role or sign in normally"}
+                  {dedicatedDemo
+                    ? "Choose a business and role"
+                    : "Choose a role or sign in normally"}
                 </option>
                 {Array.from(new Set(demoRoles.map((role) => role.group))).map((group) => (
                   <optgroup key={group} label={group}>

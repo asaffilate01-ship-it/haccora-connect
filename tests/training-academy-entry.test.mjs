@@ -10,10 +10,7 @@ test("learning routes open the real demo without forwarding real account data", 
   ]) {
     const source = await readFile(path, "utf8");
     assert.ok(source.includes("https://haccora.co.uk/demo"));
-    assert.doesNotMatch(
-      source,
-      /haccora\.co\.uk\/demo\?[^"']*(?:user_id|token|organization_id)=/,
-    );
+    assert.doesNotMatch(source, /haccora\.co\.uk\/demo\?[^"']*(?:user_id|token|organization_id)=/);
   }
   const home = await readFile("src/routes/index.tsx", "utf8");
   assert.match(home, /href="https:\/\/haccora\.co\.uk\/demo"/);

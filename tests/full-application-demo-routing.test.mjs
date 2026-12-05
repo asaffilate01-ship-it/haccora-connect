@@ -109,7 +109,12 @@ test("primary demo routes never fall back to a simulated dashboard", async () =>
 
 test("demo host cannot reach production API, server function or practice handlers", async () => {
   const runtime = fixture(true);
-  for (const path of ["/api/training-sandbox", "/_serverFn/abc", "/functions/billing", "/practice"]) {
+  for (const path of [
+    "/api/training-sandbox",
+    "/_serverFn/abc",
+    "/functions/billing",
+    "/practice",
+  ]) {
     assert.equal((await runtime.request(demo + path)).status, 404);
     assert.equal((await runtime.request(demo + path, "POST")).status, 403);
   }

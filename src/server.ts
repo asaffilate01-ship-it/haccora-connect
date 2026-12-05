@@ -72,11 +72,7 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
-function withSecurityHeaders(
-  response: Response,
-  request: Request,
-  demoBackend?: string,
-): Response {
+function withSecurityHeaders(response: Response, request: Request, demoBackend?: string): Response {
   const headers = new Headers(response.headers);
   const requestUrl = new URL(request.url);
   headers.set("X-Content-Type-Options", "nosniff");
@@ -197,7 +193,10 @@ export default {
         const allowedOrigin =
           url.origin === TRAINING_CANONICAL_ORIGIN || url.origin === TRAINING_ORIGIN;
         if (!allowedOrigin || (request.method !== "GET" && request.method !== "HEAD")) {
-          return withSecurityHeaders(new Response("Demo request rejected", { status: 403 }), request);
+          return withSecurityHeaders(
+            new Response("Demo request rejected", { status: 403 }),
+            request,
+          );
         }
         const config = getPublicSupabaseConfig(TRAINING_HOST);
         const activated = process.env.HACCORA_FULL_DEMO_ENABLED === "true";
@@ -243,9 +242,7 @@ export default {
               request,
             );
           }
-          if (
-            url.pathname === "/practice" || url.pathname === "/practice/"
-          ) {
+          if (url.pathname === "/practice" || url.pathname === "/practice/") {
             return withSecurityHeaders(
               new Response(request.method === "HEAD" ? null : trainingPage, {
                 headers: { "Content-Type": "text/html; charset=utf-8" },

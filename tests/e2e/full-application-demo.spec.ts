@@ -57,32 +57,37 @@ test.describe("real isolated Haccora application demonstration", () => {
 
   for (const business of businesses) {
     for (const role of roles) {
-      test(business.id + " / " + role + " uses the real dashboard and records", async ({ page }) => {
-        test.setTimeout(120000);
-        await chooseRole(page, business.id + ":" + role, code);
-        await expect(page).toHaveURL(
-          role === "inspector" ? /\/app\/inspection\/?$/ : /\/app\/?$/,
-          { timeout: 30000 },
-        );
-        await expect(page.getByText("Training mode", { exact: true })).toBeVisible();
-        await expect(page.locator("#main-content")).toBeVisible();
-        await expect(page.getByRole("button", { name: /Account menu for/ })).toBeVisible();
-        const response = await page.goto(origin + "/app/temperature");
-        expect(response?.ok()).toBeTruthy();
-        await expect(page.getByRole("heading", { name: "Temperatures", exact: true })).toBeVisible();
-        await expect(page.getByText(/Showing \d+ of \d+ visible readings/)).toBeVisible();
-        if (role === "inspector") {
-          await expect(page.getByText("Read-only evidence", { exact: true })).toBeVisible();
-          await expect(page.getByLabel("Temperature reading in Celsius")).toHaveCount(0);
-        } else {
-          await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
-        }
-        const dimensions = await page.locator("html").evaluate((element) => ({
-          client: element.clientWidth,
-          scroll: element.scrollWidth,
-        }));
-        expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.client + 1);
-      });
+      test(
+        business.id + " / " + role + " uses the real dashboard and records",
+        async ({ page }) => {
+          test.setTimeout(120000);
+          await chooseRole(page, business.id + ":" + role, code);
+          await expect(page).toHaveURL(
+            role === "inspector" ? /\/app\/inspection\/?$/ : /\/app\/?$/,
+            { timeout: 30000 },
+          );
+          await expect(page.getByText("Training mode", { exact: true })).toBeVisible();
+          await expect(page.locator("#main-content")).toBeVisible();
+          await expect(page.getByRole("button", { name: /Account menu for/ })).toBeVisible();
+          const response = await page.goto(origin + "/app/temperature");
+          expect(response?.ok()).toBeTruthy();
+          await expect(
+            page.getByRole("heading", { name: "Temperatures", exact: true }),
+          ).toBeVisible();
+          await expect(page.getByText(/Showing \d+ of \d+ visible readings/)).toBeVisible();
+          if (role === "inspector") {
+            await expect(page.getByText("Read-only evidence", { exact: true })).toBeVisible();
+            await expect(page.getByLabel("Temperature reading in Celsius")).toHaveCount(0);
+          } else {
+            await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+          }
+          const dimensions = await page.locator("html").evaluate((element) => ({
+            client: element.clientWidth,
+            scroll: element.scrollWidth,
+          }));
+          expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.client + 1);
+        },
+      );
     }
   }
 
@@ -113,7 +118,9 @@ test.describe("real isolated Haccora application demonstration", () => {
     await expect(page).toHaveURL(/\/login\/?$/);
     await chooseRole(page, "dark-kitchen:manager");
     await expect(page).toHaveURL(/\/app\/?$/, { timeout: 30000 });
-    await expect(page.getByRole("button", { name: /Account menu for .*Location Manager/ })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Account menu for .*Location Manager/ }),
+    ).toBeVisible();
     await page.goto(origin + "/app/temperature");
     await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
     const marker = "Training acceptance " + randomUUID();
