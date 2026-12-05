@@ -221,6 +221,26 @@ const lessons: Record<SandboxModule, readonly [string, string, string, string]> 
 };
 
 type Business = { id: string; name: string; type: string; sites: string[] };
+export type TrainingAsset = {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  area: string;
+  business: string;
+  site: string;
+  status: "active" | "retired";
+  registeredAt?: string;
+};
+type DeviceLocation = { status: "not-requested" | "unavailable" } | {
+  status: "provided";
+  latitude: number;
+  longitude: number;
+  accuracy: number;
+};
+type AssetEvent = "registered" | "scan" | "check" | "maintenance" | "calibration" | "repair" | "retired";
+export const trainingQrPrefix = "HACCORA-TRAINING:";
+
 type Evidence = {
   id: string;
   business: string;
@@ -236,6 +256,12 @@ type Evidence = {
   quantity?: number;
   temperatureC?: number;
   exercise?: boolean;
+  assetId?: string;
+  eventKind?: AssetEvent;
+  scanSource?: "camera" | "image" | "manual";
+  scanId?: string;
+  deviceAt?: string;
+  geo?: DeviceLocation;
 };
 type LessonReview = { business: string; site: string; role: SandboxRole; module: SandboxModule };
 export type SandboxState = {
@@ -245,6 +271,7 @@ export type SandboxState = {
   role: SandboxRole;
   records: Evidence[];
   reviews?: LessonReview[];
+  assets?: TrainingAsset[];
 };
 const platformRoles = ["platform_owner", "platform_support", "platform_auditor"];
 const managementModules = ["franchise", "billing", "integrations", "organisation", "rota"];
@@ -258,6 +285,7 @@ const staffModules = [
   "waste",
   "incidents",
   "documents",
+  "equipment",
 ];
 const inspectorModules = [
   "checks",
@@ -323,7 +351,111 @@ export function initialSandboxState(): SandboxState {
     site: businesses[0].sites[0],
     role: "owner",
     records: businesses.flatMap(initialEvidence),
+    assets: seedTrainingAssets(businesses),
   };
+}
+
+function seedTrainingAssets(businesses: Business[]): TrainingAsset[] {
+  return businesses.filter((business) => business.id !== "new-business").flatMap((business) =>
+    business.sites.flatMap((site, index) =>
+      [
+        ["fridge", "Display / preparation fridge", "Refrigeration", "Cold preparation"],
+        ["probe", "Digital temperature probe", "Monitoring", "Goods-in station"],
+      ].map(([kind, name, category, area]) => ({
+        id: "sample-" + business.id + "-" + (index + 1) + "-" + kind,
+        code: "TR-" + business.id.toUpperCase() + "-" + (index + 1) + "-" + kind.toUpperCase(),
+        name,
+        category,
+        area,
+        business: business.id,
+        site,
+        status: "active" as const,
+      })),
+    ),
+  );
+}
+function assetsFor(state: SandboxState) {
+  return state.assets ?? seedTrainingAssets(state.businesses);
+}
+function mayViewAssets(state: SandboxState) {
+  return visibleSandboxModules(state.role).some((module) => module.id === "equipment");
+}
+function mayManageAssets(state: SandboxState) {
+  return state.role === "owner" || state.role === "manager";
+}
+function scopedAsset(state: SandboxState, id: unknown) {
+  if (!mayViewAssets(state)) return undefined;
+  return assetsFor(state).find(
+    (asset) => asset.id === id && asset.business === state.business && asset.site === state.site,
+  );
+}
+export function trainingAssetLabel(state: SandboxState, id: unknown) {
+  const asset = scopedAsset(state, id);
+  return asset ? trainingQrPrefix + asset.id : null;
+}
+function deviceLocation(value: unknown): DeviceLocation | null {
+  if (value === undefined || value === null) return { status: "not-requested" };
+  if (typeof value !== "object" || Array.isArray(value)) return null;
+  const geo = value as Record<string, unknown>;
+  if (geo.status === "not-requested" || geo.status === "unavailable") return { status: geo.status };
+  if (
+    geo.status !== "provided" ||
+    typeof geo.latitude !== "number" ||
+    typeof geo.longitude !== "number" ||
+    typeof geo.accuracy !== "number" ||
+    !Number.isFinite(geo.latitude) ||
+    !Number.isFinite(geo.longitude) ||
+    !Number.isFinite(geo.accuracy) ||
+    Math.abs(geo.latitude) > 90 ||
+    Math.abs(geo.longitude) > 180 ||
+    geo.accuracy < 0 ||
+    geo.accuracy > 100000
+  ) return null;
+  return {
+    status: "provided",
+    latitude: Math.round(geo.latitude * 10000) / 10000,
+    longitude: Math.round(geo.longitude * 10000) / 10000,
+    accuracy: Math.round(geo.accuracy),
+  };
+}
+function deviceTime(value: unknown) {
+  if (typeof value !== "string" || value.length > 40) return undefined;
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return undefined;
+  return date.toISOString();
+}
+function appendAssetEvent(
+  state: SandboxState,
+  asset: TrainingAsset,
+  event: AssetEvent,
+  title: string,
+  note: string,
+  input: Record<string, unknown>,
+  result: "recorded" | "review" = "recorded",
+  scan?: Evidence,
+): SandboxState | null {
+  if (state.records.length >= 180) return null;
+  const geo = deviceLocation(input.geo);
+  if (!geo) return null;
+  const record: Evidence = {
+    id: crypto.randomUUID(),
+    assetId: asset.id,
+    eventKind: event,
+    business: state.business,
+    site: state.site,
+    module: "equipment",
+    title,
+    note,
+    result,
+    actor: state.role,
+    created: new Date().toISOString(),
+    deviceAt: deviceTime(input.deviceAt),
+    geo,
+    exercise: event !== "scan" && event !== "registered",
+    ...(event === "scan" ? { scanSource: input.scanSource as Evidence["scanSource"] } : {}),
+    ...(scan ? { scanId: scan.id, sourceId: scan.id } : {}),
+  };
+  return { ...state, assets: assetsFor(state), records: [...state.records, record] };
 }
 
 function sameSite(state: SandboxState, record: Evidence) {
@@ -379,6 +511,54 @@ export function applySandboxAction(
       return null;
     const business = { id: "new-business", name, type: "Your practice business", sites: [site] };
     return { ...state, businesses: [...state.businesses, business], business: business.id, site };
+  }
+  if (input.action === "asset-register") {
+    const name = plainText(input.name, 80);
+    const category = plainText(input.category, 40);
+    const area = plainText(input.area, 60);
+    const assets = assetsFor(state);
+    if (!mayManageAssets(state) || !name || !category || !area || assets.length >= 60) return null;
+    const id = crypto.randomUUID();
+    const code = "TR-EQ-" + id.slice(0, 8).toUpperCase();
+    if (assets.some((asset) => asset.code === code)) return null;
+    const asset: TrainingAsset = {
+      id, code, name, category, area,
+      business: state.business, site: state.site, status: "active",
+      registeredAt: new Date().toISOString(),
+    };
+    return appendAssetEvent(
+      { ...state, assets: [...assets, asset] },
+      asset, "registered", "Registered " + code, name + " · " + category, input,
+    );
+  }
+  if (input.action === "asset-scan") {
+    const raw = plainText(input.code, 120);
+    if (!raw || !mayViewAssets(state) ||
+      (input.scanSource !== "camera" && input.scanSource !== "image" && input.scanSource !== "manual")) return null;
+    const asset = assetsFor(state).find((item) =>
+      item.business === state.business && item.site === state.site &&
+      (raw === trainingQrPrefix + item.id || raw.toUpperCase() === item.code),
+    );
+    if (!asset) return null;
+    return appendAssetEvent(state, asset, "scan", "Identified " + asset.code,
+      "Training label identified (" + input.scanSource + ").", input);
+  }
+  if (input.action === "asset-event") {
+    const asset = scopedAsset(state, input.assetId);
+    const note = plainText(input.note, 250);
+    const event = input.eventKind;
+    if (!asset || asset.status !== "active" || !note || !canRecordSandbox(state.role, "equipment")) return null;
+    if (event !== "check" && event !== "maintenance" && event !== "calibration" && event !== "repair" && event !== "retired") return null;
+    if (event === "retired" && !mayManageAssets(state)) return null;
+    if (input.result !== "recorded" && input.result !== "review") return null;
+    const scan = input.scanId ? state.records.find((record) => record.id === input.scanId &&
+      record.eventKind === "scan" && record.assetId === asset.id && sameSite(state, record) &&
+      record.actor === state.role) : undefined;
+    if (input.scanId && !scan) return null;
+    const next = event === "retired"
+      ? { ...state, assets: assetsFor(state).map((item) => item.id === asset.id ? { ...item, status: "retired" as const } : item) }
+      : state;
+    return appendAssetEvent(next, asset, event, event + " · " + asset.code, note, input, input.result, scan);
   }
   if (input.action === "review-evidence") {
     const record = state.records.find((item) => item.id === input.id && sameSite(state, item));
@@ -530,6 +710,10 @@ export function sandboxSnapshot(state: SandboxState) {
     role: state.role,
     modules,
     records,
+    assets: mayViewAssets(state)
+      ? assetsFor(state).filter((asset) => asset.business === state.business && asset.site === state.site)
+      : [],
+    canManageAssets: mayManageAssets(state),
     openIssues: openCases(state).filter(
       (record) =>
         modules.some((item) => item.id === record.module) ||

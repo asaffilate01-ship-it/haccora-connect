@@ -157,3 +157,23 @@ test("each module has a guided example and read-only progress cannot mutate evid
   assert.ok(sandboxSnapshot(reviewed).modules.find((item) => item.id === "checks").completed);
   assert.equal(applySandboxAction(inspector, { action: "review-evidence", id: "unknown" }), null);
 });
+
+test("equipment identifiers, scans and maintenance are scoped and retained", () => {
+  const state = initialSandboxState();
+  const before = sandboxSnapshot(state).assets.length;
+  const registered = applySandboxAction(state, { action: "asset-register", name: "Training oven", category: "Cooking", area: "Hot line" });
+  assert.equal(sandboxSnapshot(registered).assets.length, before + 1);
+  const asset = sandboxSnapshot(registered).assets.at(-1);
+  assert.match(asset.code, /^TR-EQ-/);
+  const scan = applySandboxAction(registered, { action: "asset-scan", code: "HACCORA-TRAINING:" + asset.id, scanSource: "image", deviceAt: "2026-12-05T12:00:00Z", geo: { status: "provided", latitude: 51.123456, longitude: -0.123456, accuracy: 9 } });
+  const event = scan.records.at(-1);
+  assert.equal(event.geo.latitude, 51.1235);
+  assert.equal(event.eventKind, "scan");
+  assert.equal(event.deviceAt, "2026-12-05T12:00:00.000Z");
+  assert.equal(applySandboxAction(scan, { action: "asset-scan", code: "https://haccora.co.uk/app/assets/real", scanSource: "camera" }), null);
+  const checked = applySandboxAction(scan, { action: "asset-event", assetId: asset.id, eventKind: "check", note: "Fictional exception", result: "review", scanId: event.id });
+  assert.equal(checked.records.at(-1).sourceId, event.id);
+  assert.ok(sandboxSnapshot(checked).openIssues.some((item) => item.assetId === asset.id));
+  assert.equal(applySandboxAction({...checked, role:"inspector"}, {action:"asset-event", assetId:asset.id,eventKind:"check",note:"Denied",result:"recorded"}), null);
+  assert.equal(applySandboxAction({...checked, site:"Different premises"}, {action:"asset-scan",code:asset.code,scanSource:"manual"}), null);
+});

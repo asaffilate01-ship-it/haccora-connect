@@ -14,6 +14,7 @@ export function isTrainingSandboxPath(pathname: string): boolean {
     "/training/",
     "/training-sandbox.css",
     "/training-sandbox.js",
+    "/training-qr-decoder.js",
     "/api/training-sandbox",
   ].includes(pathname);
 }
