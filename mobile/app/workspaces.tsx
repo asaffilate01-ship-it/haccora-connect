@@ -62,8 +62,7 @@ function WorkspaceChoices({ userId }: { userId: string }) {
     <ScrollView contentContainerStyle={styles.page}>
       <Text style={styles.title}>Choose company and premises</Text>
       <Text style={styles.message}>
-        Only active memberships are shown. Queued evidence stays with its original kitchen and
-        account.
+        Queued evidence stays with its original kitchen and account.
       </Text>
       {status === "loading" && <Text style={styles.message}>Loading available workplaces…</Text>}
       {status === "error" && (
@@ -81,6 +80,9 @@ function WorkspaceChoices({ userId }: { userId: string }) {
         data.map((choice) => {
           const selected =
             choice.organization_id === organizationId && choice.location_id === locationId;
+          const label = [choice.location_name, choice.role, selected ? "Current" : ""]
+            .filter(Boolean)
+            .join(" · ");
           return (
             <Pressable
               key={choice.organization_id + ":" + choice.location_id}
@@ -91,19 +93,11 @@ function WorkspaceChoices({ userId }: { userId: string }) {
               style={[styles.choice, selected && styles.selected]}
             >
               <Text style={styles.company}>{choice.organization_name}</Text>
-              <Text style={styles.message}>
-                {choice.location_name} · {choice.role}
-                {selected ? " · Current" : ""}
-              </Text>
+              <Text style={styles.message}>{label}</Text>
             </Pressable>
           );
         })}
-      <Pressable
-        accessibilityRole="button"
-        disabled={busy}
-        onPress={refresh}
-        style={styles.choice}
-      >
+      <Pressable accessibilityRole="button" onPress={refresh} style={styles.choice} disabled={busy}>
         <Text style={styles.company}>Refresh authorised workspaces</Text>
       </Pressable>
     </ScrollView>
