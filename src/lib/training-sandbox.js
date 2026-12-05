@@ -2,7 +2,7 @@
   "use strict";
   const byId = (id) => document.getElementById(id);
   let data = null;
-  let active = "";
+  let active = new URLSearchParams(window.location.search).get("lesson") ?? "";
   let busy = false;
   let walkthroughOpen = false;
   let walkthroughStep = 0;
@@ -104,7 +104,11 @@
     byId("lesson-progress").max = data.modules.length;
     byId("lesson-progress").value = completed;
     byId("tools").textContent = String(data.modules.length);
-    if (!data.modules.some((item) => item.id === active)) active = data.modules[0].id;
+    if (!data.modules.some((item) => item.id === active)) {
+      active = data.modules[0].id;
+      walkthroughOpen = false;
+      walkthroughStep = 0;
+    }
     renderTools();
     const module = data.modules.find((item) => item.id === active);
     byId("module-title").textContent = module.title;
@@ -156,7 +160,10 @@
           if (!module.writable) {
             const review = document.createElement("button");
             review.textContent = "Review this evidence";
-            review.addEventListener("click", () => void api({ action: "review-evidence", id: record.id }));
+            review.addEventListener(
+              "click",
+              () => void api({ action: "review-evidence", id: record.id }),
+            );
             container.append(review);
           }
           return container;
@@ -208,7 +215,11 @@
     byId("resolve-form").hidden = !data.canResolve || data.openIssues.length === 0;
     byId("resolution-note").value = "";
     const cases = data.openIssues;
-    choices("case-id", cases.map((record) => [record.id, record.title]), cases[0]?.id ?? "");
+    choices(
+      "case-id",
+      cases.map((record) => [record.id, record.title]),
+      cases[0]?.id ?? "",
+    );
     byId("open-cases").replaceChildren(
       ...cases.map((record) => {
         const row = document.createElement("article");
@@ -221,7 +232,8 @@
         return row;
       }),
     );
-    if (!cases.length) byId("open-cases").textContent = "No unresolved exceptions at this premises.";
+    if (!cases.length)
+      byId("open-cases").textContent = "No unresolved exceptions at this premises.";
   }
   function change() {
     if (!data) return;
@@ -311,7 +323,21 @@
       return '"' + text.replaceAll('"', '""') + '"';
     };
     const rows = [
-      ["Training only", "Business", "Premises", "Module", "Record", "Outcome", "Note", "Role", "Date", "Source ID", "Batch", "Quantity", "Temperature C"],
+      [
+        "Training only",
+        "Business",
+        "Premises",
+        "Module",
+        "Record",
+        "Outcome",
+        "Note",
+        "Role",
+        "Date",
+        "Source ID",
+        "Batch",
+        "Quantity",
+        "Temperature C",
+      ],
       ...data.records.map((record) => [
         "Fictional",
         record.business,

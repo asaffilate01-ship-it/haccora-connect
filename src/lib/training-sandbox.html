@@ -66,11 +66,18 @@
             <div>
               <p class="eyebrow">Haccora training academy</p>
               <h2 id="academy-title">Learn, watch, practise</h2>
-              <p>Choose a tool to see how it works, then complete a real saved practice exercise.</p>
+              <p>
+                Choose a tool to see how it works, then complete a real saved practice exercise.
+              </p>
             </div>
             <div class="progress-block">
               <strong id="progress-count">0 / 0</strong>
-              <progress id="lesson-progress" value="0" max="1" aria-label="Practice lessons completed"></progress>
+              <progress
+                id="lesson-progress"
+                value="0"
+                max="1"
+                aria-label="Practice lessons completed"
+              ></progress>
               <small>Progress for this role and premises</small>
             </div>
           </div>
@@ -91,7 +98,9 @@
             <div class="walkthrough">
               <div class="record-header">
                 <strong>How this works</strong>
-                <button id="watch-example" type="button" aria-expanded="false">Watch walkthrough</button>
+                <button id="watch-example" type="button" aria-expanded="false">
+                  Watch walkthrough
+                </button>
               </div>
               <div id="walkthrough" hidden>
                 <p id="walkthrough-step"></p>
@@ -108,16 +117,37 @@
               <div id="open-cases"></div>
               <form id="resolve-form" hidden>
                 <label>Selected case<select id="case-id" required></select></label>
-                <label>Investigation and resolution<textarea id="resolution-note" rows="3" maxlength="250" required></textarea></label>
+                <label
+                  >Investigation and resolution<textarea
+                    id="resolution-note"
+                    rows="3"
+                    maxlength="250"
+                    required
+                  ></textarea>
+                </label>
                 <button type="submit">Save linked resolution</button>
               </form>
             </div>
             <form id="record-form">
               <label>Practice record<input id="title" maxlength="100" required /></label
-              ><label id="reading-field" hidden>Fictional fridge temperature (°C)<input id="temperature" type="number" min="-50" max="100" step="0.1" /></label>
+              ><label id="reading-field" hidden
+                >Fictional fridge temperature (°C)<input
+                  id="temperature"
+                  type="number"
+                  min="-50"
+                  max="100"
+                  step="0.1"
+              /></label>
               <div id="batch-fields" class="batch-fields" hidden>
                 <label>Fictional batch reference<input id="batch" maxlength="40" /></label>
-                <label>Quantity (units)<input id="quantity" type="number" min="0.01" max="10000" step="0.01" /></label>
+                <label
+                  >Quantity (units)<input
+                    id="quantity"
+                    type="number"
+                    min="0.01"
+                    max="10000"
+                    step="0.01"
+                /></label>
               </div>
               <label
                 >Outcome<select id="result">

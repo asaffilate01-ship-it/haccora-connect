@@ -393,7 +393,8 @@ export function applySandboxAction(
           item.role === state.role &&
           item.module === record.module,
       )
-    ) return state;
+    )
+      return state;
     if (reviews.length >= 250) return null;
     return {
       ...state,
@@ -426,10 +427,11 @@ export function applySandboxAction(
   const module = sandboxModules.find((item) => item.id === input.module);
   const title = plainText(input.title, 100);
   const note = plainText(input.note, 250);
-  let result = input.result;
+  const requestedResult = input.result;
   if (!module || !title || !note || !canRecordSandbox(state.role, module.id)) return null;
   if (module.id === "actions") return null;
-  if (result !== "recorded" && result !== "review") return null;
+  if (requestedResult !== "recorded" && requestedResult !== "review") return null;
+  let result: "recorded" | "review" = requestedResult;
   let temperatureC: number | undefined;
   let batch: string | undefined;
   let quantity: number | undefined;
@@ -439,7 +441,8 @@ export function applySandboxAction(
       !Number.isFinite(input.temperatureC) ||
       input.temperatureC < -50 ||
       input.temperatureC > 100
-    ) return null;
+    )
+      return null;
     temperatureC = Math.round(input.temperatureC * 10) / 10;
     // A fictional fridge target for this exercise, not a statutory limit.
     if (temperatureC > 5) result = "review";
@@ -452,7 +455,8 @@ export function applySandboxAction(
       !Number.isFinite(input.quantity) ||
       input.quantity <= 0 ||
       input.quantity > 10000
-    ) return null;
+    )
+      return null;
     batch = reference;
     quantity = Math.round(input.quantity * 100) / 100;
     if (quantity <= 0) return null;

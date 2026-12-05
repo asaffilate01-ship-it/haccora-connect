@@ -99,17 +99,32 @@ test("temperature exceptions flow into corrective action resolution without losi
   const staff = { ...logged, role: "staff" };
   assert.equal(applySandboxAction(staff, { action: "resolve", id: source.id, note: "Done" }), null);
   const manager = { ...logged, role: "manager" };
-  const resolved = applySandboxAction(manager, { action: "resolve", id: source.id, note: "Investigated and rechecked" });
+  const resolved = applySandboxAction(manager, {
+    action: "resolve",
+    id: source.id,
+    note: "Investigated and rechecked",
+  });
   assert.equal(resolved.records.at(-1).sourceId, source.id);
   assert.ok(resolved.records.some((item) => item.id === source.id && item.result === "review"));
   assert.ok(!sandboxSnapshot(resolved).openIssues.some((item) => item.id === source.id));
-  assert.equal(applySandboxAction(resolved, { action: "resolve", id: source.id, note: "Again" }), null);
+  assert.equal(
+    applySandboxAction(resolved, { action: "resolve", id: source.id, note: "Again" }),
+    null,
+  );
   assert.ok(sandboxSnapshot(resolved).modules.find((item) => item.id === "actions").completed);
 });
 
 test("accepted deliveries create exactly one linked stock receipt and review holds stock", () => {
   const state = initialSandboxState();
-  const input = { action: "record", module: "goods-in", title: "Delivery", result: "recorded", note: "Accepted", batch: "BATCH-01", quantity: 12 };
+  const input = {
+    action: "record",
+    module: "goods-in",
+    title: "Delivery",
+    result: "recorded",
+    note: "Accepted",
+    batch: "BATCH-01",
+    quantity: 12,
+  };
   const received = applySandboxAction(state, input);
   assert.equal(received.records.length, state.records.length + 2);
   const [delivery, receipt] = received.records.slice(-2);
@@ -125,9 +140,18 @@ test("accepted deliveries create exactly one linked stock receipt and review hol
 
 test("each module has a guided example and read-only progress cannot mutate evidence", () => {
   const state = initialSandboxState();
-  assert.ok(sandboxSnapshot(state).modules.every((item) => item.lesson && item.explanation && item.example && item.next));
+  assert.ok(
+    sandboxSnapshot(state).modules.every(
+      (item) => item.lesson && item.explanation && item.example && item.next,
+    ),
+  );
   const inspector = { ...state, role: "inspector" };
-  const evidence = inspector.records.find((item) => item.business === inspector.business && item.site === inspector.site && item.module === "checks");
+  const evidence = inspector.records.find(
+    (item) =>
+      item.business === inspector.business &&
+      item.site === inspector.site &&
+      item.module === "checks",
+  );
   const reviewed = applySandboxAction(inspector, { action: "review-evidence", id: evidence.id });
   assert.deepEqual(reviewed.records, inspector.records);
   assert.ok(sandboxSnapshot(reviewed).modules.find((item) => item.id === "checks").completed);

@@ -1,0 +1,100 @@
+import { readFile } from "node:fs/promises";
+import { expect, test } from "@playwright/test";
+import {
+  applySandboxAction,
+  initialSandboxState,
+  sandboxSnapshot,
+} from "../../src/lib/training-sandbox-model";
+
+test("academy demonstrates linked food-safety workflows at every device size", async ({ page }) => {
+  // Intercept the exact origin: no production requests, credentials or database writes.
+  const origin = "https://haccora.co.uk";
+  const assets = new Map([
+    ["/training", ["training-sandbox.html", "text/html"]],
+    ["/training-sandbox.js", ["training-sandbox.js", "text/javascript"]],
+    ["/training-sandbox.css", ["training-sandbox.css", "text/css"]],
+  ]);
+  let state = initialSandboxState();
+  let signedIn = false;
+  let revision = 0;
+  await page.route(origin + "/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const asset = assets.get(path);
+    if (asset) {
+      await route.fulfill({
+        contentType: asset[1],
+        body: await readFile("src/lib/" + asset[0], "utf8"),
+      });
+      return;
+    }
+    if (path !== "/api/training-sandbox") {
+      await route.fulfill({ status: 404, body: "" });
+      return;
+    }
+    const input = route.request().postDataJSON();
+    if (input.action === "login" && input.code === "local-test-code-only") {
+      signedIn = true;
+    } else if (!signedIn) {
+      await route.fulfill({ status: 401, json: { error: "Enter the demo access code" } });
+      return;
+    } else if (input.action !== "load") {
+      const next = applySandboxAction(state, input);
+      if (!next || input.revision !== revision) {
+        await route.fulfill({ status: 400, json: { error: "Invalid practice action" } });
+        return;
+      }
+      state = next;
+      revision++;
+    }
+    await route.fulfill({ json: { snapshot: { ...sandboxSnapshot(state), revision } } });
+  });
+
+  await page.goto(origin + "/training?lesson=temperature");
+  await page.getByLabel("Training access code").fill("local-test-code-only");
+  await page.getByRole("button", { name: "Open practice workspace" }).click();
+  await expect(page.locator("#module-title")).toHaveText("Temperatures");
+  await page.getByRole("button", { name: "Watch walkthrough" }).click();
+  await expect(page.locator("#walk-count")).toHaveText("Step 1 of 3");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.locator("#walk-count")).toHaveText("Step 2 of 3");
+  await page.getByRole("button", { name: "Load sample into practice form" }).click();
+  await expect(page.locator("#temperature")).toHaveValue("8");
+  await page.locator("#title").fill("Test fridge exception");
+  await page.getByRole("button", { name: "Save practice record" }).click();
+  await expect(page.locator("#records")).toContainText("Test fridge exception · review");
+  await expect(page.locator("#progress-count")).toHaveText(/1 \/ /);
+
+  await page.locator("#role").selectOption("manager");
+  await expect(page.locator("#scope")).toContainText("manager");
+  await page.getByRole("button", { name: "Corrective actions", exact: true }).click();
+  await expect(page.locator("#open-cases")).toContainText("Test fridge exception");
+  const source = state.records.find((record) => record.title === "Test fridge exception")!;
+  await page.locator("#case-id").selectOption(source.id);
+  await page.locator("#resolution-note").fill("Investigated and rechecked the fictional fridge.");
+  await page.getByRole("button", { name: "Save linked resolution" }).click();
+  await expect(page.locator("#records")).toContainText("Resolved: Test fridge exception");
+  await expect(page.locator("#open-cases")).not.toContainText("Test fridge exception");
+
+  await page.getByRole("button", { name: "Goods in", exact: true }).click();
+  await page.locator("#title").fill("Training delivery");
+  await page.locator("#batch").fill("TRAIN-001");
+  await page.locator("#quantity").fill("12");
+  await page.locator("#note").fill("Accepted fictional delivery");
+  await page.getByRole("button", { name: "Save practice record" }).click();
+  await expect(page.locator("#records")).toContainText("Training delivery · recorded");
+  await page.getByRole("button", { name: "Stock", exact: true }).click();
+  await expect(page.locator("#records")).toContainText("Received: Training delivery");
+  await expect(page.locator("#records")).toContainText("TRAIN-001");
+
+  await page.locator("#role").selectOption("inspector");
+  await expect(page.locator("#scope")).toContainText("inspector");
+  await page.getByRole("button", { name: "Temperatures", exact: true }).click();
+  await expect(page.locator("#record-form")).toBeHidden();
+  await page.getByRole("button", { name: "Review this evidence" }).first().click();
+  await expect(page.locator("#progress-count")).toHaveText(/1 \/ /);
+  const layout = await page.locator("html").evaluate((element) => ({
+    client: element.clientWidth,
+    scroll: element.scrollWidth,
+  }));
+  expect(layout.scroll).toBeLessThanOrEqual(layout.client + 1);
+});
