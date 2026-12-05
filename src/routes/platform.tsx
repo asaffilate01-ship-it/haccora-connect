@@ -619,7 +619,7 @@ function PlatformOperations() {
 
         <nav
           aria-label="Platform dashboard sections"
-          className="flex gap-2 overflow-x-auto rounded-2xl border border-border bg-card p-2"
+          className="grid grid-cols-2 gap-2 rounded-2xl border border-border bg-card p-2 sm:grid-cols-3 xl:flex xl:flex-wrap"
         >
           {platformSections.map((section) => (
             <button
@@ -627,7 +627,7 @@ function PlatformOperations() {
               type="button"
               aria-current={activeSection === section.key ? "page" : undefined}
               onClick={() => setActiveSection(section.key)}
-              className={`min-h-10 shrink-0 rounded-xl px-4 text-sm font-bold transition ${
+              className={`min-h-11 min-w-0 rounded-xl px-3 py-2 text-sm font-bold transition xl:flex-1 ${
                 activeSection === section.key
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:bg-secondary hover:text-foreground"
