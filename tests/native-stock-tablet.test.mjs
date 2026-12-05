@@ -13,7 +13,7 @@ test("native stock uses the same validated evidence contract as web", () => {
   assert.match(native, /verifyStockPage\(/);
   assert.match(native, /useFocusedEvidence\(load\)/);
   assert.match(native, /rows.length !== expected/);
-  assert.match(native, /No stock totals are available/);
+  assert.match(native, /No\s+stock totals are available/);
   assert.doesNotMatch(native, /\.insert\(|\.update\(|\.delete\(|enqueue\(/);
 });
 
