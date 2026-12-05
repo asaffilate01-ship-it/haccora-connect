@@ -265,6 +265,12 @@ type Evidence = {
   scanId?: string;
   deviceAt?: string;
   geo?: DeviceLocation;
+  attachment?: {
+    id: string;
+    mime: string;
+    bytes: number;
+    sha256: string;
+  };
 };
 type LessonReview = { business: string; site: string; role: SandboxRole; module: SandboxModule };
 export type SandboxState = {
