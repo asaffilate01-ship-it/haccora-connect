@@ -32,8 +32,7 @@ export function getNativeDemoRoleOptions() {
   return scenarios
     .filter(
       (scenario) =>
-        scenario.id !== "new-business" ||
-        process.env.EXPO_PUBLIC_DEMO_TRAINING_CUSTOM === "true",
+        scenario.id !== "new-business" || process.env.EXPO_PUBLIC_DEMO_TRAINING_CUSTOM === "true",
     )
     .flatMap((scenario) =>
       roles.map((role) => ({
