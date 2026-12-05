@@ -279,7 +279,9 @@ function SiteTemperature() {
           </div>
         ) : loadError ? null : rows.length === 0 ? (
           <div className="p-10 text-center text-sm text-muted-foreground">
-            {"No readings yet. Log the first one above."}
+            {canWrite && locationId
+              ? "No readings yet. Log the first one above."
+              : "No visible readings for your granted access."}
           </div>
         ) : (
           <ul className="divide-y divide-border">
