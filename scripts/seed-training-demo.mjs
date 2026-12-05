@@ -90,7 +90,9 @@ for (const user of allAccounts) {
 }
 
 if (process.argv.includes("--preflight-only")) {
-  process.stdout.write("Independent training project and fixture allowlists verified. No writes.\n");
+  process.stdout.write(
+    "Independent training project and fixture allowlists verified. No writes.\n",
+  );
   process.exit(0);
 }
 
