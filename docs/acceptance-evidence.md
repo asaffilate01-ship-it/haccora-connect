@@ -41,22 +41,21 @@ The verifier does not mutate subscription, service or credit-control state. It a
 
 The protected staging rehearsal now requires a signed-in browser journey with the provisioned demo roles. It also walks every owner navigation destination on desktop, mobile and tablet viewports. The separate authenticated and owner-module gates must both pass before the evidence manifest marks the web pilot ready. The route tour is read-only; it checks routing, visible content, account scope, viewport overflow and JavaScript runtime exceptions. It does not prove every form mutation, external provider, physical device or business-specific food-safety decision. Retain the existing persistence, RLS and provider acceptance evidence as well.
 
-
 ## Private demo access and operational review
 
 Use the [Haccora UK application sign-in](https://app.haccora.co.uk/login). The default identity mapping in `scripts/demo-client-config.mjs` is:
 
-| Role | Default test email | Entry route |
-| --- | --- | --- |
-| Platform owner | saas-owner@example.test | /platform |
-| Platform support | saas-support@example.test | /platform |
-| Platform auditor | saas-auditor@example.test | /platform |
-| Tenant owner | tenant-admin@example.test | /app |
-| Location manager | manager@example.test | /app |
-| Chef | chef@example.test | /app |
-| Staff | staff@example.test | /app |
-| Inspector | inspector@example.test | /app/inspection |
-| Isolation owner | isolation-owner@example.test | /app |
+| Role             | Default test email           | Entry route     |
+| ---------------- | ---------------------------- | --------------- |
+| Platform owner   | saas-owner@example.test      | /platform       |
+| Platform support | saas-support@example.test    | /platform       |
+| Platform auditor | saas-auditor@example.test    | /platform       |
+| Tenant owner     | tenant-admin@example.test    | /app            |
+| Location manager | manager@example.test         | /app            |
+| Chef             | chef@example.test            | /app            |
+| Staff            | staff@example.test           | /app            |
+| Inspector        | inspector@example.test       | /app/inspection |
+| Isolation owner  | isolation-owner@example.test | /app            |
 
 The demo domain and tenant-owner email can be overridden in private demo configuration. These are identity definitions, not proof that the accounts exist in the deployed authentication project. The seeded inspector grant has a 30-day validity window; review access expiry before assuming a login or evidence screen is broken. Never publish passwords, session tokens, service keys, or a privileged universal demo login. Platform operators must be restricted to a verified designated test environment and their governed writes require MFA. Do not run demo seeding against production.
 
