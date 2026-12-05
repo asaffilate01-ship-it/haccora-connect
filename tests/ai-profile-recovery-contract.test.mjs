@@ -11,7 +11,9 @@ const profile = await readFile(
 test("AI refreshes do not overlap or replace a newer review", () => {
   assert.match(ai, /readingRun\.current === id/);
   assert.match(ai, /currentRunId\.current !== id/);
-  assert.match(ai, /if \(readingRun\.current === id\) readingRun\.current = ""/);
+  assert.match(ai, /request !== runRequest\.current/);
+  assert.match(ai, /readingRun\.current === id && request === runRequest\.current/);
+  assert.match(ai, /readingRun\.current = ""/);
   assert.match(ai, /setRefreshError\(""\)/);
   assert.match(ai, /void readRun\(id\)/);
   assert.match(ai, /maxLength=\{3000\}/);
