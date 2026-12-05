@@ -140,9 +140,15 @@ test("sandbox rejects cross-origin and unauthenticated traffic before reading th
   assert.equal((await call(handle, { action: "load" })).status, 401);
   assert.equal((await call(handle, { action: "unknown" })).status, 400);
   assert.equal((await call(handle, { action: "login", code: "short" })).status, 401);
-  assert.equal((await call(handle, { action: "login", code }, "", "https://example.invalid")).status, 403);
+  assert.equal(
+    (await call(handle, { action: "login", code }, "", "https://example.invalid")).status,
+    403,
+  );
   assert.equal(fixture.calls(), 0);
-  assert.equal((await call(handle, { action: "login", code: "wrong-private-test-code" })).status, 401);
+  assert.equal(
+    (await call(handle, { action: "login", code: "wrong-private-test-code" })).status,
+    401,
+  );
   assert.equal(fixture.tables.training_sandbox_sessions.length, 0);
 });
 
@@ -164,7 +170,10 @@ test("actual API handler uses isolated expiring sessions and rejects stale chang
   );
   assert.equal(added.status, 200);
   assert.equal(added.body.snapshot.businesses.length, 7);
-  assert.equal((await call(handle, { action: "load" }, b.cookie)).body.snapshot.businesses.length, 6);
+  assert.equal(
+    (await call(handle, { action: "load" }, b.cookie)).body.snapshot.businesses.length,
+    6,
+  );
   const stale = await call(handle, { action: "reset", revision: 0 }, a.cookie);
   assert.equal(stale.status, 409);
   const out = await call(handle, { action: "logout" }, a.cookie);
