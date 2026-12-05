@@ -10,7 +10,7 @@ const DESCRIPTION =
   "Ask a question, book a walkthrough or get help moving your paper diary to Haccora. Our UK team replies on working days.";
 
 export const Route = createFileRoute("/contact")({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (search: Record<string, unknown>): { franchiseSites?: number } => ({
     franchiseSites: franchiseLocationCount(search.franchiseSites) ?? undefined,
   }),
   head: () => ({
