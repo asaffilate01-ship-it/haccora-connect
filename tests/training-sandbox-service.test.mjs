@@ -327,7 +327,10 @@ test("hosted acceptance runner checks the real handler contract without producti
   const request = async (url, init) => {
     const pathname = new URL(url).pathname;
     if (pathname === "/health.json") {
-      return Response.json({ release: releaseSha }, { headers: { "x-haccora-release": releaseSha } });
+      return Response.json(
+        { release: releaseSha },
+        { headers: { "x-haccora-release": releaseSha } },
+      );
     }
     if (pathname === "/training") return new Response('<form id="login-form"></form>');
     assert.equal(pathname, "/api/training-sandbox");
