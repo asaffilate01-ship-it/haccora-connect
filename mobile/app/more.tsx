@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import {
   BellRing,
   Boxes,
+  Building2,
   BookOpenCheck,
   CreditCard,
   ChevronRight,
@@ -68,6 +69,7 @@ const groups: readonly Group[] = [
       ["Evidence library", "/documents", ALL_WORKSPACE_ROLES, FileArchive],
       ["Corrective actions", "/actions", ALL_TENANT_ROLES, BellRing],
       ["Compliance coach", "/coach", ["owner", "manager"], Lightbulb],
+      ["Business network", "/business-network", ["owner"], Building2],
       ["Billing & subscription", "/billing", ["owner"], CreditCard],
       ["Sync recovery", "/sync", ALL_WORKSPACE_ROLES, RefreshCw],
       ["Alerts & security", "/settings", ALL_WORKSPACE_ROLES, ShieldCheck],
