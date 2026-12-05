@@ -4,9 +4,17 @@ on:
   workflow_dispatch:
     inputs:
       confirm_project_ref:
-        description: Enter the production Supabase project ref to authorize this deployment
+        description: Enter the production Supabase project ref to authorize this operation
         required: true
         type: string
+      mode:
+        description: Inspect migration history or deploy a verified direct Supabase project
+        required: true
+        default: verify-only
+        type: choice
+        options:
+          - verify-only
+          - deploy
 
 permissions:
   contents: read
@@ -17,6 +25,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -24,6 +33,7 @@ jobs:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.PRODUCTION_SUPABASE_DB_PASSWORD }}
       PRODUCTION_PROJECT_REF: ${{ vars.PRODUCTION_SUPABASE_PROJECT_REF }}
+      PRODUCTION_DATABASE_MANAGER: ${{ vars.PRODUCTION_DATABASE_MANAGER }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -41,6 +51,10 @@ jobs:
         run: |
           test -n "$PRODUCTION_PROJECT_REF"
           test "$CONFIRMED_PROJECT_REF" = "$PRODUCTION_PROJECT_REF"
+          if [ "$PRODUCTION_DATABASE_MANAGER" != "direct-supabase" ]; then
+            echo "Direct CLI deployment is not authorised. For Lovable Cloud use managed migration reconciliation."
+            exit 1
+          fi
           test -n "$SUPABASE_ACCESS_TOKEN"
           test -n "$SUPABASE_DB_PASSWORD"
           test "$(sed -n 's/^project_id = "\([^"]*\)"/\1/p' supabase/config.toml)" = "$PRODUCTION_PROJECT_REF"
@@ -55,6 +69,7 @@ jobs:
           --password "$SUPABASE_DB_PASSWORD"
 
       - name: Verify Omniqora bridge runtime secrets
+        if: inputs.mode == 'deploy'
         run: |
           set -euo pipefail
           mkdir -p production-release-evidence
@@ -72,13 +87,22 @@ jobs:
           supabase migration list --linked --password "$SUPABASE_DB_PASSWORD" \
             > production-release-evidence/production-migration-list-before.txt
 
+      - name: Reject divergent migration history before any deployment
+        env:
+          MIGRATION_LIST_FILE: production-release-evidence/production-migration-list-before.txt
+          HACCORA_EVIDENCE_DIR: production-release-evidence
+        run: node scripts/plan-production-migrations.mjs
+
       - name: Preview forward-only migration plan
+        if: inputs.mode == 'deploy'
         run: supabase db push --dry-run --linked --password "$SUPABASE_DB_PASSWORD"
 
       - name: Apply forward-only migrations
-        run: supabase db push --linked --include-all --password "$SUPABASE_DB_PASSWORD"
+        if: inputs.mode == 'deploy'
+        run: supabase db push --linked --password "$SUPABASE_DB_PASSWORD"
 
       - name: Reconcile and archive applied migration ledger
+        if: inputs.mode == 'deploy'
         env:
           HACCORA_EVIDENCE_DIR: production-release-evidence
           MIGRATION_LIST_FILE: production-release-evidence/production-migration-list.txt
@@ -89,9 +113,11 @@ jobs:
           node scripts/verify-remote-migration-ledger.mjs
 
       - name: Deploy every Edge Function
+        if: inputs.mode == 'deploy'
         run: supabase functions deploy --project-ref "$PRODUCTION_PROJECT_REF"
 
       - name: Inventory deployed Edge Functions
+        if: inputs.mode == 'deploy'
         run: |
           supabase functions list --project-ref "$PRODUCTION_PROJECT_REF" \
             > production-release-evidence/functions-list.txt
