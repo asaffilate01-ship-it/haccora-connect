@@ -9,24 +9,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Verify DNS and HTTPS
+      - name: Verify the practice entry and existing site
         run: |
-          set +e
-          for host in demo.haccora.co.uk haccora.co.uk; do
-            echo "HOST=$host"
-            getent ahostsv4 "$host" | head -3
-            if [ "$host" = demo.haccora.co.uk ]; then
-              path=/login
-            else
-              path=/health.json
-            fi
-            status=$(curl --proto '=https' --max-time 20 -sS -D /tmp/haccora-headers -o /tmp/haccora-body -w '%{http_code}' "https://$host$path")
+          for url in https://demo.haccora.co.uk/login https://demo.haccora.co.uk/training https://haccora.co.uk/training https://haccora.co.uk/login https://haccora.co.uk/health.json; do
+            echo "URL=$url"
+            status=$(curl --proto '=https' --max-time 20 -sS -D /tmp/haccora-headers -o /tmp/haccora-body -w '%{http_code}' "$url" || true)
             echo "HTTP_STATUS=$status"
             grep -iE '^(x-haccora-release|content-type|location|cache-control):' /tmp/haccora-headers | head -10
             if grep -q 'Open practice workspace' /tmp/haccora-body; then echo 'DEMO_UI_PRESENT=true'; else echo 'DEMO_UI_PRESENT=false'; fi
           done
-      - name: Verify the demo API denies unauthenticated access
+      - name: Verify demo assets and authorization boundary
         run: |
-          status=$(curl --proto '=https' --max-time 20 -sS -o /tmp/demo-result -w '%{http_code}' -X POST -H 'Origin: https://demo.haccora.co.uk' -H 'Content-Type: application/json' --data '{"action":"load"}' https://demo.haccora.co.uk/api/training-sandbox || true)
-          echo "DEMO_API_STATUS=$status"
-          if grep -q 'Enter the demo access code' /tmp/demo-result; then echo 'DEMO_API_AUTH_REQUIRED=true'; fi
+          for path in /training-sandbox.js /training-sandbox.css; do
+            status=$(curl --proto '=https' --max-time 15 -sS -o /dev/null -w '%{http_code}' "https://haccora.co.uk$path" || true)
+            echo "ASSET=$path HTTP_STATUS=$status"
+          done
+          for origin in https://haccora.co.uk https://example.invalid; do
+            status=$(curl --proto '=https' --max-time 20 -sS -o /tmp/demo-result -w '%{http_code}' -X POST -H "Origin: $origin" -H 'Content-Type: application/json' --data '{"action":"load"}' https://haccora.co.uk/api/training-sandbox || true)
+            echo "DEMO_ORIGIN=$origin DEMO_API_STATUS=$status"
+            if grep -q 'Enter the demo access code' /tmp/demo-result; then echo 'DEMO_API_AUTH_REQUIRED=true'; fi
+          done
