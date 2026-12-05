@@ -4,7 +4,7 @@ import vm from "node:vm";
 import { test } from "node:test";
 import ts from "typescript";
 
-function moduleAt(path, require) {
+function moduleAt(path, require, env = {}) {
   const exports = {};
   const source = readFileSync(new URL("../" + path, import.meta.url), "utf8");
   const code = ts.transpileModule(source, {
@@ -14,7 +14,7 @@ function moduleAt(path, require) {
       jsx: ts.JsxEmit.ReactJSX,
     },
   }).outputText;
-  vm.runInNewContext(code, { exports, require, console });
+  vm.runInNewContext(code, { exports, require, console, process: { env } });
   return exports;
 }
 const cache = moduleAt("mobile/lib/workspace-cache.ts", () => ({}));
@@ -47,6 +47,8 @@ function harness(
     brokenStorage = false,
     screenSession = { session: null },
     demoRoles = [],
+    training = false,
+    signOut = async () => ({ error: null }),
   } = {},
 ) {
   const states = [],
@@ -85,8 +87,10 @@ function harness(
         return { data: { subscription: { unsubscribe() {} } } };
       },
       signInWithPassword: signIn,
+      signOut,
     },
   };
+  const trainingAccess = moduleAt("mobile/lib/training-access.ts", () => ({}));
   const jsx = (type, props) => ({ type, props });
   const required = (name) => {
     if (name === "react") return react;
@@ -98,6 +102,7 @@ function harness(
       return {
         colours: { line: "#ddd", ink: "#111", muted: "#666", brand: "#b00", brandSoft: "#fee" },
       };
+    if (name === "@/lib/training-access") return trainingAccess;
     if (name === "@/lib/native-demo-role-options") {
       return { getNativeDemoRoleOptions: () => demoRoles };
     }
@@ -140,7 +145,9 @@ function harness(
       };
     return {};
   };
-  const mod = moduleAt(path, required);
+  const mod = moduleAt(path, required, {
+    EXPO_PUBLIC_DEMO_TRAINING_ENABLED: training ? "true" : "false",
+  });
   const component = mod.SessionProvider ?? mod.default;
   const render = () => {
     cursor = 0;
@@ -335,6 +342,7 @@ test("native demo selection fills the chosen identity and clears previous passwo
 
 test("native training business switches clear the previous role and code", () => {
   const h = harness("mobile/app/login.tsx", {
+    training: true,
     demoRoles: [
       {
         id: "one:owner",
@@ -369,11 +377,17 @@ test("native training business switches clear the previous role and code", () =>
       (node) => node.props?.accessibilityRole === "radio" && text(node).includes("Business owner"),
     )
     .props.onPress();
-  assert.equal(inputs()[0].props.value, "one@example.test");
-  inputs()[1].props.onChangeText("temporary-code");
+  assert.equal(inputs().length, 1);
+  assert.equal(inputs()[0].props.accessibilityLabel, "Demo access code");
+  inputs()[0].props.onChangeText("temporary-code");
   selectBusiness("Business two");
+  assert.equal(inputs().length, 1);
   assert.equal(inputs()[0].props.value, "");
-  assert.equal(inputs()[1].props.value, "");
+  assert.equal(
+    nodes(h.render()).find((node) => node.props?.accessibilityState?.busy !== undefined).props
+      .disabled,
+    true,
+  );
   assert.doesNotMatch(text(h.render()), /Business owner/);
   assert.match(text(h.render()), /Team member/);
   h.cleanup();
@@ -428,5 +442,54 @@ test("UK native onboarding cannot offer revoked self-service creation", () => {
     readFileSync(new URL("../mobile/app/onboarding.tsx", import.meta.url), "utf8"),
     /bootstrap_my_organization/,
   );
+  h.cleanup();
+});
+
+test("native training rejects an authenticated identity that does not match the selected role", async () => {
+  let calls = 0;
+  let signouts = 0;
+  const h = harness("mobile/app/login.tsx", {
+    training: true,
+    demoRoles: [
+      {
+        id: "one:owner",
+        label: "Business owner",
+        description: "Owner",
+        email: "one@example.test",
+        group: "Business one",
+        training: true,
+      },
+    ],
+    signIn: async (input) => {
+      calls++;
+      assert.equal(input.email, "one@example.test");
+      return {
+        data: { user: { id: "actor", email: input.email, app_metadata: {} } },
+        error: null,
+      };
+    },
+    signOut: async () => {
+      signouts++;
+      return { error: null };
+    },
+  });
+  nodes(h.render())
+    .find((node) => node.props?.accessibilityLabel === "Select training business")
+    .props.onPress();
+  nodes(h.render())
+    .find((node) => node.props?.accessibilityRole === "radio")
+    .props.onPress();
+  nodes(h.render())
+    .find((node) => node.props?.accessibilityRole === "radio")
+    .props.onPress();
+  const inputs = nodes(h.render()).filter((node) => node.type === "TextInput");
+  assert.equal(inputs.length, 1);
+  inputs[0].props.onChangeText("fictional-private-code");
+  await nodes(h.render())
+    .find((node) => node.props?.accessibilityState?.busy !== undefined)
+    .props.onPress();
+  assert.equal(calls, 1);
+  assert.equal(signouts, 1);
+  assert.match(text(h.render()), /Sign in failed/);
   h.cleanup();
 });
