@@ -3,65 +3,49 @@
     "id": "dark-kitchen",
     "name": "Cloudline Kitchens",
     "type": "Dark kitchen",
-    "sites": [
-      "Delivery kitchen"
-    ],
+    "sites": ["Delivery kitchen"],
     "slot": 1
   },
   {
     "id": "multi-branch",
     "name": "Market & Mill",
     "type": "Multi-branch",
-    "sites": [
-      "City centre",
-      "Riverside",
-      "Station"
-    ],
+    "sites": ["City centre", "Riverside", "Station"],
     "slot": 2
   },
   {
     "id": "franchise",
     "name": "Ember & Grain",
     "type": "Franchise headquarters",
-    "sites": [
-      "Flagship kitchen"
-    ],
+    "sites": ["Flagship kitchen"],
     "slot": 3
   },
   {
     "id": "food-cart",
     "name": "Street Spoon",
     "type": "Food cart",
-    "sites": [
-      "Mobile food cart"
-    ],
+    "sites": ["Mobile food cart"],
     "slot": 4
   },
   {
     "id": "restaurant",
     "name": "The Juniper Table",
     "type": "Single restaurant",
-    "sites": [
-      "Restaurant kitchen"
-    ],
+    "sites": ["Restaurant kitchen"],
     "slot": 5
   },
   {
     "id": "franchise-partner",
     "name": "Ember & Grain Partner",
     "type": "Franchise partner",
-    "sites": [
-      "Partner kitchen"
-    ],
+    "sites": ["Partner kitchen"],
     "slot": 6
   },
   {
     "id": "new-business",
     "name": "Your added business",
     "type": "Additional training business",
-    "sites": [
-      "First premises"
-    ],
+    "sites": ["First premises"],
     "slot": 7
   }
 ]
