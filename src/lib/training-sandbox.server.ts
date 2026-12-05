@@ -110,7 +110,11 @@ export async function handleTrainingSandbox(request: Request) {
       state,
     });
     if (result.error) return json({ error: "Training service unavailable" }, 503);
-    return json({ snapshot: { ...sandboxSnapshot(state), revision: 0 } }, 200, sessionCookie(token));
+    return json(
+      { snapshot: { ...sandboxSnapshot(state), revision: 0 } },
+      200,
+      sessionCookie(token),
+    );
   }
   const cookie = request.headers.get("Cookie") ?? "";
   const token = cookie
