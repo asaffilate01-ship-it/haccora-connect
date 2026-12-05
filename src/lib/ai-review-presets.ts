@@ -139,7 +139,10 @@ export type AiReviewHistory = {
 };
 
 /** Metadata is not live provider status. Never render arbitrary response fields. */
-export function parseAiReviewHistory(value: unknown): AiReviewHistory {
+export function parseAiReviewHistory(
+  value: unknown,
+  scope: { organizationId: string; userId: string },
+): AiReviewHistory {
   const record = (input: unknown): Record<string, unknown> => {
     if (!input || typeof input !== "object" || Array.isArray(input)) {
       throw new Error("Invalid saved review metadata");
@@ -153,7 +156,14 @@ export function parseAiReviewHistory(value: unknown): AiReviewHistory {
     }
     return input;
   };
-  if (root.ok !== true || root.scope !== "actor_visible_organization") {
+  if (
+    !scope.organizationId ||
+    !scope.userId ||
+    root.ok !== true ||
+    root.scope !== "actor_visible_organization" ||
+    root.organizationId !== scope.organizationId ||
+    root.requestedBy !== scope.userId
+  ) {
     throw new Error("Review scope unavailable");
   }
   const unresolvedCount = count(root.unresolvedCount);
