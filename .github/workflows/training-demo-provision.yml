@@ -1,0 +1,64 @@
+name: Protected training demo provisioning
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Verify existing training accounts, or provision the isolated project
+        required: true
+        default: verify-only
+        type: choice
+        options:
+          - verify-only
+          - provision
+      include_additional_business:
+        description: Provision the reserved blank sixth business
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: haccora-training-provision
+  cancel-in-progress: false
+
+jobs:
+  training:
+    if: github.ref == 'refs/heads/main'
+    environment: training
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      HACCORA_ENV: training
+      SUPABASE_URL: ${{ vars.TRAINING_SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ vars.TRAINING_SUPABASE_PUBLISHABLE_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.TRAINING_SUPABASE_SERVICE_ROLE_KEY }}
+      DEMO_ALLOWED_SUPABASE_URL: ${{ vars.TRAINING_SUPABASE_URL }}
+      DEMO_PRODUCTION_PROJECT_REF: ${{ vars.PRODUCTION_SUPABASE_PROJECT_REF }}
+      DEMO_SEED_CONFIRM: ${{ vars.DEMO_SEED_CONFIRM }}
+      DEMO_TRAINING_CONFIRM: ${{ vars.DEMO_TRAINING_CONFIRM }}
+      DEMO_EMAIL_DOMAIN: ${{ vars.DEMO_EMAIL_DOMAIN }}
+      DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+      DEMO_TRAINING_CODE: ${{ secrets.DEMO_TRAINING_CODE }}
+      DEMO_TRAINING_NEW_BUSINESS: ${{ inputs.include_additional_business && 'Your added business' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Prove independent project and known fixtures before any write
+        run: node scripts/seed-training-demo.mjs --preflight-only
+      - name: Provision protected base demonstration identities
+        if: inputs.mode == 'provision'
+        run: npm run demo:seed
+      - name: Provision training businesses and real tenant roles
+        if: inputs.mode == 'provision'
+        run: npm run demo:training
+      - name: Verify training authentication and tenant isolation
+        run: npm run demo:training:verify

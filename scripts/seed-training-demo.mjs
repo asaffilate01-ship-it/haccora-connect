@@ -2,7 +2,9 @@ import { createClient } from "@supabase/supabase-js";
 import { createHash, randomUUID } from "node:crypto";
 import {
   DEMO_ORGANIZATION_ID,
+  DEMO_ORGANIZATION_SLUG,
   ISOLATION_ORGANIZATION_ID,
+  ISOLATION_ORGANIZATION_SLUG,
   demoEmails,
 } from "./demo-client-config.mjs";
 import {
@@ -23,10 +25,10 @@ const scenarios = selectedScenarios(process.env.DEMO_TRAINING_NEW_BUSINESS);
 const now = new Date();
 const isoDaysFromNow = (days) => new Date(now.getTime() + days * 86400000).toISOString();
 const dateDaysFromNow = (days) => isoDaysFromNow(days).slice(0, 10);
-const allowed = new Set([
-  DEMO_ORGANIZATION_ID,
-  ISOLATION_ORGANIZATION_ID,
-  ...trainingScenarios.map((scenario) => trainingId(scenario.slot, 1)),
+const allowed = new Map([
+  [DEMO_ORGANIZATION_ID, DEMO_ORGANIZATION_SLUG],
+  [ISOLATION_ORGANIZATION_ID, ISOLATION_ORGANIZATION_SLUG],
+  ...trainingScenarios.map((scenario) => [trainingId(scenario.slot, 1), `training-${scenario.id}`]),
 ]);
 
 function check(result, operation) {
@@ -50,8 +52,7 @@ for (let offset = 0; ; offset += 500) {
   );
   for (const row of rows) {
     if (!allowed.has(row.id)) throw new Error("Unexpected organisation in training project.");
-    const scenario = trainingScenarios.find((item) => trainingId(item.slot, 1) === row.id);
-    if (scenario && row.slug !== `training-${scenario.id}`) {
+    if (row.slug !== allowed.get(row.id)) {
       throw new Error("Training organisation ID is already in use.");
     }
   }
@@ -59,11 +60,42 @@ for (let offset = 0; ; offset += 500) {
 }
 
 const accounts = new Map();
+const allAccounts = [];
 for (let page = 1; ; page += 1) {
   const data = check(await admin.auth.admin.listUsers({ page, perPage: 100 }), "List identities");
-  for (const user of data.users) if (user.email) accounts.set(user.email.toLowerCase(), user);
+  for (const user of data.users) {
+    allAccounts.push(user);
+    if (user.email) accounts.set(user.email.toLowerCase(), user);
+  }
   if (data.users.length < 100) break;
 }
+const legacyRevoked = new Set([
+  "d0000000-0000-4000-8000-000000000101",
+  "d0000000-0000-4000-8000-000000000102",
+]);
+const expected = new Set(
+  [
+    ...Object.values(demoEmails()),
+    ...trainingScenarios.flatMap((scenario) =>
+      trainingRoles.map((role) => trainingEmail(scenario, role, domain)),
+    ),
+  ].map((email) => email.toLowerCase()),
+);
+for (const user of allAccounts) {
+  const legacy = legacyRevoked.has(user.id) && user.user_metadata?.haccora_demo_revoked === true;
+  if (legacy) continue;
+  if (!expected.has(user.email?.toLowerCase()) || user.app_metadata?.haccora_demo_seed !== true) {
+    throw new Error("Unexpected authentication identity in training project.");
+  }
+}
+
+if (process.argv.includes("--preflight-only")) {
+  process.stdout.write(
+    "Independent training project and fixture allowlists verified. No writes.\n",
+  );
+  process.exit(0);
+}
+
 const platform = accounts.get(demoEmails().platformOwner.toLowerCase());
 if (
   platform?.app_metadata?.haccora_demo_seed !== true ||
