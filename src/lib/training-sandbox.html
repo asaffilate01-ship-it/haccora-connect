@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#101d2c">
+<title>Haccora | Training workspace</title>
+<link rel="stylesheet" href="/training-sandbox.css">
+<script src="/training-sandbox.js" defer></script>
+</head>
+<body>
+<header class="top"><div><strong>HACCORA</strong><span>Practice workspace · UK</span></div><button id="signout" hidden>End session</button></header>
+<main id="main">
+<section id="login" class="entry">
+<p class="eyebrow">Food safety training</p>
+<h1>Explore Haccora with confidence.</h1>
+<p>One private access code. Five fictional business formats, a franchise partner and your own practice business. Choose a role without entering real customer data.</p>
+<form id="login-form">
+<label for="code">Training access code</label>
+<input id="code" type="password" autocomplete="off" minlength="16" maxlength="128" required>
+<button type="submit">Open practice workspace</button>
+</form>
+<p class="small">This is a simulated operational workspace, not the production app. No real payments, messages, customer records or administrator access.</p>
+</section>
+<section id="workspace" hidden>
+<div class="context"><div><p class="eyebrow">Your practice session</p><h1 id="company"></h1><p id="scope"></p></div><button id="reset">Reset practice session</button></div>
+<div class="selectors"><label>Business<select id="business"></select></label><label>Premises<select id="site"></select></label><label>Role<select id="role"></select></label></div>
+<div id="add-panel" class="card" hidden><h2>Set up an additional business</h2><form id="add-form"><label>Fictional business name<input id="new-name" maxlength="80" required></label><label>First premises<input id="new-site" maxlength="60" required></label><button type="submit">Create practice business</button></form></div>
+<div class="metrics"><div><span>Practice evidence</span><strong id="count">0</strong></div><div><span>Needs review</span><strong id="issues">0</strong></div><div><span>Available tools</span><strong id="tools">0</strong></div></div>
+<div class="layout"><nav aria-label="Practice tools" id="modules"></nav><section class="card detail"><p class="eyebrow">Guided exercise</p><h2 id="module-title"></h2><p id="exercise"></p><form id="record-form"><label>Practice record<input id="title" maxlength="100" required></label><label>Outcome<select id="result"><option value="recorded">Recorded</option><option value="review">Needs review</option><option value="resolved">Corrective action resolved</option></select></label><label>Fictional evidence / action<textarea id="note" maxlength="250" required rows="3"></textarea></label><button id="record-button" type="submit">Save practice record</button></form><p id="readonly" hidden>Read-only simulated role. You can review and export evidence.</p><div class="record-header"><h3>Evidence register</h3><button id="export">Export CSV</button></div><div id="records"></div></section></div>
+</section>
+<p id="message" role="status" aria-live="polite"></p>
+</main>
+<footer>Fictional training data only · Your session expires after 60 minutes · <a href="https://haccora.co.uk">Haccora website</a></footer>
+</body>
+</html>

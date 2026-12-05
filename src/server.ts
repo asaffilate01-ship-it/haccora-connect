@@ -5,6 +5,10 @@ import { renderErrorPage } from "./lib/error-page";
 import { RELEASE_SHA, RELEASE_VERIFIED } from "./lib/release";
 import { isTrainingHost, trainingServerRequestAllowed } from "./lib/training-host";
 import { getPublicSupabaseConfig } from "./integrations/supabase/config";
+import { handleTrainingSandbox } from "./lib/training-sandbox.server";
+import trainingPage from "./lib/training-sandbox.html?raw";
+import trainingCss from "./lib/training-sandbox.css?raw";
+import trainingScript from "./lib/training-sandbox.js?raw";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -138,6 +142,35 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const url = new URL(request.url);
+      if (isTrainingHost(url.hostname) && url.protocol === "https:") {
+        if (url.pathname === "/api/training-sandbox") {
+          return withSecurityHeaders(await handleTrainingSandbox(request), request);
+        }
+        if (request.method === "GET" || request.method === "HEAD") {
+          const assets: Record<string, [string, string]> = {
+            "/training-sandbox.css": [trainingCss, "text/css; charset=utf-8"],
+            "/training-sandbox.js": [trainingScript, "text/javascript; charset=utf-8"],
+          };
+          const asset = assets[url.pathname];
+          if (asset) {
+            return withSecurityHeaders(
+              new Response(request.method === "HEAD" ? null : asset[0], {
+                headers: { "Content-Type": asset[1] },
+              }),
+              request,
+            );
+          }
+          if (url.pathname === "/" || url.pathname === "/login" || url.pathname === "/training") {
+            return withSecurityHeaders(
+              new Response(request.method === "HEAD" ? null : trainingPage, {
+                headers: { "Content-Type": "text/html; charset=utf-8" },
+              }),
+              request,
+            );
+          }
+        }
+        return withSecurityHeaders(new Response("Not available in training mode", { status: 404 }), request);
+      }
       if (isTrainingHost(url.hostname)) {
         if (!trainingServerRequestAllowed(request.method, url.pathname)) {
           return withSecurityHeaders(
