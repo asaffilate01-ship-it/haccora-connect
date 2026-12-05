@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   FRANCHISE_INCLUDED_LOCATIONS,
   FRANCHISE_BASE_PENCE,
@@ -11,6 +11,8 @@ import {
 
 export function FranchiseQuote() {
   const [input, setInput] = useState(String(FRANCHISE_INCLUDED_LOCATIONS));
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   const count = franchiseLocationCount(input);
   return (
     <section aria-labelledby="franchise-heading" className="bg-[color:var(--color-cream)]">
@@ -48,6 +50,7 @@ export function FranchiseQuote() {
             max={FRANCHISE_MAX_LOCATIONS}
             step={1}
             value={input}
+            disabled={!hydrated}
             onChange={(event) => setInput(event.target.value)}
             className="fld mt-2"
             aria-invalid={count === null}
@@ -62,7 +65,7 @@ export function FranchiseQuote() {
             Indicative monthly estimate, not a checkout or binding quote. For 20 or more premises,
             ask about volume pricing. Franchise licensing is subject to release and activation.
           </p>
-          {count !== null && (
+          {hydrated && count !== null && (
             <a
               href={`/contact?franchiseSites=${count}`}
               className="btn-red mt-6 inline-flex w-full justify-center"
