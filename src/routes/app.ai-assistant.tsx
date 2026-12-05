@@ -92,10 +92,16 @@ function AiEvidenceAssistant() {
     );
   }
   const workspaceKey = `${user.id}:${user.organizationId}:${user.locationId}:${user.role}`;
-  return <WorkspaceAssistant key={workspaceKey} />;
+  return (
+    <WorkspaceAssistant
+      key={workspaceKey}
+      organizationId={user.organizationId}
+      userId={user.id}
+    />
+  );
 }
 
-function WorkspaceAssistant() {
+function WorkspaceAssistant({ organizationId, userId }: { organizationId: string; userId: string }) {
   const { user } = useAuth();
   const [bridge, setBridge] = useState<BridgeStatus | null>(null);
   const [kind, setKind] = useState<AiReviewKind>("compliance_question");
@@ -119,6 +125,7 @@ function WorkspaceAssistant() {
   const readingRun = useRef("");
   const historyRequest = useRef(0);
   const runRequest = useRef(0);
+  const scrollToResult = useRef(false);
   const failedReads = useRef(0);
   const runStatus = run?.run?.status ?? "";
   const activeRun = aiReviewNeedsResolution(runStatus);
@@ -161,15 +168,17 @@ function WorkspaceAssistant() {
       });
       if (request !== historyRequest.current) return;
       if (result.error) throw result.error;
-      setHistory(parseAiReviewHistory(result.data));
+      setHistory(parseAiReviewHistory(result.data, { organizationId, userId }));
     } catch {
       if (request === historyRequest.current) {
-        setHistoryError("Saved reviews could not be verified. Refresh before starting a new review.");
+        setHistoryError(
+          "Saved reviews could not be verified. Refresh before starting a new review.",
+        );
       }
     } finally {
       if (request === historyRequest.current) setHistoryLoading(false);
     }
-  }, []);
+  }, [organizationId, userId]);
 
   const readRun = useCallback(async (id: string) => {
     if (!id || currentRunId.current !== id || readingRun.current === id) return;
@@ -221,7 +230,14 @@ function WorkspaceAssistant() {
 
   const resume = (review: SavedAiReview) => {
     if (busy || starting.current || historyLoading || !history) return;
-    if (![...history.unresolved, ...history.recent].some((item) => item.runId === review.runId)) return;
+    if (review.runId === runId) {
+      void readRun(runId);
+      document.getElementById("ai-review-result")?.scrollIntoView({ block: "start" });
+      return;
+    }
+    if (![...history.unresolved, ...history.recent].some((item) => item.runId === review.runId)) {
+      return;
+    }
     runRequest.current += 1;
     readingRun.current = "";
     currentRunId.current = review.runId;
@@ -234,7 +250,8 @@ function WorkspaceAssistant() {
     setError("");
     setRefreshError("");
     void readRun(review.runId);
-    document.getElementById("ai-review-result")?.scrollIntoView({ block: "start" });
+    // The selected result is rendered before scrolling; this also works on phones.
+    scrollToResult.current = true;
   };
 
   async function start() {
@@ -308,6 +325,13 @@ function WorkspaceAssistant() {
       readingRun.current = "";
     };
   }, [loadStatus, loadHistory]);
+
+  useEffect(() => {
+    if (runId && scrollToResult.current) {
+      scrollToResult.current = false;
+      document.getElementById("ai-review-result")?.scrollIntoView({ block: "start" });
+    }
+  }, [runId]);
 
   useEffect(() => {
     if (!runId || !["queued", "running"].includes(runStatus)) return;
@@ -462,8 +486,8 @@ function WorkspaceAssistant() {
             onResume={resume}
           />
         </div>
-        <div className="min-w-0 space-y-5 xl:order-1">
-          <section className="surface p-4 sm:p-5 space-y-4">
+        <div className="flex min-w-0 flex-col gap-5 xl:order-1">
+          <section className="surface order-2 space-y-4 p-4 sm:p-5">
             <div className="flex flex-wrap justify-between gap-3">
               <div>
                 <h2 className="text-lg">Ask from your evidence</h2>
@@ -571,7 +595,10 @@ function WorkspaceAssistant() {
           </section>
 
           {runId && (
-            <section id="ai-review-result" className="surface min-w-0 scroll-mt-20 p-4 sm:p-5 space-y-4">
+            <section
+              id="ai-review-result"
+              className="surface order-1 min-w-0 scroll-mt-20 space-y-4 p-4 sm:p-5"
+            >
               <div className="flex flex-wrap justify-between gap-3">
                 <div className="min-w-0">
                   <div className="text-xs uppercase text-muted-foreground">Run {runId.slice(0, 8)}</div>
@@ -624,7 +651,8 @@ function WorkspaceAssistant() {
                 </details>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  The original input counts are not stored in the saved review list. They are unavailable for recovered reviews.
+                  The original input counts are not stored in the saved review list. They are
+                  unavailable for recovered reviews.
                 </p>
               )}
 
