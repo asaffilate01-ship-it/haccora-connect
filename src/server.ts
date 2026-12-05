@@ -7,7 +7,13 @@ import {
   isTrainingHost,
   isTrainingSandboxOrigin,
   isTrainingSandboxPath,
+  isFullTrainingEntry,
+  trainingServerRequestAllowed,
+  TRAINING_CANONICAL_ORIGIN,
+  TRAINING_ORIGIN,
+  TRAINING_HOST,
 } from "./lib/training-host";
+import { getPublicSupabaseConfig } from "./integrations/supabase/config";
 import { handleTrainingSandbox } from "./lib/training-sandbox.server";
 import trainingPage from "./lib/training-sandbox.html?raw";
 import trainingCss from "./lib/training-sandbox.css?raw";
@@ -66,7 +72,7 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
-function withSecurityHeaders(response: Response, request: Request): Response {
+function withSecurityHeaders(response: Response, request: Request, demoBackend?: string): Response {
   const headers = new Headers(response.headers);
   const requestUrl = new URL(request.url);
   headers.set("X-Content-Type-Options", "nosniff");
@@ -114,15 +120,37 @@ function withSecurityHeaders(response: Response, request: Request): Response {
   if (requestUrl.hostname === "app.haccora.co.uk" || isTrainingHost(requestUrl.hostname)) {
     headers.set("X-Robots-Tag", "noindex, nofollow");
   }
-  if (isTrainingHost(requestUrl.hostname) || isTrainingSandboxPath(requestUrl.pathname)) {
+  if (
+    isTrainingHost(requestUrl.hostname) ||
+    isTrainingSandboxPath(requestUrl.pathname) ||
+    isFullTrainingEntry(requestUrl.pathname)
+  ) {
     headers.set("Cache-Control", "private, no-store");
     headers.set("X-Robots-Tag", "noindex, nofollow");
     headers.set("Referrer-Policy", "no-referrer");
-    headers.set(
-      "Content-Security-Policy",
+    const sandboxPolicy =
       "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; " +
-        "img-src 'self' data: blob:; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'",
-    );
+      "img-src 'self' data: blob:; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'";
+    const demoPolicy = demoBackend
+      ? [
+          "default-src 'self'",
+          "base-uri 'self'",
+          "frame-ancestors 'none'",
+          "form-action 'self'",
+          "object-src 'none'",
+          "script-src 'self' 'unsafe-inline'",
+          "script-src-attr 'none'",
+          "style-src 'self' 'unsafe-inline'",
+          "img-src 'self' data: blob: " + demoBackend,
+          "font-src 'self' data:",
+          "connect-src 'self' " + demoBackend + " " + demoBackend.replace("https:", "wss:"),
+          "frame-src 'none'",
+          "media-src 'self' blob: " + demoBackend,
+          "worker-src 'self' blob:",
+          "manifest-src 'self'",
+        ].join("; ")
+      : sandboxPolicy;
+    headers.set("Content-Security-Policy", demoPolicy);
     headers.set(
       "Permissions-Policy",
       "camera=(self), geolocation=(self), microphone=(), payment=()",
@@ -157,7 +185,42 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const url = new URL(request.url);
-      if (isTrainingHost(url.hostname) || isTrainingSandboxPath(url.pathname)) {
+      // Never substitute a simulated dashboard for the real application demo.
+      const demoEntry = isFullTrainingEntry(url.pathname);
+      const demoHost = isTrainingHost(url.hostname);
+      let demoBackend: string | undefined;
+      if (demoEntry || demoHost) {
+        const allowedOrigin =
+          url.origin === TRAINING_CANONICAL_ORIGIN || url.origin === TRAINING_ORIGIN;
+        if (!allowedOrigin || (request.method !== "GET" && request.method !== "HEAD")) {
+          return withSecurityHeaders(
+            new Response("Demo request rejected", { status: 403 }),
+            request,
+          );
+        }
+        const config = getPublicSupabaseConfig(TRAINING_HOST);
+        const activated = process.env.HACCORA_FULL_DEMO_ENABLED === "true";
+        if (!activated || !config.configured || !config.url) {
+          return withSecurityHeaders(
+            new Response("The full application demo is not activated. Contact Haccora support.", {
+              status: 503,
+              headers: { "Content-Type": "text/plain; charset=utf-8" },
+            }),
+            request,
+          );
+        }
+        if (demoEntry || url.pathname === "/") {
+          return withSecurityHeaders(Response.redirect(TRAINING_ORIGIN + "/login", 302), request);
+        }
+        if (!trainingServerRequestAllowed(request.method, url.pathname)) {
+          return withSecurityHeaders(
+            new Response("Not available in the demo", { status: 404 }),
+            request,
+          );
+        }
+        demoBackend = config.url;
+      }
+      if (isTrainingSandboxPath(url.pathname)) {
         if (!isTrainingSandboxOrigin(url.origin)) {
           return withSecurityHeaders(new Response("HTTPS required", { status: 403 }), request);
         }
@@ -179,11 +242,7 @@ export default {
               request,
             );
           }
-          if (
-            url.pathname === "/training" ||
-            url.pathname === "/training/" ||
-            (isTrainingHost(url.hostname) && ["/", "/login"].includes(url.pathname))
-          ) {
+          if (url.pathname === "/practice" || url.pathname === "/practice/") {
             return withSecurityHeaders(
               new Response(request.method === "HEAD" ? null : trainingPage, {
                 headers: { "Content-Type": "text/html; charset=utf-8" },
@@ -202,7 +261,11 @@ export default {
 
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response), request);
+      return withSecurityHeaders(
+        await normalizeCatastrophicSsrResponse(response),
+        request,
+        demoBackend,
+      );
     } catch (error) {
       console.error(error);
       return withSecurityHeaders(

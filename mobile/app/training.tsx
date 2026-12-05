@@ -213,22 +213,22 @@ function TrainingWorkspace() {
       <View style={styles.form}>
         <Text style={styles.formTitle}>Practise before recording</Text>
         <Text style={styles.intro}>
-          Open the separate training academy to watch a fictional example. Practice never changes
-          your real training or certificate evidence.
+          Open the full Haccora demo with fictional businesses and real workflows. Demo records
+          never change your real training or certificate evidence.
         </Text>
         <Pressable
           accessibilityRole="link"
           style={styles.primary}
           onPress={() => {
-            void Linking.openURL("https://haccora.co.uk/training?lesson=training").catch(() =>
+            void Linking.openURL("https://haccora.co.uk/demo").catch(() =>
               Alert.alert(
-                "Practice academy unavailable",
-                "Open haccora.co.uk/training in a browser.",
+                "Full application demo unavailable",
+                "Open haccora.co.uk/demo in a browser.",
               ),
             );
           }}
         >
-          <Text style={styles.primaryText}>Open training demo</Text>
+          <Text style={styles.primaryText}>Open full application demo</Text>
         </Pressable>
       </View>
       {status === "error" && (

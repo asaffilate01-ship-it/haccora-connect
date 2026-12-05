@@ -114,7 +114,7 @@ export async function verifyHostedTraining({ code, releaseSha, request = fetch }
     healthBody.release === releaseSha && health.headers.get("x-haccora-release") === releaseSha,
     "canonical deployed release identity",
   );
-  const entry = await request(origin + "/training", {
+  const entry = await request(origin + "/practice", {
     redirect: "error",
     cache: "no-store",
     signal: AbortSignal.timeout(15000),

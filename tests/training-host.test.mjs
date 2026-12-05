@@ -13,6 +13,7 @@ const {
   trainingServerRequestAllowed,
   isTrainingSandboxOrigin,
   isTrainingSandboxPath,
+  isFullTrainingEntry,
 } = await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
 
 const production = "https://abcdefghijklmnopqrst.supabase.co";
@@ -47,14 +48,23 @@ test("the demo host cannot access production server function or API paths", () =
   assert.equal(trainingServerRequestAllowed("GET", "/api/public/payments/webhook"), false);
   assert.equal(trainingServerRequestAllowed("GET", "/_serverFn/123"), false);
   assert.equal(trainingServerRequestAllowed("POST", "/app"), false);
+  assert.equal(trainingServerRequestAllowed("GET", "/platform"), true);
+  assert.equal(trainingServerRequestAllowed("GET", "/login"), true);
+  assert.equal(trainingServerRequestAllowed("GET", "/assets/chunk.js"), true);
+  assert.equal(trainingServerRequestAllowed("GET", "/api/training-sandbox"), false);
+  assert.equal(trainingServerRequestAllowed("GET", "/practice"), false);
+  assert.equal(trainingServerRequestAllowed("GET", "/app%2f../api"), false);
 });
 
 test("same-project entry remains restricted to exact HTTPS origins and dedicated paths", () => {
   assert.equal(isTrainingSandboxOrigin("https://haccora.co.uk"), true);
-  assert.equal(isTrainingSandboxOrigin("https://demo.haccora.co.uk"), true);
+  assert.equal(isTrainingSandboxOrigin("https://demo.haccora.co.uk"), false);
   assert.equal(isTrainingSandboxOrigin("https://app.haccora.co.uk"), false);
   assert.equal(isTrainingSandboxOrigin("http://haccora.co.uk"), false);
-  assert.equal(isTrainingSandboxPath("/training"), true);
+  assert.equal(isTrainingSandboxPath("/training"), false);
+  assert.equal(isTrainingSandboxPath("/practice"), true);
+  assert.equal(isFullTrainingEntry("/training"), true);
+  assert.equal(isFullTrainingEntry("/demo"), true);
   assert.equal(isTrainingSandboxPath("/api/training-sandbox"), true);
   assert.equal(isTrainingSandboxPath("/login"), false);
   assert.equal(isTrainingSandboxPath("/app"), false);

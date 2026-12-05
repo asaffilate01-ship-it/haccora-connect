@@ -677,8 +677,8 @@ function PromoHome() {
                   Request two-month trial <ArrowRight size={16} />
                 </Link>
                 <ProductTourDialog />
-                <a href="https://haccora.co.uk/training" className="btn-red w-full sm:w-auto">
-                  Interactive training demo <ArrowRight size={16} />
+                <a href="https://haccora.co.uk/demo" className="btn-red w-full sm:w-auto">
+                  Full interactive application demo <ArrowRight size={16} />
                 </a>
               </div>
               <a

@@ -291,17 +291,17 @@ function TrainingWorkspace() {
             <h2 className="font-display text-lg">Practical training demonstration</h2>
           </div>
           <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-            Watch a guided example, practise a fictional task and switch roles safely. Practice
-            records never count towards your real training or certificate evidence.
+            Open the real application with fictional businesses, complete its actual workflows and
+            switch between permitted roles. Demo records do not count towards real qualifications.
           </p>
         </div>
         <a
-          href="https://haccora.co.uk/training?lesson=training"
+          href="https://haccora.co.uk/demo"
           target="_blank"
           rel="noopener noreferrer"
           className="btn-secondary min-h-11 text-sm"
         >
-          Open practice academy
+          Open real application demo
         </a>
       </section>
 

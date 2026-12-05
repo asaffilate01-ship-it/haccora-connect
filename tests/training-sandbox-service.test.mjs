@@ -332,7 +332,7 @@ test("hosted acceptance runner checks the real handler contract without producti
         { headers: { "x-haccora-release": releaseSha } },
       );
     }
-    if (pathname === "/training") return new Response('<form id="login-form"></form>');
+    if (pathname === "/practice") return new Response('<form id="login-form"></form>');
     assert.equal(pathname, "/api/training-sandbox");
     return fixture.handleTrainingSandbox(new Request(url, init));
   };

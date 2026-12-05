@@ -19,6 +19,7 @@ import { SUPABASE_UNAVAILABLE_MESSAGE } from "@/integrations/supabase/config";
 import { getWebDemoRoleOptions } from "@/lib/web-demo-role-options";
 import {
   clearTrainingAccessCode,
+  onDedicatedTrainingHost,
   readTrainingAccessCode,
   rememberTrainingAccessCode,
 } from "@/lib/training-access";
@@ -77,9 +78,11 @@ function LoginPage() {
   const [demoRoles, setDemoRoles] = useState<ReturnType<typeof getWebDemoRoleOptions>>([]);
   const [demoRole, setDemoRole] = useState("");
   const [rememberTraining, setRememberTraining] = useState(true);
+  const [dedicatedDemo, setDedicatedDemo] = useState(false);
 
   useEffect(() => {
     setDemoRoles(getWebDemoRoleOptions());
+    setDedicatedDemo(onDedicatedTrainingHost());
   }, []);
 
   const selectedDemo = demoRoles.find((role) => role.id === demoRole);
@@ -148,6 +151,13 @@ function LoginPage() {
     setInfo(null);
     setBusy(true);
     try {
+      if (
+        onDedicatedTrainingHost() &&
+        (mode !== "signin" || !selectedDemo || email !== selectedDemo.email)
+      ) {
+        setError("Choose a fictional business and role. Do not enter customer credentials.");
+        return;
+      }
       if (mode === "signin") {
         if (selectedDemo?.training && !selectedDemo.platform && email === selectedDemo.email) {
           const code = password || readTrainingAccessCode();
@@ -236,18 +246,29 @@ function LoginPage() {
             {t("brand.slogan")}
           </div>
           <h1 className="mt-3 font-display text-3xl md:text-4xl leading-[1.08] tracking-tight">
-            {mode === "signin" ? "Welcome back." : "Accept your invitation."}
+            {dedicatedDemo
+              ? "Explore the real Haccora workspace."
+              : mode === "signin"
+                ? "Welcome back."
+                : "Accept your invitation."}
           </h1>
           <p className="mt-2 text-sm text-muted-foreground md:text-base lg:mt-4 lg:text-lg">
             Role-based dashboards for owners, managers, chefs, staff and authorised reviewers.
           </p>
 
-          <a
-            href="https://haccora.co.uk/training"
-            className="mt-5 inline-flex min-h-11 items-center rounded-full border border-black/15 px-5 text-sm font-bold hover:bg-secondary"
-          >
-            Open the practice demo
-          </a>
+          {dedicatedDemo ? (
+            <p className="mt-5 rounded-xl border border-border bg-secondary p-4 text-sm">
+              This is the actual Haccora application with fictional training businesses. Select an
+              identity below. Never enter a customer email, password or real business records.
+            </p>
+          ) : (
+            <a
+              href="https://haccora.co.uk/demo"
+              className="mt-5 inline-flex min-h-11 items-center rounded-full border border-black/15 px-5 text-sm font-bold hover:bg-secondary"
+            >
+              Open the full application demo
+            </a>
+          )}
 
           <div className="mt-8 hidden gap-2 lg:grid lg:grid-cols-2 xl:grid-cols-3">
             {ROLES.map((r) => {
@@ -292,7 +313,7 @@ function LoginPage() {
             >
               {"Existing account"}
             </button>
-            {invitationSignup && (
+            {invitationSignup && !dedicatedDemo && (
               <button
                 type="button"
                 onClick={() => setMode("signup")}
@@ -320,7 +341,11 @@ function LoginPage() {
                 onChange={(event) => selectDemo(event.target.value)}
                 className="mt-1 min-h-11 w-full rounded-lg border border-border bg-card px-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
               >
-                <option value="">Choose a role or sign in normally</option>
+                <option value="">
+                  {dedicatedDemo
+                    ? "Choose a business and role"
+                    : "Choose a role or sign in normally"}
+                </option>
                 {Array.from(new Set(demoRoles.map((role) => role.group))).map((group) => (
                   <optgroup key={group} label={group}>
                     {demoRoles
@@ -371,20 +396,22 @@ function LoginPage() {
                 </p>
               </>
             )}
-            <Field
-              label="Email"
-              value={email}
-              onChange={(value) => {
-                setEmail(value);
-                if (selectedDemo && value !== selectedDemo.email) {
-                  setDemoRole("");
-                  setPassword("");
-                }
-              }}
-              type="email"
-              placeholder="you@restaurant.co.uk"
-              autoComplete="email"
-            />
+            {!dedicatedDemo && (
+              <Field
+                label="Email"
+                value={email}
+                onChange={(value) => {
+                  setEmail(value);
+                  if (selectedDemo && value !== selectedDemo.email) {
+                    setDemoRole("");
+                    setPassword("");
+                  }
+                }}
+                type="email"
+                placeholder="you@restaurant.co.uk"
+                autoComplete="email"
+              />
+            )}
             {selectedDemo?.training && (
               <label className="flex min-h-11 items-start gap-3 rounded-lg bg-secondary/40 p-3 text-xs">
                 <input
@@ -429,7 +456,7 @@ function LoginPage() {
               {error}
             </div>
           )}
-          {!invitationSignup && (
+          {!invitationSignup && !dedicatedDemo && (
             <p className="mt-5 rounded-xl border border-black/10 bg-secondary/40 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
               Tenant owner accounts are approval-only. Haccora can approve a two-month trial or a
               paid subscription, after which the owner can invite users within the plan limits.{" "}
@@ -450,13 +477,13 @@ function LoginPage() {
 
           <button
             type="submit"
-            disabled={busy || !authenticationAvailable}
+            disabled={busy || !authenticationAvailable || (dedicatedDemo && !selectedDemo)}
             className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[color:var(--color-alert-red)] px-5 py-3 font-bold text-white transition hover:brightness-110 disabled:opacity-60"
           >
             {busy && <Loader2 size={16} className="animate-spin" />}
             {mode === "signin" ? "Sign in to Haccora" : "Create account"}
           </button>
-          {mode === "signin" && !selectedDemo?.training && (
+          {mode === "signin" && !selectedDemo?.training && !dedicatedDemo && (
             <button
               type="button"
               disabled={busy || !email || !authenticationAvailable}

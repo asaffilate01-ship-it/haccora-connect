@@ -22,8 +22,12 @@ const productionRoles =
   process.env.HACCORA_AUTHENTICATED_E2E === "true" && process.env.HACCORA_ENV === "production";
 if (productionRoles && hostedURL !== "https://app.haccora.co.uk")
   throw new Error("Production dashboard tests require the Haccora application origin");
+const fullDemo = process.env.HACCORA_FULL_DEMO_E2E === "true";
+if (fullDemo && hostedURL !== "https://demo.haccora.co.uk")
+  throw new Error("Full demo acceptance requires the isolated demo application origin");
+const privateRoles = productionRoles || fullDemo;
 const reporter =
-  productionRoles && evidenceFile
+  privateRoles && evidenceFile
     ? ([
         ["line"],
         ["./tests/e2e/production-role-reporter.ts", { outputFile: evidenceFile }],
@@ -43,9 +47,9 @@ export default defineConfig({
   reporter,
   use: {
     baseURL,
-    trace: productionRoles ? "off" : "retain-on-failure",
-    screenshot: productionRoles ? "off" : "only-on-failure",
-    video: productionRoles ? "off" : "retain-on-failure",
+    trace: privateRoles ? "off" : "retain-on-failure",
+    screenshot: privateRoles ? "off" : "only-on-failure",
+    video: privateRoles ? "off" : "retain-on-failure",
   },
   projects: [
     {

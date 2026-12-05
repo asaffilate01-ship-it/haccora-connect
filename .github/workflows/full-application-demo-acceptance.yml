@@ -1,0 +1,54 @@
+name: Full application demo acceptance
+
+on:
+  workflow_dispatch:
+    inputs:
+      include_additional_business:
+        description: Verify the reserved additional business
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-application-demo-acceptance
+  cancel-in-progress: false
+
+jobs:
+  actual-app:
+    if: github.ref == 'refs/heads/main'
+    environment: training
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      HACCORA_FULL_DEMO_E2E: "true"
+      PLAYWRIGHT_BASE_URL: https://demo.haccora.co.uk
+      PLAYWRIGHT_JSON_OUTPUT_FILE: release-evidence/full-application-demo.json
+      EXPECTED_RELEASE_SHA: ${{ github.sha }}
+      TRAINING_SUPABASE_URL: ${{ vars.TRAINING_SUPABASE_URL }}
+      PRODUCTION_SUPABASE_PROJECT_REF: ${{ vars.PRODUCTION_SUPABASE_PROJECT_REF }}
+      DEMO_TRAINING_CUSTOM: ${{ inputs.include_additional_business && 'true' || 'false' }}
+      DEMO_TRAINING_CODE: ${{ secrets.DEMO_TRAINING_CODE }}
+      DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Exercise actual hosted dashboards and persistent demo writes
+        run: npx playwright test tests/e2e/full-application-demo.spec.ts --workers=1
+      - name: Retain redacted acceptance result
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: full-application-demo
+          path: release-evidence/full-application-demo.json
+          if-no-files-found: error
+          retention-days: 30
