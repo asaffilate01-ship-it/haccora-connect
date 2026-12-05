@@ -120,3 +120,86 @@ export function aiReviewStatusLabel(status: string): string {
       return "Status unverified";
   }
 }
+
+export const AI_HISTORY_LIMIT = 12;
+
+export type SavedAiReview = {
+  runId: string;
+  kind: AiReviewKind;
+  status: AiReviewStatus;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type AiReviewHistory = {
+  unresolvedCount: number;
+  recentCount: number;
+  unresolved: SavedAiReview[];
+  recent: SavedAiReview[];
+};
+
+/** Metadata is not live provider status. Never render arbitrary response fields. */
+export function parseAiReviewHistory(value: unknown): AiReviewHistory {
+  const record = (input: unknown): Record<string, unknown> => {
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      throw new Error("Invalid saved review metadata");
+    }
+    return input as Record<string, unknown>;
+  };
+  const root = record(value);
+  const count = (input: unknown): number => {
+    if (typeof input !== "number" || !Number.isSafeInteger(input) || input < 0) {
+      throw new Error("Invalid saved review count");
+    }
+    return input;
+  };
+  if (root.ok !== true || root.scope !== "actor_visible_organization") {
+    throw new Error("Review scope unavailable");
+  }
+  const unresolvedCount = count(root.unresolvedCount);
+  const recentCount = count(root.recentCount);
+  const seen = new Set<string>();
+  const timestamp = (input: unknown): input is string =>
+    typeof input === "string" &&
+    /T.*(?:Z|[+-]\d{2}:?\d{2})$/.test(input) &&
+    Number.isFinite(Date.parse(input));
+  const rows = (input: unknown, expected: number, unresolved: boolean): SavedAiReview[] => {
+    if (!Array.isArray(input) || input.length !== Math.min(AI_HISTORY_LIMIT, expected)) {
+      throw new Error("Incomplete saved review metadata");
+    }
+    return input.map((item: unknown) => {
+      const row = record(item);
+      const preset = aiReviewPresets.find((candidate) => candidate.kind === row.kind);
+      if (
+        typeof row.runId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(row.runId) ||
+        seen.has(row.runId.toLowerCase()) ||
+        !preset ||
+        !isAiReviewStatus(row.status) ||
+        aiReviewNeedsResolution(row.status) !== unresolved ||
+        !timestamp(row.createdAt) ||
+        !timestamp(row.updatedAt)
+      ) {
+        throw new Error("Saved review identity or status unavailable");
+      }
+      seen.add(row.runId.toLowerCase());
+      return {
+        runId: row.runId,
+        kind: preset.kind,
+        status: row.status,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+      };
+    });
+  };
+  return {
+    unresolvedCount,
+    recentCount,
+    unresolved: rows(root.unresolved, unresolvedCount, true),
+    recent: rows(root.recent, recentCount, false),
+  };
+}
+
+export function canStartFromHistory(history: AiReviewHistory | null): boolean {
+  return history !== null && history.unresolvedCount === 0;
+}
