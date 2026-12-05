@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text } from "react-native";
 import { ComplianceCard } from "@/components/compliance-list";
 import { decodeBusinessNetwork, networkTotals } from "@/lib/business-network";
 import { useSession } from "@/lib/session";
@@ -14,7 +14,13 @@ export default function BusinessNetworkScreen() {
   const { session, workspaceReady, organizationId, organizationName, role, serviceStatus, loading } =
     useSession();
   if (loading) return <ActivityIndicator accessibilityLabel="Loading workspace" />;
-  if (!session || !workspaceReady || !organizationId || role !== "owner" || serviceStatus !== "active") {
+  if (
+    !session ||
+    !workspaceReady ||
+    !organizationId ||
+    role !== "owner" ||
+    serviceStatus !== "active"
+  ) {
     return (
       <ScrollView contentContainerStyle={styles.page}>
         <Text style={styles.title}>Business network</Text>
@@ -68,7 +74,9 @@ function NetworkView({
         onPress={refresh}
         style={styles.button}
       >
-        <Text style={styles.buttonText}>{status === "error" ? "Retry loading" : "Refresh network"}</Text>
+        <Text style={styles.buttonText}>
+          {status === "error" ? "Retry loading" : "Refresh network"}
+        </Text>
       </Pressable>
       {status === "loading" && <ActivityIndicator accessibilityLabel="Loading network evidence" />}
       {status === "error" && (
@@ -101,7 +109,9 @@ function NetworkView({
             }
           />
           <Text style={styles.section}>Company branches</Text>
-          {data.branches.length === 0 && <Text style={styles.body}>No active company premises.</Text>}
+          {data.branches.length === 0 && (
+            <Text style={styles.body}>No active company premises.</Text>
+          )}
           {data.branches.map((branch) => (
             <ComplianceCard
               key={branch.id}
