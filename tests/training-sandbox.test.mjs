@@ -332,3 +332,64 @@ test("training traces and mock recalls link to accepted stock without granting c
   const held = applySandboxAction(state, { ...deliveryInput, result: "review" });
   assert.equal(sandboxSnapshot(held).traceSources.length, 0);
 });
+
+test("supervisor assessments are linked, scoped, role-bound and cannot be repeated", () => {
+  const state = { ...initialSandboxState(), role: "staff" };
+  const completed = applySandboxAction(state, {
+    action: "record",
+    module: "checks",
+    title: "Practice opening check",
+    note: "Fictional opening checks completed",
+    result: "recorded",
+  });
+  const source = completed.records.at(-1);
+  const input = {
+    action: "assess-practice",
+    id: source.id,
+    outcome: "demonstrated",
+    note: "Supervisor reviewed fictional evidence",
+  };
+  assert.equal(applySandboxAction(completed, input), null);
+  const manager = { ...completed, role: "manager" };
+  assert.equal(sandboxSnapshot(manager).assessmentCandidates.length, 1);
+  const assessed = applySandboxAction(manager, input);
+  const decision = assessed.records.at(-1);
+  assert.equal(decision.sourceId, source.id);
+  assert.equal(decision.learnerRole, "staff");
+  assert.equal(decision.assessmentOutcome, "demonstrated");
+  assert.equal(decision.actor, "manager");
+  assert.deepEqual(assessed.records.at(-2), source);
+  assert.equal(applySandboxAction(assessed, input), null);
+  assert.equal(applySandboxAction({ ...manager, site: "Other premises" }, input), null);
+  assert.equal(applySandboxAction({ ...manager, role: "inspector" }, input), null);
+  assert.equal(sandboxSnapshot(assessed).assessmentCandidates.length, 0);
+  assert.ok(
+    sandboxSnapshot({ ...assessed, role: "staff" }).records.some(
+      (record) => record.id === decision.id,
+    ),
+  );
+});
+
+test("unresolved exceptions cannot be assessed as demonstrated", () => {
+  const state = { ...initialSandboxState(), role: "staff" };
+  const logged = applySandboxAction(state, {
+    action: "record",
+    module: "temperature",
+    title: "Fictional fridge exception",
+    note: "Needs review",
+    result: "recorded",
+    temperatureC: 8,
+  });
+  const manager = { ...logged, role: "manager" };
+  const source = logged.records.at(-1);
+  const input = {
+    action: "assess-practice",
+    id: source.id,
+    outcome: "demonstrated",
+    note: "Supervisor reviewed",
+  };
+  assert.equal(applySandboxAction(manager, input), null);
+  const repeat = applySandboxAction(manager, { ...input, outcome: "repeat" });
+  assert.equal(repeat.records.at(-1).assessmentOutcome, "repeat");
+  assert.ok(sandboxSnapshot(repeat).openIssues.some((item) => item.id === source.id));
+});

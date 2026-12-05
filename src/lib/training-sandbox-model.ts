@@ -283,6 +283,8 @@ type Evidence = {
   quantity?: number;
   temperatureC?: number;
   exercise?: boolean;
+  assessmentOutcome?: "demonstrated" | "repeat";
+  learnerRole?: "staff" | "chef";
   assetId?: string;
   eventKind?: AssetEvent;
   scanSource?: "camera" | "image" | "manual";
@@ -315,6 +317,7 @@ const staffModules = [
   "goods-in",
   "stock",
   "traceability",
+  "training",
   "expiry",
   "waste",
   "incidents",
@@ -550,6 +553,22 @@ function acceptedTraceSources(state: SandboxState) {
     });
 }
 
+function mayAssessPractice(role: SandboxRole) {
+  return role === "owner" || role === "manager";
+}
+
+function practiceCandidates(state: SandboxState) {
+  return state.records.filter(
+    (record) =>
+      sameSite(state, record) &&
+      record.exercise === true &&
+      (record.actor === "staff" || record.actor === "chef") &&
+      !state.records.some(
+        (item) => sameSite(state, item) && item.sourceId === record.id && item.assessmentOutcome,
+      ),
+  );
+}
+
 function canCloseIssue(role: SandboxRole) {
   return role === "owner" || role === "manager" || role === "chef";
 }
@@ -701,6 +720,33 @@ export function applySandboxAction(
       input.result,
       scan,
     );
+  }
+  if (input.action === "assess-practice") {
+    if (!mayAssessPractice(state.role) || state.records.length >= 180) return null;
+    const source = practiceCandidates(state).find((item) => item.id === input.id);
+    const note = plainText(input.note, 250);
+    const outcome = input.outcome;
+    if (!source || !note || (outcome !== "demonstrated" && outcome !== "repeat")) return null;
+    if (source.actor !== "staff" && source.actor !== "chef") return null;
+    if (outcome === "demonstrated" && openCases(state).some((item) => item.id === source.id)) {
+      return null;
+    }
+    const assessment: Evidence = {
+      id: crypto.randomUUID(),
+      business: state.business,
+      site: state.site,
+      module: "training",
+      title: "Assessment: " + source.title.slice(0, 88),
+      result: "recorded",
+      note,
+      actor: state.role,
+      created: new Date().toISOString(),
+      sourceId: source.id,
+      assessmentOutcome: outcome,
+      learnerRole: source.actor,
+      exercise: false,
+    };
+    return { ...state, records: [...state.records, assessment] };
   }
   if (input.action === "review-evidence") {
     const record = state.records.find((item) => item.id === input.id && sameSite(state, item));
@@ -882,6 +928,8 @@ export function sandboxSnapshot(state: SandboxState) {
         )
       : [],
     canManageAssets: mayManageAssets(state),
+    canAssessPractice: mayAssessPractice(state.role),
+    assessmentCandidates: mayAssessPractice(state.role) ? practiceCandidates(state) : [],
     traceSources: canRecordSandbox(state.role, "traceability") ? acceptedTraceSources(state) : [],
     openIssues: openCases(state).filter(
       (record) =>

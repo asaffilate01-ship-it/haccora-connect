@@ -306,6 +306,31 @@
                 <button type="submit">Save linked resolution</button>
               </form>
             </div>
+            <section id="assessment-panel" class="walkthrough" hidden>
+              <h3>Supervisor practice assessment</h3>
+              <p class="small">
+                Review fictional staff or chef evidence. This is not an accredited certificate.
+              </p>
+              <p id="assessment-empty" class="small"></p>
+              <form id="assessment-form" hidden>
+                <label>Practice evidence<select id="assessment-source" required></select></label>
+                <label
+                  >Assessment outcome<select id="assessment-outcome">
+                    <option value="demonstrated">Demonstrated</option>
+                    <option value="repeat">Repeat exercise</option>
+                  </select></label
+                >
+                <label
+                  >Supervisor feedback<textarea
+                    id="assessment-note"
+                    rows="3"
+                    maxlength="250"
+                    required
+                  ></textarea>
+                </label>
+                <button type="submit">Save supervisor assessment</button>
+              </form>
+            </section>
             <form id="record-form">
               <div id="title-field">
                 <label>Practice record<input id="title" maxlength="100" required /></label>

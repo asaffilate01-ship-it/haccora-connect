@@ -132,6 +132,28 @@ test("academy demonstrates linked food-safety workflows at every device size", a
     scroll: element.scrollWidth,
   }));
   expect(layout.scroll).toBeLessThanOrEqual(layout.client + 1);
+
+  await page.locator("#role").selectOption("staff");
+  await expect(page.locator("#scope")).toContainText("staff");
+  await page.getByRole("button", { name: "Daily checks", exact: true }).click();
+  await page.locator("#title").fill("Staff practice opening check");
+  await page.locator("#note").fill("Fictional opening check completed.");
+  await page.getByRole("button", { name: "Save practice record" }).click();
+  await expect(page.locator("#records")).toContainText("Staff practice opening check");
+  await page.locator("#role").selectOption("manager");
+  await expect(page.locator("#scope")).toContainText("manager");
+  await page.getByRole("button", { name: "Staff training", exact: true }).click();
+  await expect(page.locator("#assessment-form")).toBeVisible();
+  const practice = state.records.find((record) => record.title === "Staff practice opening check")!;
+  await page.locator("#assessment-source").selectOption(practice.id);
+  await page.locator("#assessment-note").fill("Supervisor reviewed fictional evidence.");
+  await page.getByRole("button", { name: "Save supervisor assessment" }).click();
+  await expect(page.locator("#records")).toContainText("Assessment: Staff practice opening check");
+  await expect(page.locator("#assessment-form")).toBeHidden();
+  await page.locator("#role").selectOption("staff");
+  await expect(page.locator("#scope")).toContainText("staff");
+  await expect(page.locator("#assessment-panel")).toBeHidden();
+  await expect(page.locator("#records")).toContainText("Practice assessment: demonstrated");
 });
 
 test("asset QR image decodes and produces linked history on each viewport", async ({ page }) => {
