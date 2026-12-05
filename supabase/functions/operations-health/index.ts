@@ -5,6 +5,7 @@ import {
   preflight,
   requirePost,
 } from "../_shared/http.ts";
+import { evaluateSchemaReadiness } from "../_shared/schema-readiness.ts";
 import { serviceClient } from "../_shared/supabase.ts";
 
 type Heartbeat = {
@@ -97,7 +98,15 @@ Deno.serve(async (request) => {
       fileScanDeadLetters: queueCounts[1],
       webhookDeadLetters: queueCounts[2],
     };
-    const healthy = jobs.every((job) => !job.overdue) &&
+    const schema = await evaluateSchemaReadiness(async (table, columns) => {
+      const { error } = await client
+        .from(table)
+        .select(columns, { head: true })
+        .limit(0)
+        .abortSignal(AbortSignal.timeout(4_000));
+      return !error;
+    });
+    const healthy = schema.ready && jobs.every((job) => !job.overdue) &&
       Object.values(queues).every((n) => n === 0);
 
     return json(
@@ -107,6 +116,7 @@ Deno.serve(async (request) => {
         checkedAt: checkedAt.toISOString(),
         jobs,
         queues,
+        schema,
       },
       healthy ? 200 : 503,
     );
