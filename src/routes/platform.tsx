@@ -168,6 +168,12 @@ type PlatformReadiness = {
     totalCount: number;
     items: Array<{ key: string; label: string; configured: boolean }>;
   };
+  schema?: {
+    ready: boolean;
+    availableCount: number;
+    totalCount: number;
+    items: Array<{ key: string; available: boolean }>;
+  };
   caveat: string;
 };
 
@@ -354,6 +360,7 @@ function PlatformOperations() {
     : 0;
   const launchConfigurationReady =
     readiness?.status === "configured" &&
+    readiness.schema?.ready === true &&
     publicReadyCount === publicSignals.length &&
     mfaLevel === "aal2";
 
@@ -770,6 +777,32 @@ function PlatformOperations() {
                     />
                   ))}
                 </div>
+              </div>
+            </div>
+
+            <div className="border-t border-border p-5 md:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="text-sm font-black">Live backend schema</h3>
+                <span className="text-xs font-semibold">
+                  {readiness?.schema
+                    ? `${readiness.schema.availableCount}/${readiness.schema.totalCount} available`
+                    : "Not verified"}
+                </span>
+              </div>
+              <p className="mt-2 text-sm text-muted-foreground">
+                These checks confirm the deployed Data API shape without reading customer records.
+                Full permissions, workflow and provider tests are still required.
+              </p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                {readiness?.schema?.items.map((item) => (
+                  <SignalRow
+                    key={item.key}
+                    label={item.key.replaceAll("-", " ")}
+                    ready={item.available}
+                    detail={item.available ? "Schema accessible" : "Missing or inaccessible"}
+                  />
+                ))}
+                {!readiness?.schema && <EmptySignal />}
               </div>
             </div>
 

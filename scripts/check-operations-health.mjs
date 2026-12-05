@@ -61,6 +61,7 @@ if (
   result.status !== "ok" ||
   missingJobs.length ||
   overdueJobs.length ||
+  result.schema?.ready !== true ||
   deadLetters > 0
 ) {
   throw new Error(
@@ -70,6 +71,7 @@ if (
       missingJobs,
       overdueJobs,
       deadLetters,
+      schemaReady: result.schema?.ready === true,
     })}`,
   );
 }

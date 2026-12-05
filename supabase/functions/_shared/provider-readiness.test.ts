@@ -86,3 +86,30 @@ Deno.test("provider groups fail closed on unsafe production shapes", () => {
     );
   }
 });
+
+Deno.test("live schema probes distinguish missing objects and redact provider errors", async () => {
+  const { evaluateSchemaReadiness, schemaRequirements } = await import(
+    "./schema-readiness.ts"
+  );
+  const complete = await evaluateSchemaReadiness(() => Promise.resolve(true));
+  assert(complete.ready, "all required shapes must be accessible");
+  assert(
+    complete.totalCount === schemaRequirements.length,
+    "all structural requirements are checked",
+  );
+  const incomplete = await evaluateSchemaReadiness((table) => {
+    if (table === "franchise_links") {
+      return Promise.reject(new Error("private provider details"));
+    }
+    return Promise.resolve(table !== "stock_movements");
+  });
+  assert(!incomplete.ready, "missing or failed probes must fail closed");
+  assert(
+    incomplete.availableCount === incomplete.totalCount - 2,
+    "failed probes are reported individually",
+  );
+  assert(
+    !JSON.stringify(incomplete).includes("private provider details"),
+    "provider details must not leave the server",
+  );
+});

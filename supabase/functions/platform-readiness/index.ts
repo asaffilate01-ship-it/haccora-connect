@@ -1,5 +1,6 @@
 import { json, preflight, requirePost } from "../_shared/http.ts";
 import { evaluateProviderConfiguration } from "../_shared/provider-readiness.ts";
+import { evaluateSchemaReadiness } from "../_shared/schema-readiness.ts";
 import { requireUser, serviceClient } from "../_shared/supabase.ts";
 
 type Heartbeat = {
@@ -107,6 +108,15 @@ Deno.serve(async (request) => {
       item.configured
     ).length;
 
+    const schema = await evaluateSchemaReadiness(async (table, columns) => {
+      const { error } = await service
+        .from(table)
+        .select(columns, { head: true })
+        .limit(0)
+        .abortSignal(AbortSignal.timeout(4_000));
+      return !error;
+    });
+
     const { error: auditError } = await service.from("platform_audit_events")
       .insert({
         actor_id: user.id,
@@ -115,12 +125,15 @@ Deno.serve(async (request) => {
           operations_healthy: operationsHealthy,
           configured_providers: configuredCount,
           provider_checks: configuration.length,
+          schema_available: schema.availableCount,
+          schema_checks: schema.totalCount,
         },
       });
     if (auditError) throw auditError;
 
     return json(request, {
-      status: operationsHealthy && configuredCount === configuration.length
+      status: operationsHealthy && schema.ready &&
+          configuredCount === configuration.length
         ? "configured"
         : "action_required",
       checkedAt: checkedAt.toISOString(),
@@ -129,6 +142,7 @@ Deno.serve(async (request) => {
         jobs,
         queues,
       },
+      schema,
       configuration: {
         configuredCount,
         totalCount: configuration.length,
