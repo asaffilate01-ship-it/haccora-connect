@@ -27,7 +27,9 @@ export function FranchiseQuote() {
           <ul className="mt-5 space-y-2 text-sm text-black/65">
             <li>Five operational premises included.</li>
             <li>Non-operational headquarters does not count towards the allowance.</li>
-            <li>Additional premises: {formatFranchisePrice(FRANCHISE_EXTRA_LOCATION_PENCE)} each.</li>
+            <li>
+              Additional premises: {formatFranchisePrice(FRANCHISE_EXTRA_LOCATION_PENCE)} each.
+            </li>
           </ul>
         </div>
         <div className="card-polished p-5 md:p-8">
