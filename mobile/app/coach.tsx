@@ -6,6 +6,7 @@ import {
   Alert,
   Linking,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,6 +15,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { useSession } from "@/lib/session";
 import { operationalDate, operationalDay } from "@/lib/operational-day";
+import { colours, screen } from "@/lib/theme";
 
 type Priority = { label: string; detail: string; path: string; urgent?: boolean; priority: number };
 
@@ -44,7 +46,7 @@ export default function Coach() {
 }
 
 function SiteCoach({ organizationId, locationId }: { organizationId: string; locationId: string }) {
-  const { role } = useSession();
+  const { role, organizationName, locationName } = useSession();
   const [priorities, setPriorities] = useState<Priority[]>([]);
   const [checks, setChecks] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,6 +54,7 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
   const [refresh, setRefresh] = useState(0);
   const [day, setDay] = useState(() => operationalDate(new Date(), "Europe/London"));
   const [loadedDay, setLoadedDay] = useState("");
+  const [retrievedAt, setRetrievedAt] = useState<Date | null>(null);
   const available = !loading && !error && loadedDay === day;
 
   const refreshEvidence = useCallback(() => {
@@ -170,6 +173,7 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
         next.sort((a, b) => b.priority - a.priority);
         setChecks(openChecks.count);
         setPriorities(next.slice(0, 5));
+        setRetrievedAt(new Date());
         setLoadedDay(day);
       })
       .catch(() => {
@@ -184,13 +188,34 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
   }, [day, organizationId, locationId, refresh]);
 
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <ScrollView
+      style={styles.canvas}
+      contentContainerStyle={styles.page}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={refreshEvidence} />}
+    >
       <Text style={styles.eyebrow}>COMPLIANCE COACH</Text>
       <Text style={styles.title}>Know what to do next</Text>
       <Text style={styles.intro}>
         Priorities calculated from visible records at this site, using UK dates—not generic advice
         or an official hygiene rating.
       </Text>
+      <View style={styles.context}>
+        <Text style={styles.contextLabel}>SELECTED KITCHEN</Text>
+        <Text style={styles.contextValue}>
+          {[organizationName, locationName].filter(Boolean).join(" · ") || "Current selected site"}
+        </Text>
+        <Text style={styles.cardBody}>
+          {available && retrievedAt
+            ? `Retrieved ${retrievedAt.toLocaleTimeString("en-GB", {
+                hour: "2-digit",
+                minute: "2-digit",
+                timeZone: "Europe/London",
+              })} UK time · ${day}`
+            : loading
+              ? "Retrieving current evidence…"
+              : "Current evidence unavailable"}
+        </Text>
+      </View>
       <View style={styles.summary}>
         <Text style={styles.summaryValue}>{available ? checks : "—"}</Text>
         <Text style={styles.summaryLabel}>open checks today</Text>
@@ -227,6 +252,7 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Refresh compliance coach"
+        accessibilityState={{ disabled: loading, busy: loading }}
         disabled={loading}
         onPress={refreshEvidence}
         style={styles.refresh}
@@ -268,39 +294,49 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
 }
 
 const styles = StyleSheet.create({
-  page: { gap: 12, padding: 20, paddingBottom: 84 },
-  eyebrow: { color: "#e43f2c", fontSize: 11, fontWeight: "900", letterSpacing: 1.8 },
-  title: { fontSize: 23, fontWeight: "800" },
-  intro: { color: "#666", fontSize: 13, lineHeight: 19 },
-  summary: { backgroundColor: "#111", borderRadius: 16, padding: 18 },
+  canvas: { backgroundColor: colours.canvas },
+  page: { ...screen, gap: 12 },
+  eyebrow: { color: colours.brand, fontSize: 11, fontWeight: "900", letterSpacing: 1.8 },
+  title: { color: colours.ink, fontSize: 23, fontWeight: "800" },
+  intro: { color: colours.muted, fontSize: 13, lineHeight: 19 },
+  context: {
+    backgroundColor: colours.card,
+    borderColor: colours.line,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+  },
+  contextLabel: { color: colours.muted, fontSize: 10, fontWeight: "800", letterSpacing: 1 },
+  contextValue: { color: colours.ink, fontSize: 14, fontWeight: "800", marginTop: 3 },
+  summary: { backgroundColor: colours.ink, borderRadius: 16, padding: 18 },
   summaryValue: { color: "#fff", fontSize: 28, fontWeight: "900" },
   summaryLabel: { color: "#bbb", fontSize: 12, marginTop: 2 },
   section: { fontSize: 11, fontWeight: "900", letterSpacing: 1.4, marginTop: 8 },
   card: {
     alignItems: "center",
-    backgroundColor: "#fff",
-    borderColor: "#e5e5e5",
+    backgroundColor: colours.card,
+    borderColor: colours.line,
     borderRadius: 14,
     borderWidth: 1,
     flexDirection: "row",
     gap: 12,
     padding: 14,
   },
-  refresh: { alignItems: "center", padding: 14 },
-  urgent: { borderColor: "#e43f2c" },
+  refresh: { alignItems: "center", minHeight: 48, justifyContent: "center", padding: 14 },
+  urgent: { borderColor: colours.danger },
   number: {
     alignItems: "center",
-    backgroundColor: "#fff0c7",
+    backgroundColor: colours.warningSoft,
     borderRadius: 999,
     height: 30,
     justifyContent: "center",
     width: 30,
   },
-  numberUrgent: { backgroundColor: "#fde5e1" },
+  numberUrgent: { backgroundColor: colours.dangerSoft },
   numberText: { fontSize: 12, fontWeight: "900" },
   copy: { flex: 1 },
   cardTitle: { fontSize: 14, fontWeight: "800" },
-  cardBody: { color: "#666", fontSize: 12, lineHeight: 17, marginTop: 3 },
+  cardBody: { color: colours.muted, fontSize: 12, lineHeight: 17, marginTop: 3 },
   arrow: { fontSize: 22 },
-  disclaimer: { color: "#777", fontSize: 11, lineHeight: 16, marginTop: 8 },
+  disclaimer: { color: colours.muted, fontSize: 11, lineHeight: 16, marginTop: 8 },
 });

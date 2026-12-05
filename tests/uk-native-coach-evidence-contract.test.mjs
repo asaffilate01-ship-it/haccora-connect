@@ -35,3 +35,13 @@ test("native coach never presents failed evidence as zero or a reassuring priori
   assert.match(source, /Retry loading/);
   assert.doesNotMatch(source, /No urgent evidence gaps found/);
 });
+
+test("native coach labels selected scope and shows retrieval time only for available evidence", () => {
+  assert.match(source, /organizationName, locationName/);
+  assert.match(source, /available && retrievedAt/);
+  assert.match(source, /setRetrievedAt\(new Date\(\)\)/);
+  assert.match(source, /Current evidence unavailable/);
+  assert.match(source, /timeZone: "Europe\/London"/);
+  assert.match(source, /RefreshControl refreshing=\{loading\} onRefresh=\{refreshEvidence\}/);
+  assert.match(source, /page: \{ \.\.\.screen, gap: 12 \}/);
+});
