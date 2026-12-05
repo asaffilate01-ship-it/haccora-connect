@@ -175,7 +175,6 @@ test("academy demonstrates linked food-safety workflows at every device size", a
   await page.getByRole("button", { name: "Save practice record" }).click();
   await expect(page.locator("#records")).toContainText("Label review: Fictional dish");
   await expect(page.locator("#trace-source option")).toHaveCount(1);
-
 });
 
 test("asset QR image decodes and produces linked history on each viewport", async ({ page }) => {
