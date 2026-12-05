@@ -11,8 +11,9 @@ const modeName = (mode: "managed" | "independent") =>
   mode === "managed" ? "Centrally managed" : "Self-managed";
 
 export default function BusinessNetworkScreen() {
-  const { session, workspaceReady, organizationId, organizationName, role, serviceStatus, loading } =
-    useSession();
+  const workspace = useSession();
+  const { session, workspaceReady, organizationId, organizationName, role } = workspace;
+  const { serviceStatus, loading } = workspace;
   if (loading) return <ActivityIndicator accessibilityLabel="Loading workspace" />;
   if (
     !session ||
@@ -66,7 +67,7 @@ function NetworkView({
       <Text style={styles.eyebrow}>HEAD OFFICE</Text>
       <Text style={styles.title}>Business network</Text>
       <Text style={styles.body}>
-        {organizationName ?? "Current business"} · Read-only branch and approved franchise summaries.
+        {organizationName ?? "Current business"} · Read-only network summaries.
       </Text>
       <Pressable
         accessibilityRole="button"
@@ -93,7 +94,7 @@ function NetworkView({
           </Text>
           <ComplianceCard
             title={totals.unavailable ? "Known premises (partial)" : "Visible active premises"}
-            detail={`${totals.ownPremises} company-owned · ${totals.linkedPremises} linked franchise premises`}
+            detail={`${totals.ownPremises} own · ${totals.linkedPremises} linked premises`}
             status={<Text style={styles.number}>{totals.visiblePremises}</Text>}
           />
           {totals.unavailable > 0 && (
@@ -103,7 +104,7 @@ function NetworkView({
           )}
           <ComplianceCard
             title={totals.unavailable ? "Known open actions (partial)" : "Visible open actions"}
-            detail={`${totals.ownOpenActions} own branches · ${totals.linkedOpenActions} linked franchise actions`}
+            detail={`${totals.ownOpenActions} own · ${totals.linkedOpenActions} linked actions`}
             status={
               <Text style={styles.number}>{totals.ownOpenActions + totals.linkedOpenActions}</Text>
             }
@@ -116,7 +117,11 @@ function NetworkView({
             <ComplianceCard
               key={branch.id}
               title={branch.name}
-              detail={`${branch.openChecks} recorded open checks · ${branch.temperatureExceptions} temperature exceptions today · ${branch.openActions} open actions`}
+              detail={[
+                branch.openChecks + " recorded open checks",
+                branch.temperatureExceptions + " temperature exceptions today",
+                branch.openActions + " open actions",
+              ].join(" · ")}
             />
           ))}
           <Text style={styles.section}>Franchise relationships</Text>
@@ -133,7 +138,7 @@ function NetworkView({
               detail={
                 modeName(franchise.mode) +
                 (franchise.available
-                  ? ` · ${franchise.activePremises} premises · ${franchise.openActions} open actions`
+                  ? ` · ${franchise.activePremises} sites · ${franchise.openActions} actions`
                   : " · Summary unavailable")
               }
             />
