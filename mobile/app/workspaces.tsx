@@ -69,7 +69,11 @@ function WorkspaceChoices({ userId }: { userId: string }) {
       {status === "error" && (
         <ComplianceCard title="Workspace list unavailable" detail="Reconnect and retry." />
       )}
-      {!!error && <Text accessibilityRole="alert" style={styles.message}>{error}</Text>}
+      {!!error && (
+        <Text accessibilityRole="alert" style={styles.message}>
+          {error}
+        </Text>
+      )}
       {status === "ready" && data.length === 0 && (
         <Text style={styles.message}>No active memberships with an available premises.</Text>
       )}
@@ -88,12 +92,18 @@ function WorkspaceChoices({ userId }: { userId: string }) {
             >
               <Text style={styles.company}>{choice.organization_name}</Text>
               <Text style={styles.message}>
-                {choice.location_name} · {choice.role}{selected ? " · Current" : ""}
+                {choice.location_name} · {choice.role}
+                {selected ? " · Current" : ""}
               </Text>
             </Pressable>
           );
         })}
-      <Pressable accessibilityRole="button" disabled={busy} onPress={refresh} style={styles.choice}>
+      <Pressable
+        accessibilityRole="button"
+        disabled={busy}
+        onPress={refresh}
+        style={styles.choice}
+      >
         <Text style={styles.company}>Refresh authorised workspaces</Text>
       </Pressable>
     </ScrollView>
