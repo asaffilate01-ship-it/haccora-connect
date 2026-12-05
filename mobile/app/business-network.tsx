@@ -154,8 +154,8 @@ function NetworkView({
         </>
       )}
       <Text style={styles.body}>
-        These are visible evidence counts, not compliance ratings or billable location allowances.
-        A franchise link does not grant access to another company's records.
+        These are visible evidence counts, not compliance ratings or billable location allowances. A
+        franchise link does not grant access to another company's records.
       </Text>
     </ScrollView>
   );
