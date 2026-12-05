@@ -2,8 +2,10 @@
   "use strict";
   const byId = (id) => document.getElementById(id);
   let data = null;
-  let active = "";
+  let active = new URLSearchParams(window.location.search).get("lesson") ?? "";
   let busy = false;
+  let walkthroughOpen = false;
+  let walkthroughStep = 0;
   const message = (text) => {
     byId("message").textContent = text;
   };
@@ -56,6 +58,8 @@
         render();
       }
       if (payload.action === "record") message("Practice record saved.");
+      if (payload.action === "resolve") message("Linked corrective action resolved.");
+      if (payload.action === "review-evidence") message("Evidence walkthrough reviewed.");
       if (payload.action === "add-business") message("Practice business created.");
     } catch (error) {
       if (payload.action === "switch" && data) render();
@@ -65,6 +69,7 @@
       buttons.forEach((node) => {
         node.disabled = false;
       });
+      if (data) renderWalkthrough();
     }
   }
   function render() {
@@ -93,35 +98,39 @@
     byId("add-panel").hidden =
       data.role !== "owner" || data.businesses.some((item) => item.id === "new-business");
     byId("count").textContent = String(data.records.length);
-    byId("issues").textContent = String(
-      data.records.filter((item) => item.result === "review").length,
-    );
+    byId("issues").textContent = String(data.openIssues.length);
+    const completed = data.modules.filter((item) => item.completed).length;
+    byId("progress-count").textContent = completed + " / " + data.modules.length;
+    byId("lesson-progress").max = data.modules.length;
+    byId("lesson-progress").value = completed;
     byId("tools").textContent = String(data.modules.length);
-    if (!data.modules.some((item) => item.id === active)) active = data.modules[0].id;
-    byId("modules").replaceChildren(
-      ...data.modules.map((module) => {
-        const button = document.createElement("button");
-        button.textContent = module.title;
-        button.setAttribute("aria-current", String(module.id === active));
-        button.addEventListener("click", () => {
-          if (busy) return;
-          active = module.id;
-          render();
-        });
-        return button;
-      }),
-    );
+    if (!data.modules.some((item) => item.id === active)) {
+      active = data.modules[0].id;
+      walkthroughOpen = false;
+      walkthroughStep = 0;
+    }
+    renderTools();
     const module = data.modules.find((item) => item.id === active);
     byId("module-title").textContent = module.title;
-    byId("exercise").textContent =
-      module.action +
-      ". Use fictional evidence and mark exceptions for review. This does not certify legal compliance.";
-    byId("record-form").hidden = !module.writable;
+    byId("exercise").textContent = module.explanation;
+    const isAction = active === "actions";
+    const writable = module.writable && !isAction;
+    byId("record-form").hidden = !writable;
     byId("readonly").hidden = module.writable;
     byId("title").value = module.item;
     byId("note").value = "";
     byId("result").value = "recorded";
-    byId("result").options[2].disabled = active !== "actions";
+    byId("reading-field").hidden = active !== "temperature";
+    byId("temperature").required = active === "temperature" && writable;
+    byId("temperature").value = "";
+    const batchModule = active === "goods-in" || active === "stock";
+    byId("batch-fields").hidden = !batchModule;
+    byId("batch").required = batchModule && writable;
+    byId("quantity").required = batchModule && writable;
+    byId("batch").value = "";
+    byId("quantity").value = "";
+    renderWalkthrough();
+    renderCases();
     byId("records").replaceChildren(
       ...data.records
         .filter((item) => item.module === active)
@@ -139,11 +148,92 @@
             " · " +
             new Date(record.created).toLocaleString("en-GB", { timeZone: "Europe/London" });
           container.append(heading, note, time);
+          const details = [];
+          if (record.temperatureC !== undefined) details.push(record.temperatureC + "°C");
+          if (record.batch) details.push("Batch " + record.batch, record.quantity + " units");
+          if (record.sourceId) details.push("Linked source: " + record.sourceId);
+          if (details.length) {
+            const detail = document.createElement("p");
+            detail.textContent = details.join(" · ");
+            container.append(detail);
+          }
+          if (!module.writable) {
+            const review = document.createElement("button");
+            review.textContent = "Review this evidence";
+            review.addEventListener(
+              "click",
+              () => void api({ action: "review-evidence", id: record.id }),
+            );
+            container.append(review);
+          }
           return container;
         }),
     );
     if (!byId("records").children.length)
       byId("records").textContent = "No practice records for this tool yet.";
+  }
+
+  function renderTools() {
+    if (!data) return;
+    const query = byId("tool-search").value.trim().toLowerCase();
+    const tools = data.modules.filter((module) =>
+      (module.title + " " + module.lesson).toLowerCase().includes(query),
+    );
+    byId("modules").replaceChildren(
+      ...tools.map((module) => {
+        const button = document.createElement("button");
+        button.textContent = (module.completed ? "✓ " : "") + module.title;
+        button.setAttribute("aria-current", String(module.id === active));
+        button.addEventListener("click", () => {
+          if (busy) return;
+          active = module.id;
+          walkthroughOpen = false;
+          walkthroughStep = 0;
+          render();
+        });
+        return button;
+      }),
+    );
+    if (!tools.length) byId("modules").textContent = "No matching lessons.";
+  }
+
+  function renderWalkthrough() {
+    const module = data.modules.find((item) => item.id === active);
+    const steps = [module.explanation, module.example, module.next];
+    byId("walkthrough").hidden = !walkthroughOpen;
+    byId("watch-example").setAttribute("aria-expanded", String(walkthroughOpen));
+    byId("watch-example").textContent = walkthroughOpen ? "Hide walkthrough" : "Watch walkthrough";
+    byId("walkthrough-step").textContent = steps[walkthroughStep];
+    byId("walk-count").textContent = "Step " + (walkthroughStep + 1) + " of " + steps.length;
+    byId("walk-back").disabled = walkthroughStep === 0;
+    byId("walk-next").disabled = walkthroughStep === steps.length - 1;
+    byId("try-example").hidden = !module.writable || active === "actions";
+  }
+
+  function renderCases() {
+    byId("case-panel").hidden = active !== "actions";
+    byId("resolve-form").hidden = !data.canResolve || data.openIssues.length === 0;
+    byId("resolution-note").value = "";
+    const cases = data.openIssues;
+    choices(
+      "case-id",
+      cases.map((record) => [record.id, record.title]),
+      cases[0]?.id ?? "",
+    );
+    byId("open-cases").replaceChildren(
+      ...cases.map((record) => {
+        const row = document.createElement("article");
+        row.className = "record";
+        const title = document.createElement("strong");
+        title.textContent = record.title;
+        const note = document.createElement("p");
+        note.textContent = record.note;
+        row.append(title, note);
+        return row;
+      }),
+    );
+    if (!cases.length)
+      byId("open-cases").textContent = "No unresolved exceptions at this premises.";
   }
   function change() {
     if (!data) return;
@@ -174,6 +264,44 @@
       site: byId("new-site").value,
     });
   });
+  byId("tool-search").addEventListener("input", renderTools);
+  byId("watch-example").addEventListener("click", () => {
+    if (!data || busy) return;
+    walkthroughOpen = !walkthroughOpen;
+    walkthroughStep = 0;
+    renderWalkthrough();
+  });
+  byId("walk-back").addEventListener("click", () => {
+    if (walkthroughStep > 0) walkthroughStep--;
+    renderWalkthrough();
+  });
+  byId("walk-next").addEventListener("click", () => {
+    if (walkthroughStep < 2) walkthroughStep++;
+    renderWalkthrough();
+  });
+  byId("try-example").addEventListener("click", () => {
+    if (!data || busy) return;
+    const module = data.modules.find((item) => item.id === active);
+    if (!module?.writable || active === "actions") return;
+    byId("title").value = module.item;
+    byId("note").value = module.example.slice(0, 250);
+    if (active === "temperature") byId("temperature").value = "8";
+    if (active === "goods-in" || active === "stock") {
+      byId("batch").value = "TRAIN-BATCH-001";
+      byId("quantity").value = "12";
+    }
+    byId("result").value = "recorded";
+    byId("note").focus();
+    message("Sample loaded. Review and save it to complete the practice exercise.");
+  });
+  byId("resolve-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    void api({
+      action: "resolve",
+      id: byId("case-id").value,
+      note: byId("resolution-note").value,
+    });
+  });
   byId("record-form").addEventListener("submit", (event) => {
     event.preventDefault();
     void api({
@@ -182,6 +310,9 @@
       title: byId("title").value,
       result: byId("result").value,
       note: byId("note").value,
+      temperatureC: active === "temperature" ? byId("temperature").valueAsNumber : undefined,
+      batch: byId("batch").value,
+      quantity: byId("quantity").valueAsNumber,
     });
   });
   byId("export").addEventListener("click", () => {
@@ -192,15 +323,35 @@
       return '"' + text.replaceAll('"', '""') + '"';
     };
     const rows = [
-      ["Training only", "Module", "Record", "Outcome", "Note", "Role", "Date"],
+      [
+        "Training only",
+        "Business",
+        "Premises",
+        "Module",
+        "Record",
+        "Outcome",
+        "Note",
+        "Role",
+        "Date",
+        "Source ID",
+        "Batch",
+        "Quantity",
+        "Temperature C",
+      ],
       ...data.records.map((record) => [
         "Fictional",
+        record.business,
+        record.site,
         record.module,
         record.title,
         record.result,
         record.note,
         record.actor,
         record.created,
+        record.sourceId ?? "",
+        record.batch ?? "",
+        record.quantity ?? "",
+        record.temperatureC ?? "",
       ]),
     ];
     const url = URL.createObjectURL(

@@ -82,3 +82,78 @@ test("the sandbox never calls production tables or grants real auth roles", asyn
   assert.doesNotMatch(browser, /innerHTML|localStorage|sessionStorage/);
   new Function(browser);
 });
+
+test("temperature exceptions flow into corrective action resolution without losing the source", () => {
+  const state = initialSandboxState();
+  const logged = applySandboxAction(state, {
+    action: "record",
+    module: "temperature",
+    title: "Fridge check",
+    result: "recorded",
+    note: "Fictional high reading",
+    temperatureC: 8,
+  });
+  const source = logged.records.at(-1);
+  assert.equal(source.result, "review");
+  assert.ok(sandboxSnapshot(logged).openIssues.some((item) => item.id === source.id));
+  const staff = { ...logged, role: "staff" };
+  assert.equal(applySandboxAction(staff, { action: "resolve", id: source.id, note: "Done" }), null);
+  const manager = { ...logged, role: "manager" };
+  const resolved = applySandboxAction(manager, {
+    action: "resolve",
+    id: source.id,
+    note: "Investigated and rechecked",
+  });
+  assert.equal(resolved.records.at(-1).sourceId, source.id);
+  assert.ok(resolved.records.some((item) => item.id === source.id && item.result === "review"));
+  assert.ok(!sandboxSnapshot(resolved).openIssues.some((item) => item.id === source.id));
+  assert.equal(
+    applySandboxAction(resolved, { action: "resolve", id: source.id, note: "Again" }),
+    null,
+  );
+  assert.ok(sandboxSnapshot(resolved).modules.find((item) => item.id === "actions").completed);
+});
+
+test("accepted deliveries create exactly one linked stock receipt and review holds stock", () => {
+  const state = initialSandboxState();
+  const input = {
+    action: "record",
+    module: "goods-in",
+    title: "Delivery",
+    result: "recorded",
+    note: "Accepted",
+    batch: "BATCH-01",
+    quantity: 12,
+  };
+  const received = applySandboxAction(state, input);
+  assert.equal(received.records.length, state.records.length + 2);
+  const [delivery, receipt] = received.records.slice(-2);
+  assert.equal(receipt.module, "stock");
+  assert.equal(receipt.sourceId, delivery.id);
+  assert.equal(receipt.batch, "BATCH-01");
+  assert.equal(receipt.quantity, 12);
+  const held = applySandboxAction(state, { ...input, result: "review" });
+  assert.equal(held.records.length, state.records.length + 1);
+  assert.ok(sandboxSnapshot(held).openIssues.some((item) => item.batch === "BATCH-01"));
+  assert.equal(applySandboxAction(state, { ...input, quantity: 0 }), null);
+});
+
+test("each module has a guided example and read-only progress cannot mutate evidence", () => {
+  const state = initialSandboxState();
+  assert.ok(
+    sandboxSnapshot(state).modules.every(
+      (item) => item.lesson && item.explanation && item.example && item.next,
+    ),
+  );
+  const inspector = { ...state, role: "inspector" };
+  const evidence = inspector.records.find(
+    (item) =>
+      item.business === inspector.business &&
+      item.site === inspector.site &&
+      item.module === "checks",
+  );
+  const reviewed = applySandboxAction(inspector, { action: "review-evidence", id: evidence.id });
+  assert.deepEqual(reviewed.records, inspector.records);
+  assert.ok(sandboxSnapshot(reviewed).modules.find((item) => item.id === "checks").completed);
+  assert.equal(applySandboxAction(inspector, { action: "review-evidence", id: "unknown" }), null);
+});
