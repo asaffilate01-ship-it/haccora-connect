@@ -25,8 +25,7 @@ const PAGE_SIZE = 25;
 const emptyForm: WasteForm = { item: "", qty: "", unit: "kg", reason: "", note: "", cost: "" };
 const money = (value: number) =>
   value.toLocaleString("en-GB", { style: "currency", currency: "GBP" });
-const quantity = (value: number) =>
-  value.toLocaleString("en-GB", { maximumFractionDigits: 6 });
+const quantity = (value: number) => value.toLocaleString("en-GB", { maximumFractionDigits: 6 });
 
 type Write = NonNullable<ReturnType<typeof parseWasteForm>> & {
   id: string;
@@ -147,12 +146,13 @@ function SiteWaste({
   useEffect(() => {
     void load();
     const refresh = () => {
+      if (lock.current) return;
       const day = operationalDate(new Date(), "Europe/London");
       if (day !== today) setToday(day);
-      else if (!lock.current) void load();
+      else void load();
     };
     const timer = window.setInterval(() => {
-      setToday(operationalDate(new Date(), "Europe/London"));
+      if (!lock.current) setToday(operationalDate(new Date(), "Europe/London"));
     }, 60_000);
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);
@@ -223,7 +223,9 @@ function SiteWaste({
       lock.current = false;
       if (mounted.current) {
         setBusy(false);
-        await load();
+        const day = operationalDate(new Date(), "Europe/London");
+        if (day !== today) setToday(day);
+        else await load();
       }
     }
   };
@@ -285,6 +287,7 @@ function SiteWaste({
             disabled={busy}
             onClick={() => {
               setPeriod(days);
+              setReason("");
               setPage(0);
             }}
           >
@@ -487,10 +490,19 @@ function SiteWaste({
                   </div>
                   <div className="text-sm lg:col-span-2">
                     <p className="text-xs text-muted-foreground">Recorded cost</p>
-                    {cost !== null ? money(cost) : row.cost_eur !== null ? "Legacy/non-GBP" : "Uncosted"}
+                    {cost !== null
+                      ? money(cost)
+                      : row.cost_eur !== null || row.cost_gbp !== null
+                        ? "Legacy/non-GBP"
+                        : "Uncosted"}
                   </div>
-                  <time dateTime={row.logged_at} className="text-xs text-muted-foreground lg:col-span-3">
-                    {new Date(row.logged_at).toLocaleString("en-GB", { timeZone: "Europe/London" })}
+                  <time
+                    dateTime={row.logged_at}
+                    className="text-xs text-muted-foreground lg:col-span-3"
+                  >
+                    {new Date(row.logged_at).toLocaleString("en-GB", {
+                      timeZone: "Europe/London",
+                    })}
                   </time>
                 </li>
               );
@@ -499,7 +511,10 @@ function SiteWaste({
         )}
       </section>
       {ready && (
-        <nav className="flex flex-wrap items-center justify-between gap-2 text-sm" aria-label="Waste pages">
+        <nav
+          className="flex flex-wrap items-center justify-between gap-2 text-sm"
+          aria-label="Waste pages"
+        >
           <span>
             {matches.length} matching records · Page {currentPage + 1} of {pages}
           </span>
