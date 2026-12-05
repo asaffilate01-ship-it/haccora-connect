@@ -123,7 +123,10 @@ function withSecurityHeaders(response: Response, request: Request): Response {
       "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; " +
         "img-src 'self' data: blob:; media-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'",
     );
-    headers.set("Permissions-Policy", "camera=(self), geolocation=(self), microphone=(), payment=()");
+    headers.set(
+      "Permissions-Policy",
+      "camera=(self), geolocation=(self), microphone=(), payment=()",
+    );
   }
   return new Response(response.body, {
     status: response.status,

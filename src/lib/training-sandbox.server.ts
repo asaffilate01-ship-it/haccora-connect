@@ -1,4 +1,9 @@
-import { applySandboxAction, initialSandboxState, sandboxSnapshot, trainingAssetLabel } from "./training-sandbox-model";
+import {
+  applySandboxAction,
+  initialSandboxState,
+  sandboxSnapshot,
+  trainingAssetLabel,
+} from "./training-sandbox-model";
 import { renderQrDataUrl } from "./qr";
 import type { SandboxState } from "./training-sandbox-model";
 import { isTrainingSandboxOrigin } from "./training-host";

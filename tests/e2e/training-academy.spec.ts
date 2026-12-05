@@ -115,7 +115,10 @@ test("asset QR image decodes and produces linked history on each viewport", asyn
     ["/training", ["src/lib/training-sandbox.html", "text/html"]],
     ["/training-sandbox.js", ["src/lib/training-sandbox.js", "text/javascript"]],
     ["/training-sandbox.css", ["src/lib/training-sandbox.css", "text/css"]],
-    ["/training-qr-decoder.js", ["node_modules/@zxing/browser/umd/zxing-browser.min.js", "text/javascript"]],
+    [
+      "/training-qr-decoder.js",
+      ["node_modules/@zxing/browser/umd/zxing-browser.min.js", "text/javascript"],
+    ],
   ]);
   let state = initialSandboxState();
   let signedIn = false;
@@ -143,7 +146,16 @@ test("asset QR image decodes and produces linked history on each viewport", asyn
         await route.fulfill({ status: 404, json: { error: "Asset not available" } });
         return;
       }
-      await route.fulfill({ json: { label: { value, qr: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(renderSVG(value, { ecc: "M", border: 4 })) } } });
+      await route.fulfill({
+        json: {
+          label: {
+            value,
+            qr:
+              "data:image/svg+xml;charset=utf-8," +
+              encodeURIComponent(renderSVG(value, { ecc: "M", border: 4 })),
+          },
+        },
+      });
       return;
     } else if (input.action !== "load") {
       const next = applySandboxAction(state, input);
@@ -168,9 +180,13 @@ test("asset QR image decodes and produces linked history on each viewport", asyn
   await page.getByRole("button", { name: "Generate QR label" }).click();
   await expect(page.locator("#asset-qr")).toBeVisible();
   await expect(page.locator("#asset-token")).toHaveText(/^HACCORA-TRAINING:/);
-  await page.locator("#asset-qr").evaluate(async (image: HTMLImageElement) => { await image.decode(); });
+  await page.locator("#asset-qr").evaluate(async (image: HTMLImageElement) => {
+    await image.decode();
+  });
   const image = await page.locator("#asset-qr").screenshot();
-  await page.locator("#qr-image").setInputFiles({ name: "training-label.png", mimeType: "image/png", buffer: image });
+  await page
+    .locator("#qr-image")
+    .setInputFiles({ name: "training-label.png", mimeType: "image/png", buffer: image });
   await expect(page.locator("#asset-history")).toContainText("Reported scan: image");
   await page.locator("#asset-event-kind").selectOption("maintenance");
   await page.locator("#asset-note").fill("Service check complete");
@@ -182,6 +198,8 @@ test("asset QR image decodes and produces linked history on each viewport", asyn
   await page.locator("#role").selectOption("inspector");
   await expect(page.locator("#scope")).toContainText("inspector");
   await expect(page.locator("#asset-event-form")).toBeHidden();
-  const layout = await page.locator("html").evaluate((element) => ({ client: element.clientWidth, scroll: element.scrollWidth }));
+  const layout = await page
+    .locator("html")
+    .evaluate((element) => ({ client: element.clientWidth, scroll: element.scrollWidth }));
   expect(layout.scroll).toBeLessThanOrEqual(layout.client + 1);
 });

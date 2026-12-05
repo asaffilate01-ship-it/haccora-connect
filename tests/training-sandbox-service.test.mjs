@@ -107,7 +107,10 @@ function fakeDatabase() {
   };
   const { handleTrainingSandbox } = compile(service, (path) => {
     if (path === "./training-host") return host;
-    if (path === "./qr") return { renderQrDataUrl: (value) => "data:image/svg+xml," + encodeURIComponent(renderSVG(value)) };
+    if (path === "./qr")
+      return {
+        renderQrDataUrl: (value) => "data:image/svg+xml," + encodeURIComponent(renderSVG(value)),
+      };
     if (path === "./training-sandbox-model") return model;
     if (path === "../integrations/supabase/client.server") return { supabaseAdmin: db };
     throw Error("Unexpected import: " + path);
@@ -192,16 +195,36 @@ test("asset labels and scans use only the current fictional premises", async () 
   const handle = fixture.handleTrainingSandbox;
   const login = await call(handle, { action: "login", code });
   const asset = login.body.snapshot.assets[0];
-  const label = await call(handle, { action: "asset-label", assetId: asset.id, revision: 0 }, login.cookie);
+  const label = await call(
+    handle,
+    { action: "asset-label", assetId: asset.id, revision: 0 },
+    login.cookie,
+  );
   assert.equal(label.status, 200);
   assert.match(label.body.label.value, /^HACCORA-TRAINING:/);
   assert.match(label.body.label.qr, /^data:image\/svg\+xml/);
-  const scan = await call(handle, { action: "asset-scan", code: label.body.label.value, scanSource: "image", revision: 0 }, login.cookie);
+  const scan = await call(
+    handle,
+    { action: "asset-scan", code: label.body.label.value, scanSource: "image", revision: 0 },
+    login.cookie,
+  );
   assert.equal(scan.status, 200);
   const event = scan.body.snapshot.records.at(-1);
   assert.equal(event.assetId, asset.id);
   assert.equal(event.scanSource, "image");
-  const saved = await call(handle, { action: "asset-event", assetId: asset.id, eventKind: "maintenance", note: "Fictional check complete", result: "recorded", scanId: event.id, revision: 1 }, login.cookie);
+  const saved = await call(
+    handle,
+    {
+      action: "asset-event",
+      assetId: asset.id,
+      eventKind: "maintenance",
+      note: "Fictional check complete",
+      result: "recorded",
+      scanId: event.id,
+      revision: 1,
+    },
+    login.cookie,
+  );
   assert.equal(saved.status, 200);
   assert.equal(saved.body.snapshot.records.at(-1).scanId, event.id);
 });

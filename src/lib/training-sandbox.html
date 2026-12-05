@@ -93,12 +93,20 @@
           <button id="open-assets" type="button" hidden>Equipment &amp; QR scanner</button>
           <button id="open-audit" type="button">Audit trail &amp; reports</button>
         </div>
-        <section id="asset-workspace" class="card asset-workspace" hidden aria-labelledby="asset-title">
+        <section
+          id="asset-workspace"
+          class="card asset-workspace"
+          hidden
+          aria-labelledby="asset-title"
+        >
           <div class="record-header">
             <div>
               <p class="eyebrow">Equipment identity &amp; evidence</p>
               <h2 id="asset-title">Equipment and assets</h2>
-              <p>Register, scan, inspect and review fictional equipment. Records belong only to this practice premises.</p>
+              <p>
+                Register, scan, inspect and review fictional equipment. Records belong only to this
+                practice premises.
+              </p>
             </div>
             <button id="show-assets" type="button">Return to lessons</button>
           </div>
@@ -114,16 +122,32 @@
           <div class="asset-grid">
             <div class="asset-tools">
               <h3>Scan equipment</h3>
-              <p class="small">Use a printed training label, an image of its QR, or enter the exact asset code. No production QR links are opened.</p>
-              <label class="check-label"><input id="asset-gps" type="checkbox" /> Include optional device GPS (approximate, client-reported)</label>
+              <p class="small">
+                Use a printed training label, an image of its QR, or enter the exact asset code. No
+                production QR links are opened.
+              </p>
+              <label class="check-label"
+                ><input id="asset-gps" type="checkbox" /> Include optional device GPS (approximate,
+                client-reported)</label
+              >
               <div class="asset-buttons">
                 <button id="camera-start" type="button">Scan QR with camera</button>
                 <button id="camera-stop" type="button" hidden>Stop camera</button>
               </div>
               <video id="scan-video" class="scan-video" autoplay muted playsinline hidden></video>
-              <label>Scan QR from image<input id="qr-image" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+              <label
+                >Scan QR from image<input
+                  id="qr-image"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+              /></label>
               <form id="asset-scan-form">
-                <label>Training QR token or equipment code<input id="asset-code" required maxlength="120" /></label>
+                <label
+                  >Training QR token or equipment code<input
+                    id="asset-code"
+                    required
+                    maxlength="120"
+                /></label>
                 <button type="submit">Find and log asset scan</button>
               </form>
               <h3>Asset register</h3>
@@ -133,26 +157,72 @@
               <h3 id="selected-asset-title">Choose an asset</h3>
               <p id="selected-asset-meta"></p>
               <div id="asset-label" class="qr-label" hidden>
-                <img id="asset-qr" width="180" height="180" alt="Scannable training equipment QR code" />
+                <img
+                  id="asset-qr"
+                  width="180"
+                  height="180"
+                  alt="Scannable training equipment QR code"
+                />
                 <strong id="asset-label-code"></strong>
                 <small id="asset-token"></small>
-                <div class="asset-buttons"><button id="print-label" type="button">Print QR label</button><button id="download-label" type="button">Download QR</button></div>
+                <div class="asset-buttons">
+                  <button id="print-label" type="button">Print QR label</button
+                  ><button id="download-label" type="button">Download QR</button>
+                </div>
               </div>
               <button id="generate-label" type="button" hidden>Generate QR label</button>
               <form id="asset-event-form" hidden>
-                <label>Record type<select id="asset-event-kind"><option value="check">Equipment check</option><option value="maintenance">Maintenance / service</option><option value="calibration">Calibration</option><option value="repair">Repair</option><option value="retired">Retire asset</option></select></label>
-                <label>Outcome<select id="asset-outcome"><option value="recorded">Recorded / satisfactory</option><option value="review">Needs corrective action</option></select></label>
-                <label>Evidence and observations<textarea id="asset-note" required maxlength="250" rows="3"></textarea></label>
+                <label
+                  >Record type<select id="asset-event-kind">
+                    <option value="check">Equipment check</option>
+                    <option value="maintenance">Maintenance / service</option>
+                    <option value="calibration">Calibration</option>
+                    <option value="repair">Repair</option>
+                    <option value="retired">Retire asset</option>
+                  </select></label
+                >
+                <label
+                  >Outcome<select id="asset-outcome">
+                    <option value="recorded">Recorded / satisfactory</option>
+                    <option value="review">Needs corrective action</option>
+                  </select></label
+                >
+                <label
+                  >Evidence and observations<textarea
+                    id="asset-note"
+                    required
+                    maxlength="250"
+                    rows="3"
+                  ></textarea>
+                </label>
                 <button type="submit">Save asset evidence</button>
               </form>
-              <div class="record-header"><h3>Asset history</h3><button id="asset-report" type="button">Print asset report</button></div>
+              <div class="record-header">
+                <h3>Asset history</h3>
+                <button id="asset-report" type="button">Print asset report</button>
+              </div>
               <div id="asset-history"></div>
             </div>
           </div>
         </section>
         <section id="audit-panel" class="card audit-panel" hidden aria-labelledby="audit-title">
-          <div class="record-header"><div><p class="eyebrow">Practice audit trail</p><h2 id="audit-title">Evidence and audit report</h2><p id="audit-scope"></p></div><div class="asset-buttons"><button id="print-audit" type="button">Print / save PDF</button><button id="audit-csv" type="button">Export audit CSV</button><button id="close-audit" type="button">Close report</button></div></div>
-          <p class="small">Server-recorded times, simulated role, outcomes and links. Device time, scan source and GPS are client-reported, not independently verified. Resetting the practice session clears the trail.</p>
+          <div class="record-header">
+            <div>
+              <p class="eyebrow">Practice audit trail</p>
+              <h2 id="audit-title">Evidence and audit report</h2>
+              <p id="audit-scope"></p>
+            </div>
+            <div class="asset-buttons">
+              <button id="print-audit" type="button">Print / save PDF</button
+              ><button id="audit-csv" type="button">Export audit CSV</button
+              ><button id="close-audit" type="button">Close report</button>
+            </div>
+          </div>
+          <p class="small">
+            Server-recorded times, simulated role, outcomes and links. Device time, scan source and
+            GPS are client-reported, not independently verified. Resetting the practice session
+            clears the trail.
+          </p>
           <div id="audit-rows"></div>
         </section>
         <div class="layout">
