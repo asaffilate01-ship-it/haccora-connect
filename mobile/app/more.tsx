@@ -1,5 +1,5 @@
 import { Redirect, router } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   BellRing,
   Boxes,
@@ -12,6 +12,8 @@ import {
   GraduationCap,
   HeartPulse,
   Lightbulb,
+  LogOut,
+  RefreshCw,
   ScanLine,
   Search,
   ShieldCheck,
@@ -21,8 +23,9 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react-native";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSession } from "@/lib/session";
+import { supabase } from "@/lib/supabase";
 import { matchesWorkspaceSearch } from "@/lib/workspace-search";
 import { cardShadow, colours, screen, typeScale } from "@/lib/theme";
 
@@ -66,6 +69,7 @@ const groups: readonly Group[] = [
       ["Corrective actions", "/actions", ALL_TENANT_ROLES, BellRing],
       ["Compliance coach", "/coach", ["owner", "manager"], Lightbulb],
       ["Billing & subscription", "/billing", ["owner"], CreditCard],
+      ["Sync recovery", "/sync", ALL_WORKSPACE_ROLES, RefreshCw],
       ["Alerts & security", "/settings", ALL_WORKSPACE_ROLES, ShieldCheck],
     ],
   ],
@@ -75,11 +79,52 @@ export default function More() {
   const workspace = useSession();
   const { session, workspaceReady, loading, role, serviceStatus } = workspace;
   const [query, setQuery] = useState("");
+  const [signingOut, setSigningOut] = useState(false);
+  const signingOutRef = useRef(false);
   const { organizationName, locationName } = workspace;
   if (loading) return null;
   if (!session) return <Redirect href="/login" />;
   if (!workspaceReady) return <Redirect href="/onboarding" />;
   if (serviceStatus !== "active") return <Redirect href="/account-status" />;
+
+  const switchAccount = () => {
+    if (signingOutRef.current) return;
+    const expectedUser = session.user.id;
+    Alert.alert(
+      "Switch account?",
+      "Queued records remain on this device. Sign in with the original account to review or upload them.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Sign out",
+          onPress: () => {
+            if (signingOutRef.current) return;
+            signingOutRef.current = true;
+            setSigningOut(true);
+            void (async () => {
+              try {
+                const { data, error: sessionError } = await supabase.auth.getSession();
+                if (sessionError || data.session?.user.id !== expectedUser) {
+                  throw new Error("The active account changed.");
+                }
+                const { error } = await supabase.auth.signOut({ scope: "local" });
+                if (error) throw error;
+                router.replace("/login");
+              } catch {
+                Alert.alert(
+                  "Could not sign out",
+                  "Check your connection and try again. Your queued evidence has not been removed.",
+                );
+              } finally {
+                signingOutRef.current = false;
+                setSigningOut(false);
+              }
+            })();
+          },
+        },
+      ],
+    );
+  };
 
   const visibleGroups = groups
     .map(
@@ -111,6 +156,17 @@ export default function More() {
         Frequent tasks stay under Log. Less-used evidence, people and management tools are grouped
         here.
       </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: signingOut, busy: signingOut }}
+        disabled={signingOut}
+        onPress={switchAccount}
+        style={({ pressed }) => [styles.account, pressed && styles.pressed]}
+      >
+        <LogOut size={18} color={colours.brand} />
+        <Text style={styles.label}>{signingOut ? "Signing out…" : "Sign out / switch account"}</Text>
+        <ChevronRight size={18} color={colours.subtle} />
+      </Pressable>
       <View style={styles.search}>
         <Search size={18} color={colours.muted} />
         <TextInput
@@ -181,6 +237,17 @@ const styles = StyleSheet.create({
   },
   workspace: { color: colours.ink, fontSize: 12, fontWeight: "800", marginTop: -5 },
   intro: { color: colours.muted, fontSize: 13, lineHeight: 19, marginBottom: 3 },
+  account: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 50,
+    gap: 10,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: colours.line,
+    borderRadius: 14,
+    backgroundColor: colours.card,
+  },
   search: {
     flexDirection: "row",
     alignItems: "center",
