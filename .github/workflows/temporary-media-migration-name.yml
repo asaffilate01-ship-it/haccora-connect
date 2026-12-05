@@ -1,0 +1,17 @@
+name: Generate training media migration name (temporary)
+on:
+  push:
+    branches: [automation/uk-training-media-migration-20261205]
+permissions:
+  contents: read
+jobs:
+  migration-name:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@46f7f98c7f948ad727d22c1e67fab04c223a0520
+        with:
+          version: 2.111.0
+      - run: supabase migration new training_sandbox_media
