@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import scenarios from "../../shared/uk-demo-scenarios.json";
+import scenarios from "../../shared/uk-demo-scenarios.json" with { type: "json" };
 
 const origin = "https://demo.haccora.co.uk";
 const enabled = process.env.HACCORA_FULL_DEMO_E2E === "true";
