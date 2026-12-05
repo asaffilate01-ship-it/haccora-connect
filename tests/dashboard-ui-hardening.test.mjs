@@ -55,7 +55,9 @@ test("production Supabase deployment is protected and inventories every function
   assert.match(workflow, /SUPABASE_ACCESS_TOKEN/);
   assert.match(workflow, /PRODUCTION_SUPABASE_DB_PASSWORD/);
   assert.match(workflow, /supabase db push --dry-run --linked/);
-  assert.match(workflow, /supabase db push --linked --include-all/);
+  assert.match(workflow, /supabase db push --linked --password/);
+  assert.doesNotMatch(workflow, /--include-all/);
+  assert.match(workflow, /plan-production-migrations\.mjs/);
   assert.match(workflow, /supabase functions deploy --project-ref/);
   for (const name of [
     "billing",
