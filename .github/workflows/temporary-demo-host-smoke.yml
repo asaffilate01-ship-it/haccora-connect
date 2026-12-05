@@ -1,0 +1,32 @@
+name: UK demo host smoke (read-only)
+on:
+  push:
+    branches: [automation/check-uk-demo-host-20261205]
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify DNS and HTTPS
+        run: |
+          set +e
+          for host in demo.haccora.co.uk haccora.co.uk; do
+            echo "HOST=$host"
+            getent ahostsv4 "$host" | head -3
+            if [ "$host" = demo.haccora.co.uk ]; then
+              path=/login
+            else
+              path=/health.json
+            fi
+            status=$(curl --proto '=https' --max-time 20 -sS -D /tmp/haccora-headers -o /tmp/haccora-body -w '%{http_code}' "https://$host$path")
+            echo "HTTP_STATUS=$status"
+            grep -iE '^(x-haccora-release|content-type|location|cache-control):' /tmp/haccora-headers | head -10
+            if grep -q 'Open practice workspace' /tmp/haccora-body; then echo 'DEMO_UI_PRESENT=true'; else echo 'DEMO_UI_PRESENT=false'; fi
+          done
+      - name: Verify the demo API denies unauthenticated access
+        run: |
+          status=$(curl --proto '=https' --max-time 20 -sS -o /tmp/demo-result -w '%{http_code}' -X POST -H 'Origin: https://demo.haccora.co.uk' -H 'Content-Type: application/json' --data '{"action":"load"}' https://demo.haccora.co.uk/api/training-sandbox || true)
+          echo "DEMO_API_STATUS=$status"
+          if grep -q 'Enter the demo access code' /tmp/demo-result; then echo 'DEMO_API_AUTH_REQUIRED=true'; fi
