@@ -80,6 +80,8 @@ function SiteStock({
   const [showMovements, setShowMovements] = useState(false);
   const [historyVersion, setHistoryVersion] = useState(0);
   const [count, setCount] = useState("");
+  const [target, setTarget] = useState<StockRow | null>(null);
+  const [targetValue, setTargetValue] = useState("");
   const [busy, setBusy] = useState(false);
   const mounted = useRef(false);
   const requestId = useRef(0);
@@ -253,6 +255,70 @@ function SiteStock({
     current?.qty === counting.qty &&
     current?.unit === counting.unit &&
     current?.par === counting.par;
+  const targetPar = parseStockQuantity(targetValue);
+  const currentTarget = rows.find((row) => row.id === target?.id);
+  const targetUnchanged =
+    !!target &&
+    currentTarget?.updated_at === target.updated_at &&
+    currentTarget?.qty === target.qty &&
+    currentTarget?.unit === target.unit &&
+    currentTarget?.par === target.par;
+  const saveTarget = async () => {
+    if (
+      !canEdit ||
+      !ready ||
+      writeLock.current ||
+      !target ||
+      !targetUnchanged ||
+      targetPar === null
+    ) {
+      return;
+    }
+    if (targetPar === target.par) {
+      setTarget(null);
+      setNotice("The replenishment target is unchanged.");
+      return;
+    }
+    writeLock.current = true;
+    setBusy(true);
+    setNotice("");
+    try {
+      const result = await supabase
+        .from("stock_items")
+        .update({ par: targetPar })
+        .eq("id", target.id)
+        .eq("organization_id", organizationId)
+        .eq("location_id", locationId)
+        .eq("qty", target.qty)
+        .eq("unit", target.unit)
+        .eq("par", target.par)
+        .eq("updated_at", target.updated_at)
+        .select(fields)
+        .maybeSingle();
+      if (
+        result.error ||
+        !confirmsStockWrite(
+          result.data,
+          { id: target.id, qty: target.qty, unit: target.unit, par: targetPar },
+          scope,
+        )
+      ) {
+        throw new Error("Target update not confirmed");
+      }
+      if (mounted.current) {
+        setTarget(null);
+        setNotice("Replenishment target updated. No stock quantity or purchase order was changed.");
+      }
+    } catch {
+      if (mounted.current) {
+        setTarget(null);
+        setNotice("Target update not confirmed. Review the refreshed item before retrying.");
+      }
+    } finally {
+      await finish();
+    }
+  };
+
   const saveCount = async () => {
     if (!canEdit || !ready || writeLock.current || !counting || !unchanged || counted === null) {
       return;
@@ -305,7 +371,7 @@ function SiteStock({
   };
 
   return (
-    <div className="space-y-6 p-6 md:p-10">
+    <div className="space-y-6 p-4 sm:p-6 xl:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="eyebrow">Inventory · selected kitchen</div>
@@ -325,7 +391,7 @@ function SiteStock({
           {canEdit && (
             <button
               className="btn-alert-solid inline-flex min-h-11 items-center gap-2 text-sm"
-              disabled={!ready || busy || formOpen || counting !== null}
+              disabled={!ready || busy || formOpen || counting !== null || target !== null}
               onClick={() => setFormOpen(true)}
             >
               <Plus size={16} /> Add item
@@ -481,6 +547,50 @@ function SiteStock({
           </div>
         </section>
       )}
+      {target && canEdit && (
+        <section className="surface space-y-3 p-5" aria-label="Edit replenishment target">
+          <h2 className="font-display text-xl">Par target · {target.name}</h2>
+          <p className="text-sm">
+            Current recorded target: {target.par > 0 ? `${target.par} ${target.unit}` : "Not set"}
+          </p>
+          <label className="grid max-w-xs gap-1 text-sm font-medium">
+            New target ({target.unit})
+            <input
+              className="min-h-11 rounded-lg border border-border bg-card px-3 py-2"
+              inputMode="decimal"
+              value={targetValue}
+              maxLength={14}
+              disabled={busy}
+              onChange={(event) => setTargetValue(event.target.value)}
+            />
+          </label>
+          <p className="text-xs text-muted-foreground">
+            Enter zero to unset the target. Review supplier pack sizes, outstanding orders and
+            demand separately. This only changes the recorded par level.
+          </p>
+          {ready && !targetUnchanged && (
+            <p role="alert" className="text-sm text-destructive">
+              The item changed. Close and review the current target.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="btn-alert-solid min-h-11 px-4 text-sm"
+              disabled={!ready || busy || !targetUnchanged || targetPar === null}
+              onClick={() => void saveTarget()}
+            >
+              {busy ? "Saving…" : "Save target"}
+            </button>
+            <button
+              className="btn-secondary min-h-11 px-4 text-sm"
+              disabled={busy}
+              onClick={() => setTarget(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </section>
+      )}
       {showMovements && (
         <StockMovementRegister
           organizationId={organizationId}
@@ -506,7 +616,7 @@ function SiteStock({
         />
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <label className="flex min-h-11 flex-1 items-center gap-2 rounded-lg border border-border px-3">
+        <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg border border-border px-3">
           <Search size={16} className="text-muted-foreground" />
           <input
             className="w-full bg-transparent text-sm outline-none"
@@ -554,8 +664,11 @@ function SiteStock({
               const band = stockBand(row);
               const shortfall = stockShortfall(row);
               return (
-                <li key={row.id} className="grid gap-3 px-5 py-4 md:grid-cols-12 md:items-center">
-                  <div className="flex items-center gap-3 md:col-span-4">
+                <li
+                  key={row.id}
+                  className="grid gap-3 px-4 py-4 sm:grid-cols-2 lg:grid-cols-12 lg:items-center"
+                >
+                  <div className="flex items-center gap-3 sm:col-span-2 lg:col-span-4">
                     <Boxes size={18} className="shrink-0 text-muted-foreground" />
                     <div>
                       <div className="font-medium">{row.name}</div>
@@ -564,17 +677,30 @@ function SiteStock({
                       </div>
                     </div>
                   </div>
-                  <div className="text-sm md:col-span-2">
+                  <div className="text-sm lg:col-span-2">
                     <div className="text-xs text-muted-foreground">On hand</div>
                     <span className={band === "empty" ? "font-bold text-destructive" : ""}>
                       {row.qty} {row.unit}
                     </span>
                   </div>
-                  <div className="text-sm md:col-span-2">
+                  <div className="text-sm lg:col-span-2">
                     <div className="text-xs text-muted-foreground">Par target</div>
                     {row.par > 0 ? `${row.par} ${row.unit}` : "Not set"}
+                    {canEdit && (
+                      <button
+                        className="block min-h-11 text-xs font-semibold underline underline-offset-4"
+                        disabled={busy || formOpen || counting !== null || target !== null}
+                        aria-label={`Edit par target for ${row.name}`}
+                        onClick={() => {
+                          setTarget(row);
+                          setTargetValue(String(row.par));
+                        }}
+                      >
+                        Edit target
+                      </button>
+                    )}
                   </div>
-                  <div className="text-sm md:col-span-2">
+                  <div className="text-sm lg:col-span-2">
                     {band === "empty" ? "No stock" : band === "below" ? "Below par" : "Available"}
                     {shortfall !== null && shortfall > 0 && (
                       <div className="text-xs font-semibold text-amber-700">
@@ -582,7 +708,7 @@ function SiteStock({
                       </div>
                     )}
                   </div>
-                  <div className="flex flex-wrap gap-2 md:col-span-2 md:justify-end">
+                  <div className="flex flex-wrap gap-2 lg:col-span-2 sm:col-span-2 lg:justify-end">
                     <button
                       className="btn-secondary min-h-11 px-3 text-sm"
                       aria-label={`View history for ${row.name}`}
@@ -593,7 +719,7 @@ function SiteStock({
                     {canEdit && (
                       <button
                         className="btn-secondary min-h-11 px-3 text-sm"
-                        disabled={busy || formOpen || counting !== null}
+                        disabled={busy || formOpen || counting !== null || target !== null}
                         onClick={() => {
                           setCounting(row);
                           setCount("");
