@@ -109,7 +109,9 @@ test("user-initiated AI reviews use caller RLS and reject incomplete evidence be
     route.indexOf('if(i.action==="ai_start")'),
     route.indexOf('const local=await db.from("omniqora_ai_runs")'),
   );
-  assert.match(route, /return\{client,user,organizationId,role\}/);
+  assert.match(route, /return\{client,user,organizationId,role,membershipStatus:x.membership_status/);
+  assert.match(route, /a.membershipStatus!=="active"/);
+  assert.match(route, /a.serviceStatus!=="active"/);
   assert.match(block, /evidence\(a\.client,a\.organizationId,"actor_visible_organization"\)/);
   assert.ok(block.indexOf("if(!ev.complete)") < block.indexOf("await intelligence("));
   assert.match(block, /evidence_unavailable/);
