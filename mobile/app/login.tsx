@@ -2,6 +2,7 @@ import { Redirect, router } from "expo-router";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { BrandLogo } from "@/components/BrandLogo";
+import { colours } from "@/lib/theme";
 import { supabase } from "@/lib/supabase";
 import { useSession } from "@/lib/session";
 import { getNativeDemoRoleOptions } from "@/lib/native-demo-role-options";
@@ -15,8 +16,13 @@ export default function Login() {
   const [error, setError] = useState(false);
   const [demoRole, setDemoRole] = useState("");
   const [showRoles, setShowRoles] = useState(false);
+  const [business, setBusiness] = useState("");
+  const [showBusinesses, setShowBusinesses] = useState(false);
   const roles = getNativeDemoRoleOptions();
   const selectedRole = roles.find((role) => role.id === demoRole);
+  const training = roles.some((role) => role.training);
+  const businesses = [...new Set(roles.map((role) => role.group))];
+  const visibleRoles = training ? roles.filter((role) => role.group === business) : roles;
   if (session) return <Redirect href="/dashboard" />;
   const submit = async () => {
     if (submitting.current || !email.trim() || !password) return;
@@ -48,17 +54,58 @@ export default function Login() {
       {roles.length > 0 && (
         <View style={styles.demoPanel}>
           <Text style={styles.demoTitle}>Choose a demo role</Text>
+          {training && (
+            <>
+              <Text style={styles.demoText}>
+                Training data only. Select a business before choosing your dashboard.
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Select training business"
+                accessibilityState={{ expanded: showBusinesses, disabled: busy }}
+                disabled={busy}
+                onPress={() => {
+                  setShowBusinesses((current) => !current);
+                  setShowRoles(false);
+                }}
+                style={styles.roleChoice}
+              >
+                <Text style={styles.demoTitle}>{business || "Select business"}</Text>
+              </Pressable>
+              {showBusinesses &&
+                businesses.map((group) => (
+                  <Pressable
+                    key={group}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: business === group, disabled: busy }}
+                    disabled={busy}
+                    onPress={() => {
+                      setBusiness(group);
+                      setDemoRole("");
+                      setEmail("");
+                      setPassword("");
+                      setError(false);
+                      setShowBusinesses(false);
+                      setShowRoles(true);
+                    }}
+                    style={[styles.roleChoice, business === group && styles.selectedRole]}
+                  >
+                    <Text style={styles.demoTitle}>{group}</Text>
+                  </Pressable>
+                ))}
+            </>
+          )}
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ expanded: showRoles, disabled: busy }}
-            disabled={busy}
+            accessibilityState={{ expanded: showRoles, disabled: busy || !visibleRoles.length }}
+            disabled={busy || !visibleRoles.length}
             onPress={() => setShowRoles((current) => !current)}
             style={styles.roleChoice}
           >
             <Text style={styles.demoTitle}>{selectedRole?.label ?? "Select dashboard"}</Text>
           </Pressable>
           {showRoles &&
-            roles.map((role) => (
+            visibleRoles.map((role) => (
               <Pressable
                 key={role.id}
                 accessibilityRole="radio"
@@ -78,8 +125,9 @@ export default function Login() {
               </Pressable>
             ))}
           <Text style={styles.demoText}>
-            Use the private password for the selected identity. SaaS operator roles are available in
-            the isolated web demo.
+            {training
+              ? "Use the private training access code. Sign out to change business or role."
+              : "Use the private password for the selected identity. SaaS operator roles are available in the isolated web demo."}
           </Text>
         </View>
       )}
@@ -103,8 +151,8 @@ export default function Login() {
         autoCapitalize="none"
         autoComplete="current-password"
         secureTextEntry
-        accessibilityLabel="Password"
-        placeholder="Password"
+        accessibilityLabel={selectedRole?.training ? "Demo access code" : "Password"}
+        placeholder={selectedRole?.training ? "Demo access code" : "Password"}
         value={password}
         onChangeText={setPassword}
         style={styles.input}
@@ -123,14 +171,16 @@ export default function Login() {
       >
         <Text style={styles.buttonText}>{busy ? "Signing in…" : "Sign in"}</Text>
       </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        disabled={busy}
-        style={styles.recovery}
-        onPress={() => router.push("/forgot-password")}
-      >
-        <Text style={styles.recoveryText}>Forgot your password?</Text>
-      </Pressable>
+      {!selectedRole?.training && (
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          style={styles.recovery}
+          onPress={() => router.push("/forgot-password")}
+        >
+          <Text style={styles.recoveryText}>Forgot your password?</Text>
+        </Pressable>
+      )}
     </ScrollView>
   );
 }
@@ -146,9 +196,9 @@ const styles = StyleSheet.create({
     maxWidth: 560,
     alignSelf: "center",
   },
-  demoPanel: { borderWidth: 1, borderColor: "#ddd", borderRadius: 12, padding: 12, gap: 8 },
-  demoTitle: { color: "#0d263b", fontSize: 14, fontWeight: "700" },
-  demoText: { color: "#495766", fontSize: 12, lineHeight: 18 },
+  demoPanel: { borderWidth: 1, borderColor: colours.line, borderRadius: 14, padding: 14, gap: 8 },
+  demoTitle: { color: colours.ink, fontSize: 14, fontWeight: "700" },
+  demoText: { color: colours.muted, fontSize: 13, lineHeight: 19 },
   roleChoice: {
     borderWidth: 1,
     borderColor: "#ddd",
@@ -158,7 +208,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 3,
   },
-  selectedRole: { borderColor: "#bd2b1b", backgroundColor: "#fff4f4" },
+  selectedRole: { borderColor: colours.brand, backgroundColor: colours.brandSoft },
   brand: { alignSelf: "flex-start", marginBottom: 4 },
   title: { color: "#111", fontSize: 24, fontWeight: "800", marginBottom: 16 },
   input: { borderWidth: 1, borderColor: "#d8d8d8", borderRadius: 12, padding: 14, fontSize: 16 },

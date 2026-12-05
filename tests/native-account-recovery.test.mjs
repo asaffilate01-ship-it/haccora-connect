@@ -94,6 +94,10 @@ function harness(
     if (name === "./workspace-cache") return cache;
     if (name === "./supabase" || name === "@/lib/supabase") return { supabase };
     if (name === "@/lib/session") return { useSession: () => screenSession };
+    if (name === "@/lib/theme")
+      return {
+        colours: { line: "#ddd", ink: "#111", muted: "#666", brand: "#b00", brandSoft: "#fee" },
+      };
     if (name === "@/lib/native-demo-role-options") {
       return { getNativeDemoRoleOptions: () => demoRoles };
     }
@@ -326,6 +330,52 @@ test("native demo selection fills the chosen identity and clears previous passwo
     .props.onPress();
   assert.equal(inputs()[0].props.value, "owner@example.test");
   assert.equal(inputs()[1].props.value, "");
+  h.cleanup();
+});
+
+test("native training business switches clear the previous role and code", () => {
+  const h = harness("mobile/app/login.tsx", {
+    demoRoles: [
+      {
+        id: "one:owner",
+        label: "Business owner",
+        description: "Owner",
+        email: "one@example.test",
+        group: "Business one",
+        training: true,
+      },
+      {
+        id: "two:staff",
+        label: "Team member",
+        description: "Staff",
+        email: "two@example.test",
+        group: "Business two",
+        training: true,
+      },
+    ],
+  });
+  const inputs = () => nodes(h.render()).filter((node) => node.type === "TextInput");
+  const selectBusiness = (name) => {
+    nodes(h.render())
+      .find((node) => node.props?.accessibilityLabel === "Select training business")
+      .props.onPress();
+    nodes(h.render())
+      .find((node) => node.props?.accessibilityRole === "radio" && text(node).includes(name))
+      .props.onPress();
+  };
+  selectBusiness("Business one");
+  nodes(h.render())
+    .find(
+      (node) => node.props?.accessibilityRole === "radio" && text(node).includes("Business owner"),
+    )
+    .props.onPress();
+  assert.equal(inputs()[0].props.value, "one@example.test");
+  inputs()[1].props.onChangeText("temporary-code");
+  selectBusiness("Business two");
+  assert.equal(inputs()[0].props.value, "");
+  assert.equal(inputs()[1].props.value, "");
+  assert.doesNotMatch(text(h.render()), /Business owner/);
+  assert.match(text(h.render()), /Team member/);
   h.cleanup();
 });
 
