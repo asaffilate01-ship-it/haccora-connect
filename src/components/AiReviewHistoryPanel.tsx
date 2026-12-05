@@ -75,7 +75,7 @@ export function AiReviewHistoryPanel({
               {group.rows.length === 0 && (
                 <p className="text-xs text-muted-foreground">No recorded reviews in this group.</p>
               )}
-              <ul className="space-y-2">
+              <ul className="max-h-72 space-y-2 overflow-y-auto overscroll-contain pr-1">
                 {group.rows.map((review) => (
                   <li key={review.runId} className="min-w-0">
                     <button
