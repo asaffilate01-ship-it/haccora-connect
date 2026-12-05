@@ -19,9 +19,9 @@ export default function Login() {
   const [showRoles, setShowRoles] = useState(false);
   const [business, setBusiness] = useState("");
   const [showBusinesses, setShowBusinesses] = useState(false);
-  const roles = getNativeDemoRoleOptions();
-  const selectedRole = roles.find((role) => role.id === demoRole);
   const training = process.env.EXPO_PUBLIC_DEMO_TRAINING_ENABLED === "true";
+  const roles = getNativeDemoRoleOptions().filter((identity) => !training || identity.training);
+  const selectedRole = roles.find((role) => role.id === demoRole);
   const canReuse = training && selectedRole?.training === true && nativeTrainingVault.available();
   const canSubmit =
     !!email.trim() &&
