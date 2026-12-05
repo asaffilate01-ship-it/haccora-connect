@@ -79,7 +79,7 @@ export function trainingServerRequestAllowed(method: string, pathname: string): 
   if (pathname.includes("%") || pathname.includes("\\")) return false;
   return (
     ["/", "/login", "/onboarding", "/account-status", "/health.json"].includes(pathname) ||
-    /^\/(?:app|platform|platform-prospects|platform-support)(?:\/|$)/.test(pathname) ||
+    /^\/(?:app|platform|platform-prospects|platform-support|legal)(?:\/|$)/.test(pathname) ||
     /^\/(?:assets|_build|icons|brand|media|images|downloads)\//.test(pathname) ||
     ["/sw.js", "/manifest.webmanifest", "/favicon.ico", "/favicon.png"].includes(pathname)
   );
