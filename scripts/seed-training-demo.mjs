@@ -319,6 +319,30 @@ async function verify(scenario) {
       ) {
         throw new Error("Training evidence isolation or coverage failed.");
       }
+      if (scenario.id !== "new-business" && role === "owner") {
+        const siteId = trainingId(scenario.slot, 100);
+        const expectedTables = [
+          ["suppliers", 300],
+          ["stock_items", 310],
+          ["ingredients", 320],
+          ["recipes", 330],
+          ["purchase_orders", 340],
+          ["purchase_order_lines", 342],
+          ["goods_in_logs", 350],
+        ];
+        for (const [table, suffix] of expectedTables) {
+          const fixtureId = trainingId(scenario.slot, 1000 + suffix);
+          let query = client.from(table).select("id,organization_id").eq("id", fixtureId);
+          const scopedTables = ["suppliers", "stock_items", "recipes", "purchase_orders", "goods_in_logs"];
+          if (scopedTables.includes(table)) {
+            query = query.eq("location_id", siteId);
+          }
+          const fixture = check(await query.maybeSingle(), "Read " + table + " fixture");
+          if (fixture?.organization_id !== organizationId) {
+            throw new Error("Operational training fixture unavailable: " + table);
+          }
+        }
+      }
       const forbidden = await client.rpc("get_platform_overview");
       if (!forbidden.error) throw new Error("Tenant identity can access the platform overview.");
       process.stdout.write(`PASS ${scenario.id} / ${role}\n`);
