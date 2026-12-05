@@ -482,7 +482,8 @@ export async function seedTrainingSupplyChain({
       status: "accepted",
       stock_posting_eligible: true,
       received_at: isoDaysFromNow(-1),
-      notes: "Accepted fictional delivery. Link the order and review stock posting in the real app.",
+      notes:
+         "Accepted fictional delivery. Link the order and review stock posting in the real app.",
     },
   ]);
 }
