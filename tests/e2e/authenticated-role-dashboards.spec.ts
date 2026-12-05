@@ -149,6 +149,15 @@ test.describe("authenticated production role dashboards", () => {
         timeout: 30_000,
       });
 
+      await test.step("Reload authenticated dashboard", async () => {
+        const response = await page.reload();
+        expect(response?.status()).toBeLessThan(400);
+        await expect(page).toHaveURL(new RegExp(`${account.path}/?$`), { timeout: 30_000 });
+        await expect(page.getByRole("heading", { level: 1, name: account.heading })).toBeVisible({
+          timeout: 30_000,
+        });
+      });
+
       if (account.path === "/platform") {
         const navigation = page.getByRole("navigation", { name: "Platform dashboard sections" });
         await expect(navigation).toBeVisible();
