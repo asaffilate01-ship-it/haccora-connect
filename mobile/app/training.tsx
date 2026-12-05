@@ -2,6 +2,7 @@ import { Redirect, router } from "expo-router";
 import { useCallback, useRef, useState, type ComponentProps } from "react";
 import {
   Alert,
+  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -209,6 +210,27 @@ function TrainingWorkspace() {
       <Text style={styles.intro}>
         Record completed UK food-safety training and keep renewal evidence inspection ready.
       </Text>
+      <View style={styles.form}>
+        <Text style={styles.formTitle}>Practise before recording</Text>
+        <Text style={styles.intro}>
+          Open the separate training academy to watch a fictional example. Practice never changes
+          your real training or certificate evidence.
+        </Text>
+        <Pressable
+          accessibilityRole="link"
+          style={styles.primary}
+          onPress={() => {
+            void Linking.openURL("https://haccora.co.uk/training?lesson=training").catch(() =>
+              Alert.alert(
+                "Practice academy unavailable",
+                "Open haccora.co.uk/training in a browser.",
+              ),
+            );
+          }}
+        >
+          <Text style={styles.primaryText}>Open training demo</Text>
+        </Pressable>
+      </View>
       {status === "error" && (
         <Text accessibilityRole="alert" style={styles.intro}>
           Training evidence is unavailable. Pull to refresh before making qualification decisions.
