@@ -563,9 +563,10 @@ function recipeReviewChoices(state: SandboxState, module: "allergens" | "labels"
   }
   const issues = new Set(openCases(state).map((record) => record.id));
   const choices: { id: string; title: string }[] = [];
+  const newestFirst = [...records].reverse();
   for (const recipe of latest.values()) {
     if (recipe.result !== "recorded" || issues.has(recipe.id)) continue;
-    const review = records.findLast(
+    const review = newestFirst.find(
       (record) => record.module === "allergens" && record.sourceId === recipe.id,
     );
     if (module === "allergens") {
@@ -575,7 +576,7 @@ function recipeReviewChoices(state: SandboxState, module: "allergens" | "labels"
       continue;
     }
     if (!review || review.result !== "recorded" || issues.has(review.id)) continue;
-    const label = records.findLast(
+    const label = newestFirst.find(
       (record) => record.module === "labels" && record.sourceId === review.id,
     );
     if (!label || (label.result === "review" && !issues.has(label.id))) {
