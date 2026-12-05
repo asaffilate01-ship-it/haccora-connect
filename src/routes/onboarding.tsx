@@ -79,7 +79,7 @@ function ApprovalRequiredPage() {
           <button
             className="btn-secondary min-h-11 text-sm"
             onClick={() =>
-                void signOut()
+              void signOut()
                 .then(() => navigate({ to: "/login" }))
                 .catch(() => toast.error("Could not sign out. Try again."))
             }

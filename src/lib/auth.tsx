@@ -385,8 +385,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (currentActor.current !== actor) {
       currentActor.current = actor;
       setUser(null);
+      setHydrated(false);
     }
-    if (!session || !actor) return;
+    if (!session || !actor) {
+      setUser(null);
+      setHydrated(true);
+      return;
+    }
     try {
       const next = await fetchAuthUser(actor, session.user.email ?? "");
       if (requests.current.isCurrent(version) && currentActor.current === actor) {
@@ -394,6 +399,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     } catch {
       if (requests.current.isCurrent(version)) setUser(null);
+    } finally {
+      if (requests.current.isCurrent(version)) setHydrated(true);
     }
   }, []);
 
@@ -411,6 +418,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (requests.current.isCurrent(version)) {
         currentActor.current = null;
         setUser(null);
+        setHydrated(true);
       }
     }
   }, [applySession, authenticationAvailable]);
@@ -431,6 +439,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (actor !== currentActor.current || !actor) {
         currentActor.current = actor;
         setUser(null);
+        setHydrated(!nextSession);
       }
       if (nextSession) {
         setTimeout(() => {
@@ -438,7 +447,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }, 0);
       }
     });
-    void loadFromSession().finally(() => setHydrated(true));
+    void loadFromSession();
     const guard = requests.current;
     return () => {
       guard.begin();
@@ -499,11 +508,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       return;
     }
+    const actor = currentActor.current;
     const { error } = await supabase.auth.signOut({ scope: "local" });
     if (error) throw error;
-    requests.current.begin();
-    currentActor.current = null;
-    setUser(null);
+    if (currentActor.current === actor) {
+      requests.current.begin();
+      currentActor.current = null;
+      setUser(null);
+      setHydrated(true);
+    }
   };
   const refresh = async () => {
     await loadFromSession();

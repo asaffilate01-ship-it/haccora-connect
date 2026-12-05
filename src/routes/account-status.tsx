@@ -86,7 +86,7 @@ function AccountStatus() {
             className="btn-secondary min-h-11 text-sm"
             disabled={!!busy}
             onClick={() =>
-                void signOut()
+              void signOut()
                 .then(() => navigate({ to: "/login" }))
                 .catch(() => toast.error("Could not sign out. Try again."))
             }
