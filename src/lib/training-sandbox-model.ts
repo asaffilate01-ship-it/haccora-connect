@@ -124,9 +124,9 @@ const lessons: Record<SandboxModule, readonly [string, string, string, string]> 
   ],
   allergens: [
     "Allergen information",
-    "Select a current fictional recipe version and review its supplier information. A discrepancy blocks the label review until corrected and re-reviewed. This is not actual allergen advice."
+    "Select a current fictional recipe version and review its supplier information. A discrepancy blocks the label review until corrected and re-reviewed. This is not actual allergen advice.",
     "Example: check a sauce label against the recipe ingredient list.",
-    "Save a satisfactory review before practising PPDS label review. A newer recipe version requires a fresh review."
+    "Save a satisfactory review before practising PPDS label review. A newer recipe version requires a fresh review.",
   ],
   stock: [
     "Inventory and traceability",
@@ -190,7 +190,7 @@ const lessons: Record<SandboxModule, readonly [string, string, string, string]> 
   ],
   menu: [
     "Recipe review",
-    "Enter a fictional dish name and ingredient review. Reusing the same dish name creates a new version and requires a fresh allergen review."
+    "Enter a fictional dish name and ingredient review. Reusing the same dish name creates a new version and requires a fresh allergen review.",
     "Example recipe version checked against supplier specification.",
     "Open Allergens and PPDS labels to practise related checks.",
   ],
@@ -214,9 +214,9 @@ const lessons: Record<SandboxModule, readonly [string, string, string, string]> 
   ],
   labels: [
     "PPDS label review",
-    "Select a satisfactory allergen review for the current fictional recipe version. Record the practice label review; it does not approve or print a real label."
+    "Select a satisfactory allergen review for the current fictional recipe version. Record the practice label review; it does not approve or print a real label.",
     "Check sample ingredient list against the fictional recipe version.",
-    "Switch to inspector to review the recipe, allergen and label evidence. Resolve discrepancies before repeating the exercise."
+    "Switch to inspector to review the recipe, allergen and label evidence. Resolve discrepancies before repeating the exercise.",
   ],
   franchise: [
     "Franchise review",
