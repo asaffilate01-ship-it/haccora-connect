@@ -392,7 +392,9 @@ function LoginPage() {
                   if (result.error) setError(result.error);
                   else setInfo("Password reset link sent.");
                 } catch {
-                  setError("We could not request a reset link. Check your connection and try again.");
+                  setError(
+                    "We could not request a reset link. Check your connection and try again.",
+                  );
                 } finally {
                   setBusy(false);
                 }
