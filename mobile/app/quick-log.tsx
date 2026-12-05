@@ -7,6 +7,7 @@ import {
   ScanLine,
   Sparkles,
   Thermometer,
+  Trash2,
   Truck,
   type LucideIcon,
 } from "lucide-react-native";
@@ -22,6 +23,7 @@ const actions: Action[] = [
   ["Daily check", "Opening, closing and routine evidence", "/checks", ClipboardCheck],
   ["Delivery", "Accept or reject incoming goods", "/goods-in", Truck, "purchasing.receive"],
   ["Cleaning", "Complete the site cleaning schedule", "/cleaning", Sparkles],
+  ["Waste", "Record quantity, reason and known cost", "/waste", Trash2],
   ["Daily diary", "Record problems and corrective action", "/diary", BookOpenCheck],
   ["Incident", "Report a food-safety event", "/incidents", AlertTriangle, "incidents.report"],
   [

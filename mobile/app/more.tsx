@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   X,
   Tag,
+  Trash2,
   Users,
   type LucideIcon,
 } from "lucide-react-native";
@@ -42,7 +43,13 @@ const groups: readonly Group[] = [
       ["Equipment & QR history", "/assets", ALL_WORKSPACE_ROLES, ScanLine],
     ],
   ],
-  ["Inventory", [["Stock & replenishment", "/stock", ALL_TENANT_ROLES, Boxes]]],
+  [
+    "Inventory",
+    [
+      ["Stock & replenishment", "/stock", ALL_TENANT_ROLES, Boxes],
+      ["Waste records", "/waste", ALL_TENANT_ROLES, Trash2],
+    ],
+  ],
   [
     "People",
     [
