@@ -125,6 +125,10 @@ jobs:
           mkdir -p release-evidence
           npx playwright install --with-deps chromium
           npm run test:e2e
+      - name: Verify private hosted training workflows
+        env:
+          HACCORA_HOSTED_TRAINING_CODE: ${{ secrets.HACCORA_HOSTED_TRAINING_CODE }}
+        run: node scripts/check-hosted-training.mjs
       - name: Verify scheduler heartbeats and dead-letter queues
         run: npm run operations:health
       - name: Verify protected human and operational launch acceptance

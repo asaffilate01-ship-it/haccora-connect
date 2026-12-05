@@ -1,0 +1,246 @@
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const origin = "https://haccora.co.uk";
+const cookieName = "__Host-haccora-training";
+const roles = [
+  "owner",
+  "manager",
+  "chef",
+  "staff",
+  "inspector",
+  "platform_owner",
+  "platform_support",
+  "platform_auditor",
+];
+const scenarios = JSON.parse(
+  await readFile(new URL("../shared/uk-demo-scenarios.json", import.meta.url), "utf8"),
+).filter((item) => item.id !== "new-business");
+const png =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2qkAAAAASUVORK5CYII=";
+
+function requireCheck(condition, label) {
+  if (!condition) throw new Error("Hosted training check failed: " + label);
+}
+
+export async function verifyHostedTraining({ code, releaseSha, request = fetch }) {
+  requireCheck(typeof code === "string" && code.length >= 16 && code.length <= 128, "private code");
+  requireCheck(/^[a-f0-9]{40}$/.test(releaseSha ?? ""), "expected release SHA");
+
+  const sessions = [];
+  const checks = [];
+  let scopes = 0;
+  async function call(session, input, expected = 200) {
+    const response = await request(origin + "/api/training-sandbox", {
+      method: "POST",
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+      headers: {
+        Origin: origin,
+        "Content-Type": "application/json",
+        ...(session.cookie ? { Cookie: session.cookie } : {}),
+        ...(input.attachment ? { "X-Haccora-Training-Media": "1" } : {}),
+      },
+      body: JSON.stringify({
+        ...(session.snapshot ? { revision: session.snapshot.revision } : {}),
+        ...input,
+      }),
+    });
+    requireCheck(response.status === expected, input.action + " HTTP " + response.status);
+    requireCheck(response.headers.get("cache-control")?.includes("no-store"), "private cache");
+    const value = await response.json();
+    if (expected !== 200) return value;
+    if (input.action === "login") {
+      const header = response.headers.get("set-cookie") ?? "";
+      const cookie = header.split(";")[0];
+      requireCheck(
+        new RegExp("^" + cookieName + "=[a-f0-9]{64}$").test(cookie) &&
+          /;\s*Secure(?:;|$)/i.test(header) &&
+          /;\s*HttpOnly(?:;|$)/i.test(header) &&
+          /;\s*SameSite=Strict(?:;|$)/i.test(header),
+        "private session cookie",
+      );
+      session.cookie = cookie;
+    }
+    if (value.snapshot) {
+      requireCheck(Number.isSafeInteger(value.snapshot.revision), "revision");
+      session.snapshot = value.snapshot;
+    }
+    return value;
+  }
+  async function login() {
+    const session = {};
+    sessions.push(session);
+    await call(session, { action: "login", code });
+    requireCheck(Boolean(session.snapshot), "login snapshot");
+    return session;
+  }
+  async function choose(session, business, site, role) {
+    await call(session, { action: "switch", business, site, role });
+    const state = session.snapshot;
+    requireCheck(
+      state.business === business && state.site === site && state.role === role,
+      "confirmed role and premises",
+    );
+    requireCheck(Array.isArray(state.modules) && state.modules.length > 0, "visible lessons");
+    requireCheck(
+      [...state.records, ...state.assets, ...state.openIssues].every(
+        (row) => row.business === business && row.site === site,
+      ),
+      "record scope",
+    );
+    if (role === "inspector" || role === "platform_auditor") {
+      requireCheck(
+        state.modules.every((item) => !item.writable),
+        "read-only role",
+      );
+    }
+    if (role === "manager" || role === "platform_support") {
+      requireCheck(!state.modules.some((item) => item.id === "billing"), "billing boundary");
+    }
+  }
+
+  const health = await request(origin + "/health.json", {
+    redirect: "error",
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000),
+  });
+  requireCheck(health.ok, "canonical health HTTP " + health.status);
+  const healthBody = await health.json();
+  requireCheck(
+    healthBody.release === releaseSha && health.headers.get("x-haccora-release") === releaseSha,
+    "canonical deployed release identity",
+  );
+  const entry = await request(origin + "/training", {
+    redirect: "error",
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000),
+  });
+  requireCheck(entry.ok && (await entry.text()).includes('id="login-form"'), "training entry");
+
+  try {
+    await call({}, { action: "load" }, 401);
+    const a = await login();
+    const b = await login();
+    requireCheck(a.cookie !== b.cookie, "independent sessions");
+    checks.push("private-login-and-session-isolation");
+    requireCheck(a.snapshot.businesses.length === scenarios.length, "seeded business count");
+    requireCheck(
+      roles.every((role) => a.snapshot.roles.includes(role)) &&
+        a.snapshot.roles.length === roles.length,
+      "all eight roles",
+    );
+    for (const business of scenarios) {
+      for (const site of business.sites) {
+        for (const role of roles) {
+          await choose(a, business.id, site, role);
+          scopes++;
+        }
+      }
+    }
+    checks.push("all-seeded-business-premises-role-scopes");
+
+    const first = scenarios[0];
+    await choose(a, first.id, first.sites[0], "owner");
+    const marker = "Hosted practice acceptance";
+    const oldRevision = a.snapshot.revision;
+    const check = {
+      action: "record",
+      module: "checks",
+      title: marker,
+      result: "recorded",
+      note: "Fictional acceptance evidence only.",
+    };
+    await call(a, check);
+    await call(a, { action: "load" });
+    requireCheck(
+      a.snapshot.records.some((row) => row.title === marker),
+      "saved practice record",
+    );
+    await call(a, { action: "reset", revision: oldRevision }, 409);
+    await call(b, { action: "load" });
+    requireCheck(!b.snapshot.records.some((row) => row.title === marker), "second session scope");
+    await choose(a, first.id, first.sites[0], "inspector");
+    await call(a, check, 400);
+    checks.push("persisted-record-stale-write-and-inspector-denial");
+
+    await choose(a, first.id, first.sites[0], "owner");
+    const asset = a.snapshot.assets[0];
+    requireCheck(Boolean(asset?.id), "seeded equipment");
+    const label = await call(a, { action: "asset-label", assetId: asset.id });
+    requireCheck(label.label?.value?.startsWith("HACCORA-TRAINING:"), "training QR identity");
+    await call(a, { action: "asset-scan", code: label.label.value, scanSource: "manual" });
+    const scan = a.snapshot.records.at(-1);
+    await call(a, {
+      action: "asset-event",
+      assetId: asset.id,
+      eventKind: "check",
+      result: "recorded",
+      note: "Synthetic practice photo.",
+      scanId: scan.id,
+      attachment: { mime: "image/png", base64: png },
+    });
+    const media = a.snapshot.records.at(-1).attachment;
+    const hash = createHash("sha256").update(Buffer.from(png, "base64")).digest("hex");
+    requireCheck(media?.sha256 === hash, "private attachment checksum");
+    const fetched = await call(a, { action: "media-get", mediaId: media.id });
+    requireCheck(fetched.media?.base64 === png, "private attachment persistence");
+    await call(b, { action: "media-get", mediaId: media.id }, 404);
+    checks.push("qr-and-private-media-isolation");
+
+    await call(a, {
+      action: "add-business",
+      name: "Hosted practice business",
+      site: "Test kitchen",
+    });
+    requireCheck(a.snapshot.businesses.length === scenarios.length + 1, "additional business");
+    await call(b, { action: "load" });
+    requireCheck(b.snapshot.businesses.length === scenarios.length, "additional business isolated");
+    await call(a, { action: "reset" });
+    requireCheck(a.snapshot.businesses.length === scenarios.length, "reset");
+    await call(a, { action: "media-get", mediaId: media.id }, 404);
+    await call(a, { action: "logout" });
+    await call(a, { action: "load" }, 401);
+    a.cookie = null;
+    await call(b, { action: "load" });
+    checks.push("additional-business-reset-and-logout");
+  } finally {
+    for (const session of sessions) {
+      if (session.cookie) {
+        await call(session, { action: "logout" });
+        session.cookie = null;
+      }
+    }
+  }
+
+  return { releaseSha, origin, checkedAt: new Date().toISOString(), scopes, checks };
+}
+
+async function main() {
+  try {
+    const report = await verifyHostedTraining({
+      code: process.env.HACCORA_HOSTED_TRAINING_CODE,
+      releaseSha: process.env.EXPECTED_RELEASE_SHA,
+    });
+    const directory = path.resolve(process.env.HACCORA_EVIDENCE_DIR ?? "release-evidence");
+    await mkdir(directory, { recursive: true });
+    await writeFile(
+      path.join(directory, "hosted-training-acceptance.json"),
+      JSON.stringify(report, null, 2) + "\n",
+    );
+    console.log("Hosted training acceptance passed: " + report.scopes + " role/site scopes.");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    console.error(
+      message.startsWith("Hosted training check failed:")
+        ? message
+        : "Hosted training acceptance failed. Check the canonical deployment and private setup.",
+    );
+    process.exitCode = 1;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
