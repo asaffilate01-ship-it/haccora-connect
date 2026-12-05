@@ -30,3 +30,15 @@ separate test-mode configuration and acceptance.
 
 Native builds require their isolated backend and existing EXPO_PUBLIC_DEMO_*
 configuration. A web demo does not prove native device operation.
+
+## Actual browser acceptance
+
+After provisioning the isolated project, deploying the exact main release and
+activating the demo hostname, run the protected Full application demo acceptance
+workflow. It verifies the primary redirect, release identity, isolated CSP,
+every seeded business/tenant-role dashboard, three platform dashboards, live
+temperature read permissions, same-tab code reuse and an actual persistent
+temperature write. No browser route interception or mock API is used. Traces,
+screenshots and video are disabled; the protected workflow retains a redacted
+result. Synthetic acceptance records remain in the training database as audit
+evidence. This does not prove all integrations or all module mutations.
