@@ -153,8 +153,8 @@ function StockView({
         <ActivityIndicator accessibilityLabel="Loading stock records" color={colours.brand} />
       ) : evidence.status === "error" ? (
         <Text accessibilityLiveRegion="polite" style={styles.error}>
-          Stock evidence could not be verified. Reconnect or review your permissions and refresh.
-          No stock totals are available.
+          Stock evidence could not be verified. Reconnect or review your permissions and refresh. No
+          stock totals are available.
         </Text>
       ) : (
         <>
@@ -250,9 +250,7 @@ function StockView({
                       : ""}
                   </Text>
                   {row.par === 0 && (
-                    <Text style={styles.detail}>
-                      Review the missing par target with your manager.
-                    </Text>
+                    <Text style={styles.detail}>Review the missing par target with your manager.</Text>
                   )}
                 </View>
               );
