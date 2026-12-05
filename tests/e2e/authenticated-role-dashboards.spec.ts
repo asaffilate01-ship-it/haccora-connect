@@ -190,7 +190,8 @@ test.describe("authenticated production role dashboards", () => {
       const accessibility = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
         .analyze();
-      expect(accessibility.violations).toEqual([]);
+      // Retain rule IDs only; provider or tenant DOM content must not enter CI evidence.
+      expect(accessibility.violations.map((violation) => violation.id)).toEqual([]);
       expect(browserErrors.length).toBe(0);
 
       if (account.path.startsWith("/app")) {
@@ -466,6 +467,15 @@ test.describe("authenticated production role dashboards", () => {
             await expect(page.getByRole("button", { name: "Log delivery" })).toBeEnabled();
           }
           await expect(page.locator('#main-content [role="alert"]')).toHaveCount(0);
+        }
+      }
+
+      if (account.name === "staff" || account.name === "inspector") {
+        for (const denied of ["/app/stock", "/app/ai-assistant"]) {
+          await page.goto(denied);
+          await expect(page).toHaveURL(
+            account.name === "inspector" ? /\/app\/inspection\/?$/ : /\/app\/?$/,
+          );
         }
       }
 
