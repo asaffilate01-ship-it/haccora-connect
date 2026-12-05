@@ -3,8 +3,15 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { RELEASE_SHA, RELEASE_VERIFIED } from "./lib/release";
-import { isTrainingHost, trainingServerRequestAllowed } from "./lib/training-host";
-import { getPublicSupabaseConfig } from "./integrations/supabase/config";
+import {
+  isTrainingHost,
+  isTrainingSandboxOrigin,
+  isTrainingSandboxPath,
+} from "./lib/training-host";
+import { handleTrainingSandbox } from "./lib/training-sandbox.server";
+import trainingPage from "./lib/training-sandbox.html?raw";
+import trainingCss from "./lib/training-sandbox.css?raw";
+import trainingScript from "./lib/training-sandbox.js?raw";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -106,8 +113,16 @@ function withSecurityHeaders(response: Response, request: Request): Response {
   if (requestUrl.hostname === "app.haccora.co.uk" || isTrainingHost(requestUrl.hostname)) {
     headers.set("X-Robots-Tag", "noindex, nofollow");
   }
-  if (isTrainingHost(requestUrl.hostname)) {
+  if (isTrainingHost(requestUrl.hostname) || isTrainingSandboxPath(requestUrl.pathname)) {
     headers.set("Cache-Control", "private, no-store");
+    headers.set("X-Robots-Tag", "noindex, nofollow");
+    headers.set("Referrer-Policy", "no-referrer");
+    headers.set(
+      "Content-Security-Policy",
+      "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; " +
+        "base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'",
+    );
+    headers.set("Permissions-Policy", "camera=(), geolocation=(), microphone=(), payment=()");
   }
   return new Response(response.body, {
     status: response.status,
@@ -138,22 +153,44 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const url = new URL(request.url);
-      if (isTrainingHost(url.hostname)) {
-        if (!trainingServerRequestAllowed(request.method, url.pathname)) {
-          return withSecurityHeaders(
-            new Response("Unavailable in training mode", { status: 403 }),
-            request,
-          );
+      if (isTrainingHost(url.hostname) || isTrainingSandboxPath(url.pathname)) {
+        if (!isTrainingSandboxOrigin(url.origin)) {
+          return withSecurityHeaders(new Response("HTTPS required", { status: 403 }), request);
         }
-        if (!getPublicSupabaseConfig(url.hostname).configured) {
-          return withSecurityHeaders(
-            new Response("Haccora training is awaiting its isolated backend configuration.", {
-              status: 503,
-              headers: { "content-type": "text/plain; charset=utf-8" },
-            }),
-            request,
-          );
+        if (url.pathname === "/api/training-sandbox") {
+          return withSecurityHeaders(await handleTrainingSandbox(request), request);
         }
+        if (request.method === "GET" || request.method === "HEAD") {
+          const assets: Record<string, [string, string]> = {
+            "/training-sandbox.css": [trainingCss, "text/css; charset=utf-8"],
+            "/training-sandbox.js": [trainingScript, "text/javascript; charset=utf-8"],
+          };
+          const asset = assets[url.pathname];
+          if (asset) {
+            return withSecurityHeaders(
+              new Response(request.method === "HEAD" ? null : asset[0], {
+                headers: { "Content-Type": asset[1] },
+              }),
+              request,
+            );
+          }
+          if (
+            url.pathname === "/training" ||
+            url.pathname === "/training/" ||
+            (isTrainingHost(url.hostname) && ["/", "/login"].includes(url.pathname))
+          ) {
+            return withSecurityHeaders(
+              new Response(request.method === "HEAD" ? null : trainingPage, {
+                headers: { "Content-Type": "text/html; charset=utf-8" },
+              }),
+              request,
+            );
+          }
+        }
+        return withSecurityHeaders(
+          new Response("Not available in training mode", { status: 404 }),
+          request,
+        );
       }
       const hostRedirect = canonicalHostRedirect(request);
       if (hostRedirect) return withSecurityHeaders(hostRedirect, request);

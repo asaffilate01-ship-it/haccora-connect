@@ -678,7 +678,7 @@ function PromoHome() {
                 </Link>
                 <ProductTourDialog />
                 {import.meta.env.VITE_TRAINING_DEMO_READY === "true" && (
-                  <a href="https://demo.haccora.co.uk/login" className="btn-red w-full sm:w-auto">
+                  <a href="https://haccora.co.uk/training" className="btn-red w-full sm:w-auto">
                     Interactive training demo <ArrowRight size={16} />
                   </a>
                 )}

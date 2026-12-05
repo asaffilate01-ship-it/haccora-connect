@@ -7,9 +7,13 @@ const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 const code = ts.transpileModule(await read("src/lib/training-host.ts"), {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { trainingConnection, isTrainingHost, trainingServerRequestAllowed } = await import(
-  "data:text/javascript;base64," + Buffer.from(code).toString("base64")
-);
+const {
+  trainingConnection,
+  isTrainingHost,
+  trainingServerRequestAllowed,
+  isTrainingSandboxOrigin,
+  isTrainingSandboxPath,
+} = await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
 
 const production = "https://abcdefghijklmnopqrst.supabase.co";
 const settings = {
@@ -45,6 +49,17 @@ test("the demo host cannot access production server function or API paths", () =
   assert.equal(trainingServerRequestAllowed("POST", "/app"), false);
 });
 
+test("same-project entry remains restricted to exact HTTPS origins and dedicated paths", () => {
+  assert.equal(isTrainingSandboxOrigin("https://haccora.co.uk"), true);
+  assert.equal(isTrainingSandboxOrigin("https://demo.haccora.co.uk"), true);
+  assert.equal(isTrainingSandboxOrigin("https://app.haccora.co.uk"), false);
+  assert.equal(isTrainingSandboxOrigin("http://haccora.co.uk"), false);
+  assert.equal(isTrainingSandboxPath("/training"), true);
+  assert.equal(isTrainingSandboxPath("/api/training-sandbox"), true);
+  assert.equal(isTrainingSandboxPath("/login"), false);
+  assert.equal(isTrainingSandboxPath("/app"), false);
+});
+
 test("browser and server boundaries share the same fail-closed host policy", async () => {
   const [config, server, auth, stripe] = await Promise.all([
     read("src/integrations/supabase/config.ts"),
@@ -53,7 +68,7 @@ test("browser and server boundaries share the same fail-closed host policy", asy
     read("src/lib/stripe.ts"),
   ]);
   assert.match(config, /return trainingConnection\(getTrainingPublicSettings\(\)/);
-  assert.match(server, /getPublicSupabaseConfig\(url.hostname\).configured/);
+  assert.match(server, /!isTrainingSandboxOrigin\(url.origin\)/);
   assert.match(auth, /isTrainingHost\(new URL\(request.url\).hostname\)/);
   assert.match(stripe, /if \(trainingHost\(\)\) return false/);
 });
