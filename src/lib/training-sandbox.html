@@ -301,7 +301,9 @@
               </form>
             </div>
             <form id="record-form">
-              <label>Practice record<input id="title" maxlength="100" required /></label
+              <label id="title-field"
+                >Practice record<input id="title" maxlength="100" required
+              /></label
               ><label id="reading-field" hidden
                 >Fictional fridge temperature (°C)<input
                   id="temperature"
@@ -321,7 +323,11 @@
                     step="0.01"
                 /></label>
               </div>
-              <label
+              <div id="trace-fields" hidden>
+                <label>Accepted delivery<select id="trace-source"></select></label>
+                <p id="trace-hint" class="small"></p>
+              </div>
+              <label id="outcome-field"
                 >Outcome<select id="result">
                   <option value="recorded">Recorded</option>
                   <option value="review">Needs review</option>

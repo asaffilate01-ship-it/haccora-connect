@@ -97,6 +97,30 @@ test("academy demonstrates linked food-safety workflows at every device size", a
   await expect(page.locator("#records")).toContainText("Received: Training delivery");
   await expect(page.locator("#records")).toContainText("TRAIN-001");
 
+  await page.getByRole("button", { name: "Batch traceability", exact: true }).click();
+  const delivery = state.records.find((record) => record.title === "Training delivery")!;
+  await page.locator("#trace-source").selectOption(delivery.id);
+  await page.locator("#note").fill("Matched the fictional delivery and stock receipt.");
+  await page.getByRole("button", { name: "Save practice record" }).click();
+  await expect(page.locator("#records")).toContainText("Traced: Training delivery");
+  await page.getByRole("button", { name: "Mock recalls", exact: true }).click();
+  await page.locator("#trace-source").selectOption(delivery.id);
+  await page.locator("#note").fill("Fictional batch isolated and manager review requested.");
+  await page.getByRole("button", { name: "Save practice record" }).click();
+  await expect(page.locator("#records")).toContainText("Mock recall: Training delivery · review");
+  await page.getByRole("button", { name: /Corrective actions/ }).click();
+  await expect(page.locator("#open-cases")).toContainText("Mock recall: Training delivery");
+  const recall = state.records.find((record) => record.module === "recalls")!;
+  await page.locator("#case-id").selectOption(recall.id);
+  await page.locator("#resolution-note").fill("Fictional recall follow-up reviewed.");
+  await page.getByRole("button", { name: "Save linked resolution" }).click();
+  await expect(page.locator("#records")).toContainText("Resolved: Mock recall: Training delivery");
+  await page.locator("#role").selectOption("inspector");
+  await expect(page.locator("#scope")).toContainText("inspector");
+  await page.getByRole("button", { name: "Mock recalls", exact: true }).click();
+  await expect(page.locator("#record-form")).toBeHidden();
+  await expect(page.locator("#records")).toContainText("Mock recall: Training delivery");
+
   await page.locator("#role").selectOption("inspector");
   await expect(page.locator("#scope")).toContainText("inspector");
   await page.getByRole("button", { name: "Temperatures", exact: true }).click();

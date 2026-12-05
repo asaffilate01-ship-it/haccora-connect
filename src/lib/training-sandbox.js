@@ -174,6 +174,31 @@
     byId("reading-field").hidden = active !== "temperature";
     byId("temperature").required = active === "temperature" && writable;
     byId("temperature").value = "";
+    const linked = active === "traceability" || active === "recalls";
+    const sources = (data.traceSources ?? []).filter((item) =>
+      active === "recalls" ? item.traceId && !item.recalled : !item.traceId,
+    );
+    byId("trace-fields").hidden = !linked;
+    byId("trace-source").required = linked && writable;
+    byId("title-field").hidden = linked;
+    byId("title").required = !linked && writable;
+    byId("outcome-field").hidden = linked;
+    choices(
+      "trace-source",
+      [
+        ["", "Choose an accepted delivery"],
+        ...sources.map((item) => [
+          item.id,
+          item.title + " · " + item.batch + " · " + item.quantity + " units",
+        ]),
+      ],
+      "",
+    );
+    byId("trace-hint").textContent = sources.length
+      ? "The server links this exercise to the original batch and received quantity."
+      : active === "recalls"
+        ? "Trace an accepted delivery first. Already recalled batches cannot be recalled again."
+        : "Save an accepted Goods in delivery first. Already traced batches are not repeated.";
     const batchModule = active === "goods-in" || active === "stock";
     byId("batch-fields").hidden = !batchModule;
     byId("batch").required = batchModule && writable;
@@ -356,6 +381,17 @@
         () => void api({ action: "media-get", mediaId: record.attachment.id }),
       );
       item.append(metadata, button);
+    }
+    if (record.batch || record.sourceId) {
+      const details = document.createElement("p");
+      details.textContent = [
+        record.batch ? "Batch " + record.batch : "",
+        record.quantity !== undefined ? record.quantity + " units" : "",
+        record.sourceId ? "Linked source: " + record.sourceId : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      item.append(details);
     }
     const identity = document.createElement("small");
     identity.textContent = "Record ID: " + record.id;
@@ -659,6 +695,8 @@
       "Scan source",
       "Linked scan",
       "Source ID",
+      "Batch",
+      "Quantity",
       "Attachment ID",
       "Attachment MIME",
       "Attachment bytes",
@@ -684,6 +722,8 @@
       item.scanSource,
       item.scanId,
       item.sourceId,
+      item.batch,
+      item.quantity,
       item.attachment?.id,
       item.attachment?.mime,
       item.attachment?.bytes,
@@ -758,6 +798,10 @@
       byId("quantity").value = "12";
     }
     byId("result").value = "recorded";
+    if (active === "traceability" || active === "recalls") {
+      const first = byId("trace-source").options[1];
+      if (first) byId("trace-source").value = first.value;
+    }
     byId("note").focus();
     message("Sample loaded. Review and save it to complete the practice exercise.");
   });
@@ -780,6 +824,7 @@
       temperatureC: active === "temperature" ? byId("temperature").valueAsNumber : undefined,
       batch: byId("batch").value,
       quantity: byId("quantity").valueAsNumber,
+      sourceId: byId("trace-source").value,
     });
   });
   byId("export").addEventListener("click", () => {
