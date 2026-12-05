@@ -93,15 +93,17 @@ function AiEvidenceAssistant() {
   }
   const workspaceKey = `${user.id}:${user.organizationId}:${user.locationId}:${user.role}`;
   return (
-    <WorkspaceAssistant
-      key={workspaceKey}
-      organizationId={user.organizationId}
-      userId={user.id}
-    />
+    <WorkspaceAssistant key={workspaceKey} organizationId={user.organizationId} userId={user.id} />
   );
 }
 
-function WorkspaceAssistant({ organizationId, userId }: { organizationId: string; userId: string }) {
+function WorkspaceAssistant({
+  organizationId,
+  userId,
+}: {
+  organizationId: string;
+  userId: string;
+}) {
   const { user } = useAuth();
   const [bridge, setBridge] = useState<BridgeStatus | null>(null);
   const [kind, setKind] = useState<AiReviewKind>("compliance_question");
@@ -180,53 +182,56 @@ function WorkspaceAssistant({ organizationId, userId }: { organizationId: string
     }
   }, [organizationId, userId]);
 
-  const readRun = useCallback(async (id: string) => {
-    if (!id || currentRunId.current !== id || readingRun.current === id) return;
-    readingRun.current = id;
-    const request = ++runRequest.current;
-    try {
-      const result = await supabase.functions.invoke("omniqora-platform", {
-        body: { action: "ai_status", runId: id },
-      });
-      if (currentRunId.current !== id || request !== runRequest.current) return;
-      if (result.error) throw result.error;
-      const payload = result.data as RunPayload | null;
-      if (
-        !isAiReviewStatus(payload?.run?.status) ||
-        payload?.run?.id !== id ||
-        (payload.steps !== undefined && !Array.isArray(payload.steps)) ||
-        (payload.proposals !== undefined && !Array.isArray(payload.proposals))
-      ) {
-        throw new Error("Invalid run status");
+  const readRun = useCallback(
+    async (id: string) => {
+      if (!id || currentRunId.current !== id || readingRun.current === id) return;
+      readingRun.current = id;
+      const request = ++runRequest.current;
+      try {
+        const result = await supabase.functions.invoke("omniqora-platform", {
+          body: { action: "ai_status", runId: id },
+        });
+        if (currentRunId.current !== id || request !== runRequest.current) return;
+        if (result.error) throw result.error;
+        const payload = result.data as RunPayload | null;
+        if (
+          !isAiReviewStatus(payload?.run?.status) ||
+          payload?.run?.id !== id ||
+          (payload.steps !== undefined && !Array.isArray(payload.steps)) ||
+          (payload.proposals !== undefined && !Array.isArray(payload.proposals))
+        ) {
+          throw new Error("Invalid run status");
+        }
+        failedReads.current = 0;
+        setRun({
+          ...payload,
+          steps: payload.steps?.filter(
+            (step) => step && Number.isFinite(step.step_no) && typeof step.step_type === "string",
+          ),
+          proposals: payload.proposals?.filter(
+            (item) =>
+              item &&
+              typeof item.id === "string" &&
+              typeof item.action_key === "string" &&
+              typeof item.rationale === "string" &&
+              typeof item.status === "string",
+          ),
+        });
+        setRefreshError("");
+        if (!aiReviewNeedsResolution(payload.run.status)) void loadHistory();
+      } catch {
+        if (currentRunId.current === id && request === runRequest.current) {
+          failedReads.current = Math.min(5, failedReads.current + 1);
+          setRefreshError(
+            "Review status could not be refreshed. Automatic retries slow down after errors.",
+          );
+        }
+      } finally {
+        if (readingRun.current === id && request === runRequest.current) readingRun.current = "";
       }
-      failedReads.current = 0;
-      setRun({
-        ...payload,
-        steps: payload.steps?.filter(
-          (step) => step && Number.isFinite(step.step_no) && typeof step.step_type === "string",
-        ),
-        proposals: payload.proposals?.filter(
-          (item) =>
-            item &&
-            typeof item.id === "string" &&
-            typeof item.action_key === "string" &&
-            typeof item.rationale === "string" &&
-            typeof item.status === "string",
-        ),
-      });
-      setRefreshError("");
-      if (!aiReviewNeedsResolution(payload.run.status)) void loadHistory();
-    } catch {
-      if (currentRunId.current === id && request === runRequest.current) {
-        failedReads.current = Math.min(5, failedReads.current + 1);
-        setRefreshError(
-          "Review status could not be refreshed. Automatic retries slow down after errors.",
-        );
-      }
-    } finally {
-      if (readingRun.current === id && request === runRequest.current) readingRun.current = "";
-    }
-  }, [loadHistory]);
+    },
+    [loadHistory],
+  );
 
   const resume = (review: SavedAiReview) => {
     if (busy || starting.current || historyLoading || !history) return;
@@ -492,8 +497,8 @@ function WorkspaceAssistant({ organizationId, userId }: { organizationId: string
               <div>
                 <h2 className="text-lg">Ask from your evidence</h2>
                 <p className="text-xs text-muted-foreground">
-                  Your question and an organisation-scoped evidence summary are sent to the configured
-                  Omniqora runtime. The summary may cover more than the selected site.
+                  Your question and an organisation-scoped evidence summary are sent to the
+                  configured Omniqora runtime. The summary may cover more than the selected site.
                 </p>
               </div>
               <span className="text-xs rounded-full border border-border px-3 py-1">
@@ -601,15 +606,21 @@ function WorkspaceAssistant({ organizationId, userId }: { organizationId: string
             >
               <div className="flex flex-wrap justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-xs uppercase text-muted-foreground">Run {runId.slice(0, 8)}</div>
+                  <div className="text-xs uppercase text-muted-foreground">
+                    Run {runId.slice(0, 8)}
+                  </div>
                   <p className="text-sm font-semibold">
-                    {aiReviewPresets.find((preset) => preset.kind === submittedKind)?.label ?? "Review"}
+                    {aiReviewPresets.find((preset) => preset.kind === submittedKind)?.label ??
+                      "Review"}
                   </p>
                   <h2 className="text-lg" role="status">
                     Status: {aiReviewStatusLabel(runStatus)}
                   </h2>
                 </div>
-                <button className="btn-secondary px-3 py-2 text-sm" onClick={() => void readRun(runId)}>
+                <button
+                  className="btn-secondary px-3 py-2 text-sm"
+                  onClick={() => void readRun(runId)}
+                >
                   Refresh
                 </button>
               </div>
@@ -629,7 +640,10 @@ function WorkspaceAssistant({ organizationId, userId }: { organizationId: string
                   </p>
                   <dl className="mt-3 grid gap-3 sm:grid-cols-2">
                     {[
-                      [`Uncompleted checks created on ${snapshot.calendarDate}`, snapshot.openChecks],
+                      [
+                        `Uncompleted checks created on ${snapshot.calendarDate}`,
+                        snapshot.openChecks,
+                      ],
                       ["Open or in-progress corrective actions", snapshot.openCorrectiveActions],
                       [
                         `Temperature exceptions, ${snapshot.temperatureWindow.from} to ${snapshot.temperatureWindow.to}`,
@@ -702,7 +716,8 @@ function WorkspaceAssistant({ organizationId, userId }: { organizationId: string
                     Reported review activity ({steps.length})
                   </summary>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Provider-reported step metadata, not a guarantee that any recommendation is correct.
+                    Provider-reported step metadata, not a guarantee that any recommendation is
+                    correct.
                   </p>
                   <ol className="mt-3 space-y-2">
                     {steps.map((step, index) => (
@@ -722,16 +737,19 @@ function WorkspaceAssistant({ organizationId, userId }: { organizationId: string
                 </details>
               )}
 
-              {!refreshError && runStatus === "completed" && answer && draftSources.length === 0 && (
-                <p role="status" className="rounded-xl border p-3 text-sm">
-                  No supplied register reference could be tied to this draft. Check the original records
-                  before using it.
-                </p>
-              )}
+              {!refreshError &&
+                runStatus === "completed" &&
+                answer &&
+                draftSources.length === 0 && (
+                  <p role="status" className="rounded-xl border p-3 text-sm">
+                    No supplied register reference could be tied to this draft. Check the original
+                    records before using it.
+                  </p>
+                )}
               {!refreshError && hasUnknownRefs && (
                 <p className="text-sm text-muted-foreground">
-                  The provider also reported references outside the supplied evidence registers. Those
-                  references could not be verified.
+                  The provider also reported references outside the supplied evidence registers.
+                  Those references could not be verified.
                 </p>
               )}
               {!refreshError && sources.length > 0 && (
@@ -780,12 +798,17 @@ function WorkspaceAssistant({ organizationId, userId }: { organizationId: string
                   </p>
                   <div className="mt-2 space-y-2">
                     {run!.proposals!.map((proposal) => (
-                      <div key={proposal.id} className="rounded-lg border border-border p-3 text-sm">
+                      <div
+                        key={proposal.id}
+                        className="rounded-lg border border-border p-3 text-sm"
+                      >
                         <div className="flex flex-wrap justify-between gap-2">
                           <strong className="break-all">{proposal.action_key}</strong>
                           <span className="text-xs uppercase">{proposal.status}</span>
                         </div>
-                        <p className="mt-1 break-words text-muted-foreground">{proposal.rationale}</p>
+                        <p className="mt-1 break-words text-muted-foreground">
+                          {proposal.rationale}
+                        </p>
                       </div>
                     ))}
                   </div>
