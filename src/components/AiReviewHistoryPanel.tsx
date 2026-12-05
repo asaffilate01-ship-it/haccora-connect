@@ -42,8 +42,8 @@ export function AiReviewHistoryPanel({
           <div className="eyebrow">Review recovery</div>
           <h2 className="font-display text-xl">Your reviews</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Continue a recorded review from this organisation. Opening a review does not start a
-            new model run.
+            Continue a recorded review from this organisation. Opening a review does not start a new
+            model run.
           </p>
         </div>
         <button
@@ -110,8 +110,8 @@ export function AiReviewHistoryPanel({
             </div>
           ))}
         <p className="text-xs text-muted-foreground">
-          These are last recorded statuses, not live provider results. Select a review to verify
-          its current state.
+          These are last recorded statuses, not live provider results. Select a review to verify its
+          current state.
         </p>
       </section>
     </aside>
