@@ -1,0 +1,29 @@
+name: Format equipment candidate (temporary)
+on:
+  push:
+    branches: [automation/format-uk-equipment-20261205]
+permissions:
+  contents: read
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Format changed source
+        run: |
+          npx --no-install prettier --write src/lib/training-sandbox-model.ts src/lib/training-sandbox.server.ts src/lib/training-sandbox.js src/lib/training-sandbox.html src/lib/training-sandbox.css src/lib/training-host.ts src/lib/qr.ts src/server.ts tests/training-sandbox-service.test.mjs tests/training-sandbox.test.mjs tests/e2e/training-academy.spec.ts docs/UK-SAME-PROJECT-TRAINING.md
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          for (const path of ["src/lib/training-sandbox-model.ts","src/lib/training-sandbox.server.ts","src/lib/training-sandbox.js","src/lib/training-sandbox.html","src/lib/training-sandbox.css","src/lib/training-host.ts","src/lib/qr.ts","src/server.ts","tests/training-sandbox-service.test.mjs","tests/training-sandbox.test.mjs","tests/e2e/training-academy.spec.ts","docs/UK-SAME-PROJECT-TRAINING.md"]) {
+            const content = readFileSync(path,'utf8');
+            // GitHub log lines have a length limit: emit small indexed chunks.
+            for(let i=0;i<content.length;i+=5000) console.log('HACCORA_FORMAT '+JSON.stringify({path,index:i,content:content.slice(i,i+5000)}));
+          }
+          NODE
