@@ -27,6 +27,8 @@ import {
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
+import { getNativeDemoRoleOptions } from "@/lib/native-demo-role-options";
+import { matchesNativeTrainingIdentity, nativeTrainingVault } from "@/lib/training-access";
 import { matchesWorkspaceSearch } from "@/lib/workspace-search";
 import { cardShadow, colours, screen, typeScale } from "@/lib/theme";
 
@@ -90,16 +92,20 @@ export default function More() {
   if (!workspaceReady) return <Redirect href="/onboarding" />;
   if (serviceStatus !== "active") return <Redirect href="/account-status" />;
 
-  const switchAccount = () => {
+  const trainingIdentity = getNativeDemoRoleOptions().some((identity) =>
+    matchesNativeTrainingIdentity(identity, session.user),
+  );
+
+  const switchAccount = (keepTrainingCode = false) => {
     if (signingOutRef.current) return;
     const expectedUser = session.user.id;
     Alert.alert(
-      "Switch account?",
+      keepTrainingCode ? "Switch demo role?" : "Switch account?",
       "Queued records remain on this device. Sign in with the original account to review or upload them.",
       [
         { text: "Cancel", style: "cancel" },
         {
-          text: "Sign out",
+          text: keepTrainingCode ? "Switch role" : "Sign out",
           onPress: () => {
             if (signingOutRef.current) return;
             signingOutRef.current = true;
@@ -110,10 +116,15 @@ export default function More() {
                 if (sessionError || data.session?.user.id !== expectedUser) {
                   throw new Error("The active account changed.");
                 }
+                const retain = keepTrainingCode && trainingIdentity;
+                if (!retain) nativeTrainingVault.clear();
                 const { error } = await supabase.auth.signOut({ scope: "local" });
                 if (error) throw error;
+                if (retain) nativeTrainingVault.permitSwitch(expectedUser);
+                if (router.canDismiss()) router.dismissAll();
                 router.replace("/login");
               } catch {
+                nativeTrainingVault.clear();
                 Alert.alert(
                   "Could not sign out",
                   "Check your connection and try again. Your queued evidence has not been removed.",
@@ -163,7 +174,7 @@ export default function More() {
         accessibilityRole="button"
         accessibilityState={{ disabled: signingOut, busy: signingOut }}
         disabled={signingOut}
-        onPress={switchAccount}
+        onPress={() => switchAccount()}
         style={({ pressed }) => [styles.account, pressed && styles.pressed]}
       >
         <LogOut size={18} color={colours.brand} />
@@ -172,6 +183,18 @@ export default function More() {
         </Text>
         <ChevronRight size={18} color={colours.subtle} />
       </Pressable>
+      {trainingIdentity && (
+        <Pressable
+          accessibilityRole="button"
+          disabled={signingOut}
+          onPress={() => switchAccount(true)}
+          style={styles.account}
+        >
+          <Users size={18} color={colours.brand} />
+          <Text style={styles.label}>Switch demo role or business</Text>
+          <ChevronRight size={18} color={colours.subtle} />
+        </Pressable>
+      )}
       <View style={styles.search}>
         <Search size={18} color={colours.muted} />
         <TextInput
