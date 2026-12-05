@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { CreditCard, Loader2, LockKeyhole, LogOut, RefreshCw } from "lucide-react";
@@ -84,7 +85,11 @@ function AccountStatus() {
           <button
             className="btn-secondary min-h-11 text-sm"
             disabled={!!busy}
-            onClick={() => void signOut().then(() => navigate({ to: "/login" }))}
+            onClick={() =>
+              void signOut()
+                .then(() => navigate({ to: "/login" }))
+                .catch(() => toast.error("Could not sign out. Try again."))
+            }
           >
             <LogOut size={15} /> Sign out
           </button>

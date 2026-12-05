@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -590,7 +591,11 @@ function PlatformOperations() {
               <LifeBuoy size={15} /> <span className="hidden sm:inline">Support</span>
             </Link>
             <button
-              onClick={() => void signOut().then(() => navigate({ to: "/login" }))}
+              onClick={() =>
+                void signOut()
+                  .then(() => navigate({ to: "/login" }))
+                  .catch(() => toast.error("Could not sign out. Try again."))
+              }
               aria-label="Sign out"
               title="Sign out"
               className="inline-flex h-11 w-11 items-center justify-center gap-2 rounded-full border border-white/20 text-sm font-bold sm:w-auto sm:px-4"

@@ -1,5 +1,7 @@
 import { createFileRoute, Outlet, Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import { getWebDemoRoleOptions } from "@/lib/web-demo-role-options";
 import { useI18n } from "@/lib/i18n";
 import { useAlertPreview } from "@/lib/use-alert-preview";
 import { BrandLogoImage } from "@/components/BrandLogo";
@@ -419,9 +421,17 @@ function AppShell() {
 
   const doSignOut = async () => {
     setMenuOpen(false);
-    await signOut();
-    navigate({ to: "/login", replace: true });
+    try {
+      await signOut();
+      navigate({ to: "/login", replace: true });
+    } catch {
+      toast.error("Could not sign out. Check your connection and try again.");
+    }
   };
+
+  const trainingIdentity = getWebDemoRoleOptions().find(
+    (option) => option.training && option.email === user?.email.toLowerCase(),
+  );
 
   const current = visibleFlat.find((i) => isWorkspaceRoute(pathname, i.to, i.exact));
   const knownRoute = ALL_ITEMS.find((i) => isWorkspaceRoute(pathname, i.to, i.exact));
@@ -503,18 +513,19 @@ function AppShell() {
             <WorkspaceSwitcher
               key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`}
             />
-            <Link
-              to="/login"
-              onClick={() => signOut()}
+            <button
+              type="button"
+              onClick={() => void doSignOut()}
               className="hidden md:inline-flex items-center gap-1 rounded-full border border-white/20 px-3 py-1 text-[11px] font-semibold hover:bg-white/10 transition"
             >
               {"Switch account"}
-            </Link>
+            </button>
             <button
-              onClick={() => {
-                signOut();
-                navigate({ to: "/" });
-              }}
+              onClick={() =>
+                void signOut()
+                  .then(() => navigate({ to: "/" }))
+                  .catch(() => toast.error("Could not sign out. Try again."))
+              }
               className="inline-flex items-center gap-1 rounded-full bg-white text-black px-3 py-1 text-[11px] font-bold hover:bg-white/90 transition"
             >
               <LogOut size={12} /> {"Sign out"}
@@ -886,6 +897,23 @@ function AppShell() {
             </div>
           )}
 
+          {trainingIdentity && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary px-4 py-2 md:px-6">
+              <div className="min-w-0">
+                <p className="text-xs font-black uppercase tracking-wide">Training mode</p>
+                <p className="text-xs text-muted-foreground">
+                  Fictional records · {trainingIdentity.group} · {trainingIdentity.label}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void doSignOut()}
+                className="min-h-11 shrink-0 rounded-lg border border-border bg-card px-3 text-xs font-bold"
+              >
+                Switch demo role or business
+              </button>
+            </div>
+          )}
           <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 pb-tabbar xl:pb-0">
             {routeDenied ? (
               <p role="status" className="p-5 text-sm text-muted-foreground">

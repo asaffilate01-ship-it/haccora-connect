@@ -24,8 +24,12 @@ test("inspector temperature evidence is read-only without leaking database error
 test("web sign-in resolves workspace context before role routing", async () => {
   const auth = await read("src/lib/auth.tsx");
 
-  assert.match(auth, /const authenticatedUser = await fetchAuthUser/);
-  assert.match(auth, /setUser\(authenticatedUser\)/);
+  assert.match(auth, /const next = await fetchAuthUser\(actor, session.user.email/);
+  assert.match(
+    auth,
+    /if \(requests.current.isCurrent\(version\) && currentActor.current === actor\) \{\s*setUser\(next\)/,
+  );
+  assert.match(auth, /await loadFromSession\(\);\s*return \{\}/);
 });
 
 test("native operational entry points reject inspector deep links", async () => {
