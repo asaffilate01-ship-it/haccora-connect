@@ -38,7 +38,8 @@ const inspectorItems: NavItem[] = [
 export function BottomNav() {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
-  const { role } = useSession();
+  const { role, loading, workspaceReady } = useSession();
+  if (loading || !workspaceReady) return null;
   if (["/", "/login", "/onboarding", "/platform-access", "/account-status"].includes(pathname)) {
     return null;
   }

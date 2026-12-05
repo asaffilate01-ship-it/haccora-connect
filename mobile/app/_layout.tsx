@@ -58,6 +58,7 @@ export default function RootLayout() {
             <Stack.Screen name="assets/[assetId]" options={{ title: "Equipment record" }} />
             <Stack.Screen name="quick-log" options={{ title: "Quick log" }} />
             <Stack.Screen name="more" options={{ title: "All tools" }} />
+            <Stack.Screen name="workspaces" options={{ title: "Switch workspace" }} />
             <Stack.Screen name="safe-methods" options={{ title: "Safe methods" }} />
             <Stack.Screen name="ppds" options={{ title: "PPDS labels" }} />
             <Stack.Screen name="inspection-readiness" options={{ title: "Evidence readiness" }} />

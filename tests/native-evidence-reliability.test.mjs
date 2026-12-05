@@ -80,6 +80,7 @@ function queueHarness() {
                   role,
                   membership_status: "active",
                   service_status: serviceStatus,
+                  action_permissions: ["purchasing.receive"],
                 },
             error: contextError ? { message: "unavailable" } : null,
           };
@@ -135,6 +136,7 @@ function queueHarness() {
 const evidence = (user_id) => ({
   user_id,
   organization_id: "org-" + user_id,
+  location_id: "site-a",
   title: "Opening check",
 });
 test("decimal parser rejects blank/non-decimal values and preserves real zero", () => {
@@ -328,8 +330,16 @@ test("checks suppress duplicate taps and retain input after storage failure", as
 
 test("cleaning and equipment evidence use their own author fields", async () => {
   const h = queueHarness();
-  await h.api.enqueue("cleaning_completions", { completed_by: "A", organization_id: "org-A" });
-  await h.api.enqueue("asset_events", { recorded_by: "A", organization_id: "org-A" });
+  await h.api.enqueue("cleaning_completions", {
+    completed_by: "A",
+    organization_id: "org-A",
+    location_id: "site-a",
+  });
+  await h.api.enqueue("asset_events", {
+    recorded_by: "A",
+    organization_id: "org-A",
+    location_id: "site-a",
+  });
   await h.api.flush();
   await assert.rejects(
     h.api.enqueue("asset_events", { recorded_by: "B", organization_id: "org-B" }),
@@ -515,4 +525,39 @@ test("reopening cleaning restores only the signed-in user's kitchen and UK-day q
   await fresh.flush();
   assert.equal((await read()).size, 0);
   assert.equal((await fresh.readCleaningQueue("A", "org-A", "site-b", period)).size, 1);
+});
+
+test("all queued evidence waits for its original premises after a workspace switch", async () => {
+  const h = queueHarness();
+  const scope = { organization_id: "org-A", location_id: "site-a" };
+  for (const table of ["checks", "temperature_logs", "haccp_flow_runs", "goods_in_logs"]) {
+    await h.api.enqueue(table, { ...scope, user_id: "A" });
+  }
+  await h.api.enqueue("cleaning_completions", { ...scope, completed_by: "A" });
+  await h.api.enqueue("asset_events", { ...scope, recorded_by: "A" });
+  await h.api.flush();
+  h.selectSite("site-b");
+  h.online();
+  await h.api.flush();
+  assert.equal(h.inserted.length, 0);
+  assert.equal((await h.api.getQueueStatus("org-A")).pending, 6);
+  h.selectSite("site-a");
+  await h.api.flush();
+  assert.equal(h.inserted.length, 6);
+  assert.equal((await h.api.getQueueStatus("org-A")).pending, 0);
+});
+
+test("new evidence requires a premises but unscoped legacy evidence is retained", async () => {
+  const h = queueHarness();
+  await assert.rejects(h.api.enqueue("checks", { user_id: "A", organization_id: "org-A" }));
+  await h.api.enqueue("checks", evidence("A"));
+  await h.api.flush();
+  const key = "haccora-offline-job-job-2";
+  const job = JSON.parse(h.secure.get(key));
+  delete job.payload.location_id;
+  h.secure.set(key, JSON.stringify(job));
+  h.online();
+  await h.api.flush();
+  assert.equal(h.inserted.length, 0);
+  assert.equal((await h.api.getQueueStatus("org-A")).pending, 1);
 });
