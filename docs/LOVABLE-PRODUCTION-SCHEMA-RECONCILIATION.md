@@ -4,9 +4,12 @@ Live read-only catalogue audit against HACCORA UK - ON, project ref
 dbjbhemmtdkzulsxfvmi, 5 December 2026. Source baseline 53ce27a2e214c985bee84b5b07507d738f4e4c2b.
 
 The initial production history had 50 recorded versions versus 118 repository
-files; 68 local versions were unrecorded and four remote-only versions existed.
-Several unrecorded objects were already present. Do not replay all migrations
-or repair the ledger based on version numbers alone.
+files. Of those, 46 matched; 72 local versions were unrecorded and four
+remote-only versions existed. Several unrecorded objects were already present.
+Do not replay all migrations or repair the ledger based on version numbers alone.
+
+After the two verified repairs below, 52 live versions are recorded, 48 match
+the repository, 70 local versions remain unrecorded and four are remote-only.
 
 The existing training sandbox media migration was applied transactionally and
 verified: table present, RLS enabled, anon/authenticated read denied, service
@@ -16,6 +19,14 @@ record direct SQL schema edits. No duplicate migration file was added. Reconcile
 this warning with Lovable support/managed migration tooling before any additional
 DDL. If a later Lovable migration fails because an object already exists, contact
 Lovable support. Do not edit or fabricate the managed Drizzle history.
+
+The existing data-only legacy demo-account revocation migration
+20261127180000 was also applied transactionally. Both fixed-ID accounts matched
+their historical seeded identities and had no tenant memberships. Before:
+two active operators and two sessions. After: two revoked and banned operators,
+no active sessions, refresh tokens or authentication identities. The exact
+Supabase migration version is recorded. No other user or organisation was
+changed. The real application demo must use separate isolated accounts.
 
 ## Targeted catalogue audit
 
