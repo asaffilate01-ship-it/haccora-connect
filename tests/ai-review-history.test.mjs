@@ -102,7 +102,10 @@ test("history is server-only metadata, read within live actor scope", () => {
 test("recovery reads existing runs and does not create a new model call", () => {
   const route = read("../src/routes/app.ai-assistant.tsx");
   const panel = read("../src/components/AiReviewHistoryPanel.tsx");
-  const resume = route.slice(route.indexOf("const resume ="), route.indexOf("async function start"));
+  const resume = route.slice(
+    route.indexOf("const resume ="),
+    route.indexOf("async function start"),
+  );
   assert.match(route, /action: "ai_recent"/);
   assert.match(route, /parseAiReviewHistory\(result.data, \{ organizationId, userId \}\)/);
   assert.match(route, /!canStartFromHistory\(history\)/);
