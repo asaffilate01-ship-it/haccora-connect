@@ -10,7 +10,13 @@
 
 export const RUNTIME_ENV_SCRIPT_ID = "__haccora_public_env";
 
-export type RuntimeSupabaseEnv = { url: string | null; publishableKey: string | null };
+import type { TrainingPublicSettings } from "./training-host";
+
+export type RuntimeSupabaseEnv = {
+  url: string | null;
+  publishableKey: string | null;
+  training?: TrainingPublicSettings;
+};
 
 const nonEmpty = (value: unknown): string | null =>
   typeof value === "string" && value.trim() ? value.trim() : null;
@@ -26,6 +32,19 @@ function readFromProcessEnv(): RuntimeSupabaseEnv {
     url: nonEmpty(env.VITE_SUPABASE_URL) ?? nonEmpty(env.SUPABASE_URL),
     publishableKey:
       publicKey(env.VITE_SUPABASE_PUBLISHABLE_KEY) ?? publicKey(env.SUPABASE_PUBLISHABLE_KEY),
+    training: readTrainingSettings(env),
+  };
+}
+
+function readTrainingSettings(env: Record<string, unknown>): TrainingPublicSettings {
+  const key = nonEmpty(env.VITE_DEMO_SUPABASE_PUBLISHABLE_KEY);
+  return {
+    enabled: nonEmpty(env.VITE_DEMO_TRAINING_ENABLED),
+    url: nonEmpty(env.VITE_DEMO_SUPABASE_URL),
+    publishableKey: key?.startsWith("sb_publishable_") ? key : null,
+    productionRef: nonEmpty(env.VITE_DEMO_PRODUCTION_PROJECT_REF),
+    emailDomain: nonEmpty(env.VITE_DEMO_EMAIL_DOMAIN),
+    custom: nonEmpty(env.VITE_DEMO_TRAINING_CUSTOM),
   };
 }
 
@@ -47,7 +66,15 @@ export function readRuntimeSupabaseEnv(): RuntimeSupabaseEnv {
     const injected = (window as unknown as Record<string, unknown>).__HACCORA_PUBLIC_ENV__;
     if (injected && typeof injected === "object") {
       const record = injected as Record<string, unknown>;
-      return { url: nonEmpty(record.url), publishableKey: publicKey(record.publishableKey) };
+      const training =
+        record.training && typeof record.training === "object"
+          ? (record.training as TrainingPublicSettings)
+          : undefined;
+      return {
+        url: nonEmpty(record.url),
+        publishableKey: publicKey(record.publishableKey),
+        training,
+      };
     }
     return { url: null, publishableKey: null };
   }

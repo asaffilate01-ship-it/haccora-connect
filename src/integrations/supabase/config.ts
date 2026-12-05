@@ -1,4 +1,9 @@
 import { readRuntimeSupabaseEnv } from "@/lib/runtime-supabase-env";
+import {
+  isTrainingHost,
+  trainingConnection,
+  type TrainingPublicSettings,
+} from "@/lib/training-host";
 
 type PublicSupabaseConfig = {
   url: string | null;
@@ -18,7 +23,23 @@ const publicKey = (value: unknown): string | null => {
  * Resolve the public Supabase connection without touching the client singleton.
  * VITE_* values are embedded for browsers; the aliases support SSR runtimes.
  */
-export function getPublicSupabaseConfig(): PublicSupabaseConfig {
+export function getTrainingPublicSettings(): TrainingPublicSettings {
+  const runtime = readRuntimeSupabaseEnv().training;
+  return {
+    enabled: nonEmpty(import.meta.env.VITE_DEMO_TRAINING_ENABLED) ?? runtime?.enabled,
+    url: nonEmpty(import.meta.env.VITE_DEMO_SUPABASE_URL) ?? runtime?.url,
+    publishableKey:
+      nonEmpty(import.meta.env.VITE_DEMO_SUPABASE_PUBLISHABLE_KEY) ?? runtime?.publishableKey,
+    productionRef:
+      nonEmpty(import.meta.env.VITE_DEMO_PRODUCTION_PROJECT_REF) ?? runtime?.productionRef,
+    emailDomain: nonEmpty(import.meta.env.VITE_DEMO_EMAIL_DOMAIN) ?? runtime?.emailDomain,
+    custom: nonEmpty(import.meta.env.VITE_DEMO_TRAINING_CUSTOM) ?? runtime?.custom,
+  };
+}
+
+export function getPublicSupabaseConfig(
+  hostname = typeof window !== "undefined" ? window.location.hostname : "",
+): PublicSupabaseConfig {
   // These must be direct `import.meta.env.X` references so the bundler
   // inlines the values into the production browser build.
   const buildTimeUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -28,6 +49,15 @@ export function getPublicSupabaseConfig(): PublicSupabaseConfig {
   // Deployments that do not inline VITE_* at build time still receive the
   // connection from the SSR runtime through the injected shell script.
   const injected = readRuntimeSupabaseEnv();
+
+  if (isTrainingHost(hostname)) {
+    return trainingConnection(getTrainingPublicSettings(), [
+      buildTimeUrl,
+      injected.url,
+      runtimeEnvironment.SUPABASE_URL,
+      runtimeEnvironment.VITE_SUPABASE_URL,
+    ]);
+  }
 
   const url =
     nonEmpty(buildTimeUrl) ??
