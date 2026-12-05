@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
+import { productionWorkflowInventory } from "../scripts/production-workflow-inventory.mjs";
 import { findUnpinnedActions } from "../scripts/check-action-pins.mjs";
 import { validateLaunchAcceptance } from "../scripts/verify-launch-acceptance.mjs";
 
@@ -12,6 +14,7 @@ const run = promisify(execFile);
 const read = (file) => readFile(new URL(`../${file}`, import.meta.url), "utf8");
 const releaseSha = "1234567890abcdef1234567890abcdef12345678";
 const productionUrl = "https://app.haccora.co.uk";
+const workflows = productionWorkflowInventory(fileURLToPath(new URL("..", import.meta.url)));
 const dependencyPolicy = JSON.parse(await read("security/dependency-audit-exceptions.json"));
 const requiredRisks = dependencyPolicy.exceptions.map((entry) => ({
   id: `${entry.scope}:${entry.package}:${entry.advisory.toUpperCase()}`,
@@ -81,6 +84,12 @@ function acceptance(now = new Date()) {
       malwareScanning: check("malware"),
       incidentResponse: check("incident-response"),
     },
+    workflowEvidence: Object.fromEntries(
+      workflows.map(({ id, mode }, index) => [
+        id,
+        { status: "passed", mode, completedAt, evidenceRef: "WORKFLOW-" + index },
+      ]),
+    ),
     privacy: {
       dpiaReference: "PRIV-DPIA-001",
       specialCategoryConditionReference: "PRIV-ARTICLE9-001",
@@ -123,6 +132,10 @@ test("Phase 27 accepts only complete UK launch evidence for the exact release", 
   assert.equal(result.summary.market, "GB");
   assert.equal(result.summary.approvals.length, 5);
   assert.equal(result.summary.checks.length, 12);
+  assert.deepEqual(result.summary.workflowCoverage, {
+    required: workflows.length,
+    passed: workflows.length,
+  });
 });
 
 test("Phase 27 fails closed on release mismatch, restore breach and security findings", () => {
@@ -212,4 +225,30 @@ test("Phase 27 pins every third-party workflow action and reconciles only the pu
     "node scripts/check-action-pins.mjs",
   );
   assert.match(security, /haccora-connect\/security\/advisories\/new/);
+});
+
+test("production workflow inventory fails closed on missing, stale or wrong-surface evidence", () => {
+  const now = new Date("2026-08-09T12:00:00Z");
+  const record = acceptance(now);
+  const web = workflows.find((item) => item.id.startsWith("web:"));
+  const ios = workflows.find((item) => item.id.startsWith("ios:"));
+  const android = workflows.find((item) => item.id.startsWith("android:"));
+  const edge = workflows.find((item) => item.id.startsWith("edge:"));
+  assert.ok(web && ios && android && edge);
+  delete record.workflowEvidence[web.id];
+  record.workflowEvidence[ios.id].mode = "production-web";
+  record.workflowEvidence[android.id].completedAt = "2026-01-01T00:00:00Z";
+  record.workflowEvidence[edge.id].status = "blocked";
+  const result = validateLaunchAcceptance(record, {
+    expectedReleaseSha: releaseSha,
+    productionUrl,
+    requiredRisks,
+    now,
+  });
+  assert.equal(result.passed, false);
+  assert.ok(result.errors.some((error) => error.includes(web.id + ".status")));
+  assert.ok(result.errors.some((error) => error.includes(ios.id + ".mode")));
+  assert.ok(result.errors.some((error) => error.includes(android.id + ".completedAt")));
+  assert.ok(result.errors.some((error) => error.includes(edge.id + ".status")));
+  assert.equal(result.summary.workflowCoverage.passed, workflows.length - 4);
 });
