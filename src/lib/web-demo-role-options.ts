@@ -1,17 +1,27 @@
-import { getPublicSupabaseConfig } from "@/integrations/supabase/config";
+import {
+  getPublicSupabaseConfig,
+  getTrainingPublicSettings,
+} from "@/integrations/supabase/config";
+import { isTrainingHost, TRAINING_ORIGIN } from "@/lib/training-host";
 import { demoRoleOptions, DEMO_ROLES } from "@/lib/demo-role-selection";
 import scenarios from "../../shared/uk-demo-scenarios.json";
 
 export function getWebDemoRoleOptions() {
   if (typeof window === "undefined") return [];
+  const dedicated = isTrainingHost(window.location.hostname);
+  const training = getTrainingPublicSettings();
   const options = demoRoleOptions({
-    enabled: import.meta.env.VITE_DEMO_ROLE_SELECTION,
+    enabled: dedicated ? training.enabled ?? undefined : import.meta.env.VITE_DEMO_ROLE_SELECTION,
     actualAppOrigin: window.location.origin,
-    allowedAppOrigin: import.meta.env.VITE_DEMO_APP_ORIGIN,
+    allowedAppOrigin: dedicated ? TRAINING_ORIGIN : import.meta.env.VITE_DEMO_APP_ORIGIN,
     actualSupabaseUrl: getPublicSupabaseConfig().url,
-    allowedSupabaseUrl: import.meta.env.VITE_DEMO_SUPABASE_URL,
-    productionProjectRef: import.meta.env.VITE_DEMO_PRODUCTION_PROJECT_REF,
-    emailDomain: import.meta.env.VITE_DEMO_EMAIL_DOMAIN,
+    allowedSupabaseUrl: dedicated
+      ? training.url ?? undefined
+      : import.meta.env.VITE_DEMO_SUPABASE_URL,
+    productionProjectRef: dedicated
+      ? training.productionRef ?? undefined
+      : import.meta.env.VITE_DEMO_PRODUCTION_PROJECT_REF,
+    emailDomain: dedicated ? training.emailDomain ?? undefined : import.meta.env.VITE_DEMO_EMAIL_DOMAIN,
     ownerEmail: import.meta.env.VITE_DEMO_OWNER_EMAIL,
   });
   const standard = options.map((role) => ({
@@ -22,12 +32,12 @@ export function getWebDemoRoleOptions() {
     group: role.platform ? "Protected platform dashboards" : "Original acceptance business",
     training: false,
   }));
-  const domain = String(import.meta.env.VITE_DEMO_EMAIL_DOMAIN ?? "")
+  const domain = String((dedicated ? training.emailDomain : import.meta.env.VITE_DEMO_EMAIL_DOMAIN) ?? "")
     .trim()
     .toLowerCase();
   if (
     !options.length ||
-    import.meta.env.VITE_DEMO_TRAINING_ENABLED !== "true" ||
+    (dedicated ? training.enabled : import.meta.env.VITE_DEMO_TRAINING_ENABLED) !== "true" ||
     !/^[a-z0-9.-]+\.test$/.test(domain)
   )
     return standard;
@@ -36,7 +46,8 @@ export function getWebDemoRoleOptions() {
     ...scenarios
       .filter(
         (scenario) =>
-          scenario.id !== "new-business" || import.meta.env.VITE_DEMO_TRAINING_CUSTOM === "true",
+          scenario.id !== "new-business" ||
+          (dedicated ? training.custom : import.meta.env.VITE_DEMO_TRAINING_CUSTOM) === "true",
       )
       .flatMap((scenario) =>
         roles.map((role) => ({

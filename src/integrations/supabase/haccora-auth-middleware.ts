@@ -3,6 +3,7 @@ import { createMiddleware } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 
 import type { Database } from "./types";
+import { isTrainingHost } from "@/lib/training-host";
 
 type HttpError = Error & { status: number; statusCode: number };
 
@@ -38,6 +39,8 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 
 export const requireSupabaseAuth = createMiddleware({ type: "function" }).server(
   async ({ next }) => {
+    const request = getRequest();
+    if (request && isTrainingHost(new URL(request.url).hostname)) throw unauthorized();
     const supabaseUrl = process.env["SUPABASE_URL"];
     const supabasePublishableKey = process.env["SUPABASE_PUBLISHABLE_KEY"];
     if (!supabaseUrl || !supabasePublishableKey) {
@@ -48,7 +51,6 @@ export const requireSupabaseAuth = createMiddleware({ type: "function" }).server
       });
     }
 
-    const request = getRequest();
     const match = request?.headers.get("authorization")?.match(/^Bearer ([^\s]{1,8192})$/);
     const token = match?.[1];
     if (!token || token.split(".").length !== 3) throw unauthorized();

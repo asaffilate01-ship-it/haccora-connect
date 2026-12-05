@@ -5,6 +5,7 @@ import { Check, CreditCard, ExternalLink, Loader2, ShieldCheck, Users, MapPin } 
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { useAuth } from "@/lib/auth";
+import { isTrainingHost } from "@/lib/training-host";
 import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
 import { StripeEmbeddedCheckout } from "@/components/StripeEmbeddedCheckout";
 import { HACCORA_PRICE_IDS, paymentsConfigured } from "@/lib/stripe";
@@ -62,10 +63,17 @@ function BillingPage() {
     setCheckoutPlan(plan);
   };
 
-  const canManageBilling = user?.role === "owner";
+  const training = typeof window !== "undefined" && isTrainingHost(window.location.hostname);
+  const canManageBilling = user?.role === "owner" && !training;
   return (
     <div className="p-5 md:p-10 space-y-6 max-w-5xl">
-      <PaymentTestModeBanner />
+      {training ? (
+        <p role="status" className="rounded-xl border border-border bg-secondary p-4 text-sm">
+          Training mode: subscription records are fictional. Live checkout and billing changes are disabled.
+        </p>
+      ) : (
+        <PaymentTestModeBanner />
+      )}
       <div>
         <div className="eyebrow">{"Subscription"}</div>
         <h1 className="mt-1 text-3xl md:text-4xl">{"Plan & billing"}</h1>

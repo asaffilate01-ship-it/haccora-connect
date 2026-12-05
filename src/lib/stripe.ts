@@ -1,10 +1,15 @@
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
+import { isTrainingHost } from "@/lib/training-host";
+
+const trainingHost = () =>
+  typeof window !== "undefined" && isTrainingHost(window.location.hostname);
 
 type StripeEnv = "sandbox" | "live";
 
 const clientToken = import.meta.env.VITE_PAYMENTS_CLIENT_TOKEN as string | undefined;
 
 function paymentsEnvironment(): StripeEnv {
+  if (trainingHost()) throw new Error("Live payments are unavailable in training mode.");
   if (clientToken?.startsWith("pk_test_")) return "sandbox";
   if (clientToken?.startsWith("pk_live_")) return "live";
   throw new Error(
@@ -27,6 +32,7 @@ export function getStripeEnvironment(): StripeEnv {
 }
 
 export function paymentsConfigured(): boolean {
+  if (trainingHost()) return false;
   return (
     clientToken?.startsWith("pk_test_") === true || clientToken?.startsWith("pk_live_") === true
   );

@@ -3,6 +3,8 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { RELEASE_SHA, RELEASE_VERIFIED } from "./lib/release";
+import { isTrainingHost, trainingServerRequestAllowed } from "./lib/training-host";
+import { getPublicSupabaseConfig } from "./integrations/supabase/config";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -101,8 +103,11 @@ function withSecurityHeaders(response: Response, request: Request): Response {
     headers.set("Cache-Control", "private, no-store, no-cache, max-age=0, must-revalidate");
     headers.set("X-Robots-Tag", "noindex, nofollow");
   }
-  if (requestUrl.hostname === "app.haccora.co.uk") {
+  if (requestUrl.hostname === "app.haccora.co.uk" || isTrainingHost(requestUrl.hostname)) {
     headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
+  if (isTrainingHost(requestUrl.hostname)) {
+    headers.set("Cache-Control", "private, no-store");
   }
   return new Response(response.body, {
     status: response.status,
@@ -119,7 +124,10 @@ function canonicalHostRedirect(request: Request): Response | undefined {
     requestUrl.hostname = "haccora.co.uk";
     return Response.redirect(requestUrl, 308);
   }
-  if (requestUrl.hostname === "app.haccora.co.uk" && requestUrl.pathname === "/") {
+  if (
+    (requestUrl.hostname === "app.haccora.co.uk" || isTrainingHost(requestUrl.hostname)) &&
+    requestUrl.pathname === "/"
+  ) {
     requestUrl.pathname = "/login";
     return Response.redirect(requestUrl, 302);
   }
@@ -129,6 +137,21 @@ function canonicalHostRedirect(request: Request): Response | undefined {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const url = new URL(request.url);
+      if (isTrainingHost(url.hostname)) {
+        if (!trainingServerRequestAllowed(request.method, url.pathname)) {
+          return withSecurityHeaders(new Response("Unavailable in training mode", { status: 403 }), request);
+        }
+        if (!getPublicSupabaseConfig(url.hostname).configured) {
+          return withSecurityHeaders(
+            new Response("Haccora training is awaiting its isolated backend configuration.", {
+              status: 503,
+              headers: { "content-type": "text/plain; charset=utf-8" },
+            }),
+            request,
+          );
+        }
+      }
       const hostRedirect = canonicalHostRedirect(request);
       if (hostRedirect) return withSecurityHeaders(hostRedirect, request);
 
