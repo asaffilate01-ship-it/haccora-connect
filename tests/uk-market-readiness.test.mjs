@@ -453,8 +453,10 @@ test("Phase 18 gives staff fast live allergen lookup with safe caveats", () => {
   assert.match(allergens, /Search dish or category/);
   assert.match(allergens, /This is not a guarantee of absence/);
   assert.match(allergens, /cross-contamination controls/);
+  const lookup = read("mobile/lib/allergen-lookup.ts");
+  assert.match(allergens, /describeAllergenEvidence\(row\)/);
   for (const allergen of ["gluten", "crustaceans", "sulphites", "molluscs"])
-    assert.match(allergens, new RegExp(allergen));
+    assert.match(lookup, new RegExp(allergen));
 });
 
 test("Phase 18 simplifies mobile navigation around Today Log Alerts and More", () => {
