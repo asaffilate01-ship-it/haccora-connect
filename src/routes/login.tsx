@@ -278,18 +278,24 @@ function LoginPage() {
                 className="mt-1 min-h-11 w-full rounded-lg border border-border bg-card px-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
               >
                 <option value="">Choose a role or sign in normally</option>
-                {demoRoles.map((role) => (
-                  <option key={role.id} value={role.id}>
-                    {role.label}
-                  </option>
+                {Array.from(new Set(demoRoles.map((role) => role.group))).map((group) => (
+                  <optgroup key={group} label={group}>
+                    {demoRoles.filter((role) => role.group === group).map((role) => (
+                      <option key={role.id} value={role.id}>
+                        {role.label}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
               {selectedDemo && (
                 <div aria-live="polite" className="mt-3 space-y-1 text-xs leading-relaxed">
                   <p className="font-semibold">{selectedDemo.description}</p>
                   <p className="text-muted-foreground">
-                    Enter the private password supplied for this demo identity. Selecting a role
-                    does not change account permissions.
+                    {selectedDemo.training
+                      ? "Enter your private training access code. Sign out to change business or role."
+                      : "Enter the private password supplied for this demo identity."}{" "}
+                    Selecting a role does not change account permissions.
                   </p>
                 </div>
               )}
@@ -335,7 +341,7 @@ function LoginPage() {
               autoComplete="email"
             />
             <Field
-              label={"Password"}
+              label={selectedDemo?.training ? "Demo access code" : "Password"}
               value={password}
               onChange={setPassword}
               type="password"
