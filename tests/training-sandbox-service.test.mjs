@@ -257,3 +257,27 @@ test("photo attachment is persisted, hashed and confined to the owning practice 
   assert.equal((await call(handle,{action:"reset",revision:1},a.cookie)).status,200);
   assert.equal(fixture.tables.training_sandbox_media.length,0);
 });
+
+test("short video is stored as selected and invalid signatures are rejected", async () => {
+  const fixture = fakeDatabase();
+  const handle = fixture.handleTrainingSandbox;
+  const login = await call(handle, { action: "login", code });
+  const clip = (await read("tests/fixtures/training-sandbox-video.base64.txt")).trim();
+  const input = {
+    action: "asset-event",
+    revision: 0,
+    assetId: login.body.snapshot.assets[0].id,
+    eventKind: "check",
+    note: "Fictional video",
+    result: "recorded",
+    attachment: { mime: "video/webm", base64: clip },
+  };
+  const saved = await call(handle, input, login.cookie);
+  assert.equal(saved.status, 200);
+  const record = saved.body.snapshot.records.at(-1);
+  assert.equal(record.attachment.mime, "video/webm");
+  const fetched = await call(handle, { action: "media-get", mediaId: record.attachment.id, revision: 1 }, login.cookie);
+  assert.equal(fetched.body.media.base64, clip);
+  const invalid = await call(handle, { ...input, revision: 1, attachment: { mime: "video/mp4", base64: clip } }, login.cookie);
+  assert.equal(invalid.status, 400);
+});
