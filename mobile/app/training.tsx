@@ -136,14 +136,15 @@ function TrainingWorkspace() {
   const courses = data?.courses ?? [];
   const visibleRecords = status === "ready" ? (data?.records ?? []) : [];
   const register = data?.register;
-  const canRecord = Boolean(manager && register?.canVerify && locationId);
+  const canRecord = Boolean(manager && register?.canVerify && locationId && status === "ready");
   const today = operationalDate(new Date(), "Europe/London");
   const horizon = operationalDate(new Date(), "Europe/London", 30);
-  const reviewRecords = visibleRecords.filter(
-    (record) =>
-      trainingCertificateState(record, today, horizon) !== "Recorded expiry beyond 30 days",
-  );
+  const reviewRecords = visibleRecords.filter((record) => {
+    const certificateState = trainingCertificateState(record, today, horizon);
+    return certificateState !== "Recorded expiry beyond 30 days";
+  });
   const filteredRecords = recordFilter === "review" ? reviewRecords : visibleRecords;
+  const emptyReview = recordFilter === "review" && reviewRecords.length === 0;
 
   const save = async () => {
     if (!userId || !organizationId || !locationId || !canRecord || !data || writeLock.current) {
@@ -351,7 +352,9 @@ function TrainingWorkspace() {
         <View style={styles.form}>
           <Text style={styles.formTitle}>Certificate review queue</Text>
           <Text style={styles.intro}>
-            {manager ? "Visible records across your organisation" : "Your visible records"}.
+            {manager ? "Visible records across your organisation." : "Your visible records."}
+          </Text>
+          <Text style={styles.detail}>
             Review overdue renewals, missing dates and unverified evidence.
           </Text>
           <View style={styles.chips}>
@@ -366,7 +369,7 @@ function TrainingWorkspace() {
               onPress={() => setRecordFilter("review")}
             />
           </View>
-          {recordFilter === "review" && reviewRecords.length === 0 && visibleRecords.length > 0 && (
+          {emptyReview && visibleRecords.length > 0 && (
             <Text style={styles.detail}>
               No visible records match this review filter. Check the full register for completeness.
             </Text>
