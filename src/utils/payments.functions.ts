@@ -1,9 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/haccora-auth-middleware";
-import {
-  createStripeClient,
-  getConfiguredStripeEnvironment,
-} from "@/lib/stripe.server";
+import { createStripeClient, getConfiguredStripeEnvironment } from "@/lib/stripe.server";
 import type Stripe from "stripe";
 import {
   BILLING_PRICES,
@@ -123,7 +120,9 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
         );
       }
       if (subscription.contract_mrr_pence !== null) {
-        throw new BillingReviewRequired("A negotiated contract requires a reviewed billing change.");
+        throw new BillingReviewRequired(
+          "A negotiated contract requires a reviewed billing change.",
+        );
       }
       if (!lookupPrice(data.priceId)) throw new BillingReviewRequired("Unknown plan.");
       const plan = BILLING_PRICES[data.priceId].plan;
@@ -168,7 +167,9 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
         limit: 1,
       });
       if (open.data.length || open.has_more) {
-        throw new BillingReviewRequired("A checkout is already open. Complete it or wait for expiry.");
+        throw new BillingReviewRequired(
+          "A checkout is already open. Complete it or wait for expiry.",
+        );
       }
       const session = await stripe.checkout.sessions.create(
         {
