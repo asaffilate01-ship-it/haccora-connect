@@ -48,7 +48,9 @@ export default function Login() {
       });
       if (failure) throw failure;
       if (training) {
-        if (!selectedRole || !data.user || !matchesNativeTrainingIdentity(selectedRole, data.user)) {
+        const verified =
+          selectedRole && data.user && matchesNativeTrainingIdentity(selectedRole, data.user);
+        if (!verified || !data.user) {
           await supabase.auth.signOut({ scope: "local" });
           throw new Error("Unexpected training identity");
         }
@@ -81,7 +83,7 @@ export default function Login() {
           {training && (
             <>
               <Text style={styles.demoText}>
-                Real application, fictional records. Never enter customer credentials.
+                Fictional records only. Never enter customer credentials.
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -174,7 +176,7 @@ export default function Login() {
         />
       )}
       {canReuse && (
-        <Text style={styles.demoText}>Your private code is available for this role switch.</Text>
+        <Text style={styles.demoText}>Private code available for this switch.</Text>
       )}
       <TextInput
         autoCapitalize="none"
