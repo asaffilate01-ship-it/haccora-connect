@@ -230,6 +230,19 @@ test("Phase 8 compliance coach ranks real persisted evidence on web and native",
   assert.match(web, /No generic score/);
 });
 
+test("native coach connects incident review and training to scoped evidence", () => {
+  const coach = read("mobile/app/coach.tsx");
+  const incidents = read("mobile/app/incidents.tsx");
+  assert.match(coach, /from\("incidents"\)/);
+  assert.match(coach, /from\("training_records"\)/);
+  assert.match(coach, /incidents\.count && \(role === "owner" \|\| role === "manager"\)/);
+  assert.match(coach, /\/incidents\?review=1/);
+  assert.match(incidents, /review === "1"/);
+  assert.match(incidents, /role !== "owner" && role !== "manager"/);
+  assert.match(incidents, /\.eq\("organization_id", organizationId\)/);
+  assert.match(incidents, /\.eq\("location_id", locationId\)/);
+});
+
 test("Phase 8 keeps the coach a role-aware web and native destination", () => {
   const shell = read("src/routes/app.tsx");
   const layout = read("mobile/app/_layout.tsx");

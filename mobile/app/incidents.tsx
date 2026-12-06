@@ -1,13 +1,23 @@
 import * as ImagePicker from "expo-image-picker";
-import { Redirect, router } from "expo-router";
-import { useState } from "react";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput } from "react-native";
 import { uploadEvidence } from "@/lib/evidence-upload";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 
 export default function Incidents() {
-  const { session, organizationId, locationId, actionPermissions, loading } = useSession();
+  const {
+    session,
+    organizationId,
+    locationId,
+    actionPermissions,
+    loading,
+    role,
+    workspaceReady,
+    serviceStatus,
+  } = useSession();
+  const { review } = useLocalSearchParams<{ review?: string }>();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [severity, setSeverity] = useState("medium");
@@ -15,6 +25,18 @@ export default function Incidents() {
   const [busy, setBusy] = useState(false);
   if (loading) return null;
   if (!session) return <Redirect href="/login" />;
+  if (!workspaceReady || !organizationId || !locationId) return <Redirect href="/onboarding" />;
+  if (serviceStatus !== "active") return <Redirect href="/account-status" />;
+  if (review === "1") {
+    if (role !== "owner" && role !== "manager") return <Redirect href="/more" />;
+    return (
+      <IncidentReview
+        key={`${session.user.id}:${organizationId}:${locationId}:${role}`}
+        organizationId={organizationId}
+        locationId={locationId}
+      />
+    );
+  }
   if (!actionPermissions.includes("incidents.report")) return <Redirect href="/more" />;
   const capture = async () => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
@@ -116,6 +138,76 @@ export default function Incidents() {
     </ScrollView>
   );
 }
+type ReviewIncident = { id: string; title: string; severity: string; status: string };
+
+function IncidentReview({
+  organizationId,
+  locationId,
+}: {
+  organizationId: string;
+  locationId: string;
+}) {
+  const [records, setRecords] = useState<ReviewIncident[]>([]);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setState("loading");
+    setRecords([]);
+    void (async () => {
+      try {
+        const result = await supabase
+          .from("incidents")
+          .select("id,title,severity,status")
+          .eq("organization_id", organizationId)
+          .eq("location_id", locationId)
+          .neq("status", "closed")
+          .order("created_at", { ascending: false })
+          .limit(50);
+        if (result.error || !result.data) throw new Error("Incident evidence unavailable");
+        if (active) {
+          setRecords(result.data);
+          setState("ready");
+        }
+      } catch {
+        if (active) setState("error");
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [organizationId, locationId, revision]);
+
+  return (
+    <ScrollView contentContainerStyle={styles.page}>
+      <Text style={styles.eyebrow}>INCIDENT REGISTER</Text>
+      <Text style={styles.title}>Open incidents</Text>
+      <Text style={styles.intro}>
+        Latest 50 visible open records at this site. Review and close incidents in the web
+        workspace.
+      </Text>
+      {state === "loading" && <Text>Loading incident evidence…</Text>}
+      {state === "error" && (
+        <Text accessibilityRole="alert">Incident evidence unavailable. Refresh to retry.</Text>
+      )}
+      {state === "ready" && records.length === 0 && <Text>No visible open incidents.</Text>}
+      {state === "ready" &&
+        records.map((record) => (
+          <Text key={record.id} style={styles.label}>
+            {record.title} · {record.severity} · {record.status}
+          </Text>
+        ))}
+      <Pressable
+        accessibilityRole="button"
+        style={styles.secondary}
+        onPress={() => setRevision((value) => value + 1)}
+      >
+        <Text style={styles.secondaryText}>Refresh incident evidence</Text>
+      </Pressable>
+    </ScrollView>
+  );
+}
+
 const styles = StyleSheet.create({
   page: { padding: 20, gap: 10 },
   eyebrow: { color: "#e43f2c", fontWeight: "900", letterSpacing: 2 },
