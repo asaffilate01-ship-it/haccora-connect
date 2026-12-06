@@ -2,6 +2,7 @@ import { json, preflight, requirePost } from "../_shared/http.ts";
 import { evaluateProviderConfiguration } from "../_shared/provider-readiness.ts";
 import { evaluateSchemaReadiness } from "../_shared/schema-readiness.ts";
 import { requireUser, serviceClient } from "../_shared/supabase.ts";
+import { checkAdyenTestPlatform } from "../_shared/adyen-test-platform.ts";
 
 type Heartbeat = {
   job_name: string;
@@ -117,6 +118,8 @@ Deno.serve(async (request) => {
       return !error;
     });
 
+    const adyen = await checkAdyenTestPlatform((name) => Deno.env.get(name));
+
     const { error: auditError } = await service.from("platform_audit_events")
       .insert({
         actor_id: user.id,
@@ -127,6 +130,7 @@ Deno.serve(async (request) => {
           provider_checks: configuration.length,
           schema_available: schema.availableCount,
           schema_checks: schema.totalCount,
+          adyen_test_status: adyen.status,
         },
       });
     if (auditError) throw auditError;
@@ -143,6 +147,7 @@ Deno.serve(async (request) => {
         queues,
       },
       schema,
+      adyen,
       configuration: {
         configuredCount,
         totalCount: configuration.length,
