@@ -7,9 +7,10 @@ const source = await readFile(new URL("../src/lib/billing-boundary.ts", import.m
 const js = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { billingOwnerScope, stripeCustomerMatches, stripePriceMatches } = await import(
-  "data:text/javascript;base64," + Buffer.from(js).toString("base64")
-);
+const { approvedCheckoutPrice, billingOwnerScope, stripeCustomerMatches, stripePriceMatches } =
+  await import(
+    "data:text/javascript;base64," + Buffer.from(js).toString("base64")
+  );
 
 const organization = "d1000000-0000-4000-8000-000001000001";
 const context = {
@@ -67,4 +68,14 @@ test("both checkout and recovery portal use the selected company and one provide
   assert.match(payments, /idempotencyKey/);
   assert.match(recovery, /createPortalSession/);
   assert.match(edge, /direct_billing_disabled/);
+});
+
+test("approved zero-price trials can convert but negotiated contracts cannot be overwritten", () => {
+  const key = "haccora_complete_monthly";
+  assert.equal(approvedCheckoutPrice({ status: "trialing", contract_mrr_pence: 0 }, key), true);
+  assert.equal(approvedCheckoutPrice({ plan: "complete", contract_mrr_pence: 2499 }, key), true);
+  assert.equal(approvedCheckoutPrice({ plan: "group", contract_mrr_pence: 5999 }, key), false);
+  assert.equal(approvedCheckoutPrice({ plan: "complete", contract_mrr_pence: 1999 }, key), false);
+  assert.equal(approvedCheckoutPrice({ status: "active", contract_mrr_pence: 0 }, key), false);
+  assert.equal(approvedCheckoutPrice({ contract_mrr_pence: null }, key), true);
 });

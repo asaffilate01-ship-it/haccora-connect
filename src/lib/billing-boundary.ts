@@ -43,3 +43,19 @@ export function stripePriceMatches(value: unknown, lookupKey: keyof typeof BILLI
     recurring.usage_type === "licensed"
   );
 }
+
+/** Existing contractual amounts must never be replaced by an unreviewed checkout. */
+export function approvedCheckoutPrice(
+  subscription: {
+    plan?: string;
+    status?: string;
+    contract_mrr_pence?: number | null;
+  },
+  lookupKey: keyof typeof BILLING_PRICES,
+) {
+  const contract = subscription.contract_mrr_pence;
+  const target = BILLING_PRICES[lookupKey];
+  if (contract === null) return true;
+  if (contract === 0 && subscription.status === "trialing") return true;
+  return contract === target.pence && subscription.plan === target.plan;
+}

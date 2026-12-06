@@ -4,6 +4,7 @@ import { createStripeClient, getConfiguredStripeEnvironment } from "@/lib/stripe
 import type Stripe from "stripe";
 import {
   BILLING_PRICES,
+  approvedCheckoutPrice,
   billingOwnerScope,
   stripeCustomerMatches,
   stripePriceMatches,
@@ -58,7 +59,7 @@ async function requireBillingOwner(context: { supabase: any; userId: string }) {
   }
   const { data: subscription, error: subscriptionError } = await context.supabase
     .from("subscriptions")
-    .select("provider_customer_id,provider_subscription_id,status,contract_mrr_pence")
+    .select("provider_customer_id,provider_subscription_id,plan,status,contract_mrr_pence")
     .eq("organization_id", organizationId)
     .maybeSingle();
   if (subscriptionError || !subscription) {
@@ -119,12 +120,12 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
           "Manage the existing subscription through billing support or the portal.",
         );
       }
-      if (subscription.contract_mrr_pence !== null) {
+      if (!lookupPrice(data.priceId)) throw new BillingReviewRequired("Unknown plan.");
+      if (!approvedCheckoutPrice(subscription, data.priceId)) {
         throw new BillingReviewRequired(
           "A negotiated contract requires a reviewed billing change.",
         );
       }
-      if (!lookupPrice(data.priceId)) throw new BillingReviewRequired("Unknown plan.");
       const plan = BILLING_PRICES[data.priceId].plan;
       const stripe = createStripeClient(getConfiguredStripeEnvironment());
       const prices = await stripe.prices.list({
