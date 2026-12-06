@@ -17,6 +17,7 @@ import { useFocusedEvidence } from "@/lib/use-focused-evidence";
 import { readEvidencePages } from "@/lib/evidence-pages";
 import { operationalDate } from "@/lib/operational-day";
 import { trainingCertificateState } from "@/lib/training-evidence";
+import { colours, screen } from "@/lib/theme";
 import {
   parseHygieneRegister,
   qualificationLabels,
@@ -62,6 +63,7 @@ function TrainingWorkspace() {
   const [reference, setReference] = useState("");
   const [completedOn, setCompletedOn] = useState("");
   const [validTo, setValidTo] = useState("");
+  const [recordFilter, setRecordFilter] = useState<"all" | "review">("all");
   const userId = session?.user.id;
   const load = useCallback(
     async (isCurrent: () => boolean) => {
@@ -132,11 +134,15 @@ function TrainingWorkspace() {
   const { data, status, refresh } = useFocusedEvidence(load);
   const people = data?.people ?? [];
   const courses = data?.courses ?? [];
-  const visibleRecords = data?.records ?? [];
+  const visibleRecords = status === "ready" ? (data?.records ?? []) : [];
   const register = data?.register;
   const canRecord = Boolean(manager && register?.canVerify && locationId);
   const today = operationalDate(new Date(), "Europe/London");
   const horizon = operationalDate(new Date(), "Europe/London", 30);
+  const reviewRecords = visibleRecords.filter(
+    (record) => trainingCertificateState(record, today, horizon) !== "Recorded expiry beyond 30 days",
+  );
+  const filteredRecords = recordFilter === "review" ? reviewRecords : visibleRecords;
 
   const save = async () => {
     if (!userId || !organizationId || !locationId || !canRecord || !data || writeLock.current) {
@@ -202,6 +208,7 @@ function TrainingWorkspace() {
 
   return (
     <ScrollView
+      style={styles.canvas}
       contentContainerStyle={styles.page}
       refreshControl={<RefreshControl refreshing={status === "loading"} onRefresh={refresh} />}
     >
@@ -339,12 +346,42 @@ function TrainingWorkspace() {
           <Text style={styles.link}>Certificate files ›</Text>
         </Pressable>
       </View>
-      {visibleRecords.map((record) => {
+      {status === "ready" && (
+        <View style={styles.form}>
+          <Text style={styles.formTitle}>Certificate review queue</Text>
+          <Text style={styles.intro}>
+            {manager ? "Visible records across your organisation" : "Your visible records"}.
+            Review overdue renewals, missing dates and unverified evidence.
+          </Text>
+          <View style={styles.chips}>
+            <Chip
+              label={`All records · ${visibleRecords.length}`}
+              active={recordFilter === "all"}
+              onPress={() => setRecordFilter("all")}
+            />
+            <Chip
+              label={`Needs review · ${reviewRecords.length}`}
+              active={recordFilter === "review"}
+              onPress={() => setRecordFilter("review")}
+            />
+          </View>
+          {recordFilter === "review" && reviewRecords.length === 0 && visibleRecords.length > 0 && (
+            <Text style={styles.detail}>
+              No visible records match this review filter. Check the full register for completeness.
+            </Text>
+          )}
+        </View>
+      )}
+      {filteredRecords.map((record) => {
         const course = courses.find((item) => item.id === record.course_id);
         const person = people.find((item) => item.id === record.user_id);
         const recordStatus = trainingCertificateState(record, today, horizon);
         const statusStyle =
-          recordStatus === "Recorded expiry beyond 30 days" ? styles.green : styles.amber;
+          recordStatus === "Recorded expiry passed"
+            ? styles.red
+            : recordStatus === "Recorded expiry beyond 30 days"
+              ? styles.green
+              : styles.amber;
         return (
           <View key={record.id} style={styles.card}>
             <View style={styles.cardHeader}>
@@ -390,7 +427,12 @@ function TrainingWorkspace() {
 
 function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return (
-    <Pressable style={[styles.chip, active && styles.chipActive]} onPress={onPress}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      style={[styles.chip, active && styles.chipActive]}
+      onPress={onPress}
+    >
       <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
     </Pressable>
   );
@@ -403,6 +445,7 @@ function Field({
   return (
     <TextInput
       {...props}
+      accessibilityLabel={props.accessibilityLabel ?? props.placeholder}
       autoCapitalize="sentences"
       style={[styles.input, compact && styles.compactInput]}
     />
@@ -410,7 +453,8 @@ function Field({
 }
 
 const styles = StyleSheet.create({
-  page: { gap: 12, padding: 18, paddingBottom: 90 },
+  canvas: { backgroundColor: colours.canvas },
+  page: { ...screen, gap: 12 },
   eyebrow: { color: "#c8102e", fontSize: 10, fontWeight: "900", letterSpacing: 1.8 },
   title: { fontSize: 22, fontWeight: "800" },
   intro: { color: "#666", fontSize: 12, lineHeight: 17 },
@@ -435,11 +479,13 @@ const styles = StyleSheet.create({
     borderColor: "#ccc",
     borderRadius: 999,
     borderWidth: 1,
-    paddingHorizontal: 10,
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: 12,
     paddingVertical: 7,
   },
   chipActive: { backgroundColor: "#111", borderColor: "#111" },
-  chipText: { color: "#555", fontSize: 10, fontWeight: "700" },
+  chipText: { color: colours.muted, fontSize: 12, fontWeight: "700" },
   chipTextActive: { color: "white" },
   input: {
     borderColor: "#bbb",
@@ -447,10 +493,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     minHeight: 45,
     paddingHorizontal: 11,
-    fontSize: 12,
+    fontSize: 16,
   },
-  dateRow: { flexDirection: "row", gap: 8 },
-  compactInput: { flex: 1 },
+  dateRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  compactInput: { flex: 1, minWidth: 140 },
   primary: {
     alignItems: "center",
     backgroundColor: "#c8102e",
@@ -463,6 +509,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     flexDirection: "row",
     justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 8,
     marginTop: 4,
   },
   sectionTitle: { fontSize: 15, fontWeight: "800" },
@@ -475,7 +523,7 @@ const styles = StyleSheet.create({
     gap: 7,
     padding: 14,
   },
-  cardHeader: { alignItems: "flex-start", flexDirection: "row", gap: 10 },
+  cardHeader: { alignItems: "flex-start", flexDirection: "row", flexWrap: "wrap", gap: 10 },
   flex: { flex: 1 },
   cardTitle: { fontSize: 14, fontWeight: "800" },
   meta: { color: "#777", fontSize: 10, marginTop: 2 },
@@ -485,6 +533,8 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: "800",
     overflow: "hidden",
+    maxWidth: "100%",
+    flexShrink: 1,
     paddingHorizontal: 8,
     paddingVertical: 5,
   },
