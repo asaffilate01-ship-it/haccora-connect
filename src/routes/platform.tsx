@@ -174,6 +174,7 @@ type PlatformReadiness = {
     totalCount: number;
     items: Array<{ key: string; available: boolean }>;
   };
+  adyen?: { status: "not_configured" | "unavailable" | "test_connected"; environment: "test" };
   caveat: string;
 };
 
@@ -803,6 +804,34 @@ function PlatformOperations() {
                   />
                 ))}
                 {!readiness?.schema && <EmptySignal />}
+              </div>
+            </div>
+
+            <div className="border-t border-border p-5 md:p-6">
+              <h3 className="text-sm font-black">Payment providers</h3>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Stripe subscriptions remain separate from Adyen platform onboarding and settlement.
+                A test connection is not approval to collect live funds.
+              </p>
+              <div className="mt-3 grid gap-2 md:grid-cols-2">
+                <SignalRow
+                  label="Stripe subscription configuration"
+                  ready={
+                    readiness?.configuration.items.some(
+                      (item) => item.key === "billing" && item.configured,
+                    ) === true
+                  }
+                  detail="Provider lifecycle acceptance required"
+                />
+                <SignalRow
+                  label="Adyen test balance platform"
+                  ready={readiness?.adyen?.status === "test_connected"}
+                  detail={
+                    readiness?.adyen?.status === "test_connected"
+                      ? "Test API connection verified"
+                      : "Not configured or unavailable"
+                  }
+                />
               </div>
             </div>
 

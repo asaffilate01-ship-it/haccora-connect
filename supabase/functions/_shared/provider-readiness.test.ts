@@ -113,3 +113,63 @@ Deno.test("live schema probes distinguish missing objects and redact provider er
     "provider details must not leave the server",
   );
 });
+
+Deno.test("Adyen acceptance is test-only, verifies a real link shape and expires it", async () => {
+  const { checkAdyenTestPlatform, exerciseAdyenTestPaymentLink } = await import(
+    "./adyen-test-platform.ts"
+  );
+  const environment: Record<string, string> = {
+    ADYEN_TEST_PLATFORM_API_KEY: "test-platform-key-for-fixture",
+    ADYEN_TEST_CHECKOUT_API_KEY: "test-checkout-key-for-fixture",
+    ADYEN_TEST_BALANCE_PLATFORM_ID: "BP0001",
+    ADYEN_TEST_MERCHANT_ACCOUNT: "TestMerchant",
+    ADYEN_TEST_CONFIRM: "HACCORA_ADYEN_TEST_ONLY",
+  };
+  const env = (name: string) => environment[name];
+  const calls: string[] = [];
+  let created: Record<string, unknown> = {};
+  const request: typeof fetch = (input, init) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    calls.push(method + " " + url);
+    assert(url.includes("-test.adyen.com/"), "only test hosts allowed");
+    if (url.includes("/balancePlatforms/")) {
+      return Promise.resolve(
+        Response.json({ id: "BP0001", status: "Active" }),
+      );
+    }
+    if (method === "POST") {
+      created = JSON.parse(String(init?.body));
+      assert(
+        new Headers(init?.headers).has("idempotency-key"),
+        "creation is idempotent",
+      );
+      return Promise.resolve(
+        Response.json({ id: "PL123", url: "https://test.adyen.link/PL123" }),
+      );
+    }
+    if (method === "PATCH") {
+      return Promise.resolve(Response.json({ id: "PL123", status: "expired" }));
+    }
+    return Promise.resolve(
+      Response.json({ ...created, id: "PL123", status: "active" }),
+    );
+  };
+  assert(
+    (await checkAdyenTestPlatform(() => undefined, request)).status ===
+      "not_configured",
+    "missing configuration blocks requests",
+  );
+  assert(calls.length === 0, "missing configuration made a request");
+  const result = await exerciseAdyenTestPaymentLink(env, request);
+  assert(result.paymentLinkExpired, "cleanup was confirmed");
+  assert(!result.fundsCollected, "no payment was submitted");
+  assert(
+    Number(calls.length) === 4,
+    "all four test API operations are required",
+  );
+  assert(
+    !JSON.stringify(result).includes("PL123"),
+    "provider identifiers are redacted",
+  );
+});
