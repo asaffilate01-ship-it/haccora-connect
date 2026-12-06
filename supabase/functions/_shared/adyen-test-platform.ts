@@ -88,6 +88,7 @@ export async function exerciseAdyenTestPaymentLink(
   }
   const reference = "HACCORA-TEST-" + crypto.randomUUID();
   let id: string | null = null;
+  let verified = false;
   try {
     const link = await providerJson(
       request,
@@ -127,20 +128,23 @@ export async function exerciseAdyenTestPaymentLink(
       details.merchantAccount !== merchant || details.status !== "active" ||
       amount?.currency !== "GBP" || amount.value !== 100
     ) throw new Error("Adyen test payment link could not be verified");
-  } finally {
-    if (id) {
-      const expired = await providerJson(
-        request,
-        checkoutBase + "/paymentLinks/" + id,
-        key!,
-        "PATCH",
-        { status: "expired" },
-      );
-      if (expired.id !== id || expired.status !== "expired") {
-        throw new Error("Adyen test payment link cleanup not confirmed");
-      }
+    verified = true;
+  } catch {
+    verified = false;
+  }
+  if (id) {
+    const expired = await providerJson(
+      request,
+      checkoutBase + "/paymentLinks/" + id,
+      key!,
+      "PATCH",
+      { status: "expired" },
+    );
+    if (expired.id !== id || expired.status !== "expired") {
+      throw new Error("Adyen test payment link cleanup not confirmed");
     }
   }
+  if (!verified) throw new Error("Adyen test link verification failed");
   return {
     environment: "test",
     platformConnected: true,

@@ -164,7 +164,7 @@ Deno.test("Adyen acceptance is test-only, verifies a real link shape and expires
   const result = await exerciseAdyenTestPaymentLink(env, request);
   assert(result.paymentLinkExpired, "cleanup was confirmed");
   assert(!result.fundsCollected, "no payment was submitted");
-  assert(calls.length === 4, "all four test API operations are required");
+  assert(Number(calls.length) === 4, "all four test API operations are required");
   assert(
     !JSON.stringify(result).includes("PL123"),
     "provider identifiers are redacted",
