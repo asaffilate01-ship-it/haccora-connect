@@ -15,6 +15,9 @@ export function getConnectionApiKey(env: StripeEnv): string {
 }
 
 export function getConfiguredStripeEnvironment(): StripeEnv {
+  if (process.env.PAYMENTS_RUNTIME_PROVIDER !== "lovable") {
+    throw new Error("The Lovable Stripe runtime is not selected");
+  }
   const configured = process.env.PAYMENTS_ENVIRONMENT?.trim();
   if (configured !== "sandbox" && configured !== "live") {
     throw new Error("PAYMENTS_ENVIRONMENT must be configured as sandbox or live");

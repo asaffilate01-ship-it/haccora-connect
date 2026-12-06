@@ -167,8 +167,20 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
         limit: 1,
       });
       if (open.data.length || open.has_more) {
+        const pending = open.data[0];
+        if (
+          !open.has_more &&
+          pending?.status === "open" &&
+          pending.mode === "subscription" &&
+          pending.client_reference_id === organizationId &&
+          pending.metadata?.organization_id === organizationId &&
+          pending.metadata?.haccora_plan === plan &&
+          pending.client_secret
+        ) {
+          return { clientSecret: pending.client_secret };
+        }
         throw new BillingReviewRequired(
-          "A checkout is already open. Complete it or wait for expiry.",
+          "A different checkout is already open. Complete it or wait for expiry.",
         );
       }
       const session = await stripe.checkout.sessions.create(
