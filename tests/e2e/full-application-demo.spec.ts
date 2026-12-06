@@ -108,6 +108,43 @@ test.describe("real isolated Haccora application demonstration", () => {
     });
   }
 
+  for (const role of roles) {
+    test("real workspace route inventory: " + role, async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== "chromium", "Full route sweep runs on desktop.");
+      test.setTimeout(300000);
+      await chooseRole(page, "dark-kitchen:" + role, code);
+      await expect(page.getByText("Training mode", { exact: true })).toBeVisible();
+      const nav = page.getByRole("navigation", { name: "Practice modules" });
+      await page.getByText(/Explore your \d+ real workspace tools/).click();
+      await expect(nav).toBeVisible();
+      const routes = await nav
+        .locator("[data-demo-route]")
+        .evaluateAll((elements) =>
+          elements.map((element) => element.getAttribute("data-demo-route") ?? ""),
+        );
+      expect(routes.length).toBeGreaterThan(10);
+      expect(new Set(routes).size).toBe(routes.length);
+      expect(routes.every((route) => /^\/app(?:\/|$)/.test(route))).toBeTruthy();
+      if (role !== "owner") expect(routes).not.toContain("/app/billing");
+      if (role === "inspector") expect(routes).not.toContain("/app/quick-log");
+
+      for (const route of routes) {
+        const response = await page.goto(origin + route);
+        expect(response?.ok(), route).toBeTruthy();
+        await expect(page.getByText("Training mode", { exact: true })).toBeVisible();
+        await expect(page.locator("#main-content")).toBeVisible();
+        await expect(page).toHaveURL(origin + route);
+        const main = page.locator("#main-content");
+        await expect(main).not.toContainText("This tool is not available to your role");
+        await expect(main).not.toContainText("Something went wrong");
+        expect(
+          await main.locator("h1, h2, [role=heading]").count(),
+          route + " should render an application heading",
+        ).toBeGreaterThan(0);
+      }
+    });
+  }
+
   test("one private tenant code switches real role accounts and persists a real demo record", async ({
     page,
   }) => {

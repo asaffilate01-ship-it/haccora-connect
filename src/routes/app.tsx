@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { getWebDemoRoleOptions } from "@/lib/web-demo-role-options";
+import { onDedicatedTrainingHost } from "@/lib/training-access";
 import { useI18n } from "@/lib/i18n";
 import { useAlertPreview } from "@/lib/use-alert-preview";
 import { BrandLogoImage } from "@/components/BrandLogo";
@@ -431,9 +432,11 @@ function AppShell() {
     }
   };
 
-  const trainingIdentity = getWebDemoRoleOptions().find(
-    (option) => option.training && option.email === user?.email.toLowerCase(),
-  );
+  const trainingIdentity = onDedicatedTrainingHost()
+    ? getWebDemoRoleOptions().find(
+        (option) => option.training && option.email === user?.email.toLowerCase(),
+      )
+    : undefined;
 
   const doTrainingSwitch = async () => {
     try {
@@ -911,21 +914,62 @@ function AppShell() {
           )}
 
           {trainingIdentity && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary px-4 py-2 md:px-6">
-              <div className="min-w-0">
-                <p className="text-xs font-black uppercase tracking-wide">Training mode</p>
-                <p className="text-xs text-muted-foreground">
-                  Fictional records · {trainingIdentity.group} · {trainingIdentity.label}
-                </p>
+            <section
+              aria-label="Real application training workspace"
+              className="border-b border-border bg-secondary px-4 py-2 md:px-6"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-black uppercase tracking-wide">Training mode</p>
+                  <p className="text-xs text-muted-foreground">
+                    Fictional records · {trainingIdentity.group} · {trainingIdentity.label}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void doTrainingSwitch()}
+                  className="min-h-11 shrink-0 rounded-lg border border-border bg-card px-3 text-xs font-bold"
+                >
+                  Switch demo role or business
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => void doTrainingSwitch()}
-                className="min-h-11 shrink-0 rounded-lg border border-border bg-card px-3 text-xs font-bold"
-              >
-                Switch demo role or business
-              </button>
-            </div>
+              <details className="mt-2 rounded-lg border border-border bg-card">
+                <summary className="cursor-pointer px-3 py-3 text-sm font-bold">
+                  Explore your {visibleFlat.length} real workspace tools
+                </summary>
+                <div className="border-t border-border px-3 py-3">
+                  <p className="mb-3 text-xs text-muted-foreground">
+                    Open the actual application screens. Save fictional records, then switch to an
+                    authorised role to review them. A visit alone is not proof of completion.
+                  </p>
+                  <nav
+                    aria-label="Practice modules"
+                    className="grid max-h-[50vh] gap-3 overflow-y-auto sm:grid-cols-2 xl:grid-cols-3"
+                  >
+                    {visibleGroups.map((group) => (
+                      <div key={group.labelKey} className="min-w-0">
+                        <h3 className="mb-1 text-xs font-black">{t(group.labelKey)}</h3>
+                        {group.items.map((item) => (
+                          <Link
+                            key={item.to}
+                            to={item.to as never}
+                            data-demo-route={item.to}
+                            onClick={(event) => {
+                              const panel = event.currentTarget.closest("details");
+                              if (panel) panel.open = false;
+                            }}
+                            className="flex min-h-11 items-center gap-2 rounded-md px-2 text-sm hover:bg-secondary"
+                          >
+                            <item.icon size={16} className="shrink-0 text-primary" />
+                            <span>{t(item.key)}</span>
+                          </Link>
+                        ))}
+                      </div>
+                    ))}
+                  </nav>
+                </div>
+              </details>
+            </section>
           )}
           <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 pb-tabbar xl:pb-0">
             {routeDenied ? (
