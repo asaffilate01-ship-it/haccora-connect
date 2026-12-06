@@ -10,6 +10,8 @@ try {
   );
   console.log("Adyen test platform and hosted link create/read/expire verified.");
 } catch {
-  console.error("Adyen test acceptance failed. Review protected provider configuration and cleanup.");
+  console.error(
+    "Adyen test acceptance failed. Review protected provider configuration and cleanup.",
+  );
   process.exitCode = 1;
 }
