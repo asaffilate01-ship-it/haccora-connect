@@ -188,12 +188,12 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
             path: "/checks",
           });
         }
-        if (incidents.count) {
+        if (incidents.count && (role === "owner" || role === "manager")) {
           next.push({
             label: `Review ${incidents.count} open incident${incidents.count === 1 ? "" : "s"}`,
             priority: 65,
-            detail: "Review follow-up evidence before closure",
-            path: "/incidents",
+            detail: "View open incident register",
+            path: "/incidents?review=1",
           });
         }
         if (training.count) {
@@ -219,7 +219,7 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
     return () => {
       active = false;
     };
-  }, [day, organizationId, locationId, refresh]);
+  }, [day, organizationId, locationId, refresh, role]);
 
   return (
     <ScrollView
