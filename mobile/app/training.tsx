@@ -140,7 +140,8 @@ function TrainingWorkspace() {
   const today = operationalDate(new Date(), "Europe/London");
   const horizon = operationalDate(new Date(), "Europe/London", 30);
   const reviewRecords = visibleRecords.filter(
-    (record) => trainingCertificateState(record, today, horizon) !== "Recorded expiry beyond 30 days",
+    (record) =>
+      trainingCertificateState(record, today, horizon) !== "Recorded expiry beyond 30 days",
   );
   const filteredRecords = recordFilter === "review" ? reviewRecords : visibleRecords;
 
