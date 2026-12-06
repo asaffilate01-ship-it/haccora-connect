@@ -4,13 +4,13 @@ Essentials replaces Food Cart in presentation; the stable database and Stripe
 lookup code remains solo. A legacy essential subscription is displayed as
 Essentials but is not automatically rewritten. Group replaces Small Group.
 
-| Package | Current price (pence) | Planned standard (pence) | Status |
-| --- | ---: | ---: | --- |
-| Essentials | 999 | 999 | Existing checkout |
-| Complete | 2499 | 2999 | Founding offer; standard pending |
-| Group | 5999 | 7999 | Founding offer; standard pending |
-| Franchise | 14999 | 14999 | Inactive catalogue / quote only |
-| Enterprise | Bespoke | Bespoke | Reviewed contract |
+| Package    | Current price (pence) | Planned standard (pence) | Status                           |
+| ---------- | --------------------: | -----------------------: | -------------------------------- |
+| Essentials |                   999 |                      999 | Existing checkout                |
+| Complete   |                  2499 |                     2999 | Founding offer; standard pending |
+| Group      |                  5999 |                     7999 | Founding offer; standard pending |
+| Franchise  |                 14999 |                    14999 | Inactive catalogue / quote only  |
+| Enterprise |               Bespoke |                  Bespoke | Reviewed contract                |
 
 The original offer is still the only self-service checkout catalogue. No
 automatic transition, founding eligibility expiry or repricing is implemented.
