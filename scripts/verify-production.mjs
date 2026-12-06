@@ -311,7 +311,7 @@ for (const marker of [
   "EAS_PROJECT_ID",
   "EXPO_PUBLIC_SUPABASE_URL",
   "npm run release:evidence",
-  "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+  "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
 ]) {
   if (!releaseWorkflow.includes(marker)) {
     failures.push(`Production release workflow is missing: ${marker}`);
