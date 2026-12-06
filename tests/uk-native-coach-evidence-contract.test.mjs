@@ -6,10 +6,13 @@ const source = await readFile(new URL("../mobile/app/coach.tsx", import.meta.url
 
 test("native coach scopes evidence to the selected organisation and premises", () => {
   const queries = source.split(/supabase\s*\n\s*\.from\(/).slice(1);
-  assert.deepEqual(
-    queries.map((query) => query.match(/^"([^"]+)"/)?.[1]).sort(),
-    ["checks", "corrective_actions", "incidents", "temperature_logs", "training_records"],
-  );
+  assert.deepEqual(queries.map((query) => query.match(/^"([^"]+)"/)?.[1]).sort(), [
+    "checks",
+    "corrective_actions",
+    "incidents",
+    "temperature_logs",
+    "training_records",
+  ]);
   for (const query of queries) {
     assert.match(query, /\.eq\("organization_id", organizationId\)/);
     assert.match(query, /\.eq\("location_id", locationId\)/);
