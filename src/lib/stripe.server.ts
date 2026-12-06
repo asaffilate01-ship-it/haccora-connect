@@ -121,7 +121,9 @@ export async function verifyWebhook(
     if (key === "v1" && value) v1Signatures.push(value);
   }
 
-  if (!timestamp || v1Signatures.length === 0) throw new Error("Invalid signature format");
+  if (!timestamp || !/^\d{1,12}$/.test(timestamp) || v1Signatures.length === 0) {
+    throw new Error("Invalid signature format");
+  }
 
   const age = Math.abs(Date.now() / 1000 - Number(timestamp));
   if (age > 300) throw new Error("Webhook timestamp too old");

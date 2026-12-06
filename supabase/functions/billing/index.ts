@@ -338,6 +338,11 @@ Deno.serve(async (request) => {
   const early = preflight(request) ?? requirePost(request);
   if (early) return early;
   try {
+    // The Lovable gateway is the sole configured Stripe runtime. Never expose a
+    // second checkout or webhook processor against the same subscription rows.
+    if (Deno.env.get("PAYMENTS_RUNTIME_PROVIDER") !== "direct-stripe") {
+      return json(request, { error: "direct_billing_disabled" }, 503);
+    }
     const signature = request.headers.get("stripe-signature");
     return signature
       ? await stripeWebhook(request, signature)

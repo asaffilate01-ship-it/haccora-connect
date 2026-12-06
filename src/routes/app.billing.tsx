@@ -21,24 +21,45 @@ type Subscription = {
   cancel_at_period_end: boolean;
   grace_ends_at: string | null;
   payment_failed_at: string | null;
+  provider_customer_id: string | null;
+  provider_subscription_id: string | null;
 };
 
 function BillingPage() {
   const { user } = useAuth();
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [checkoutPlan, setCheckoutPlan] = useState<keyof typeof HACCORA_PRICE_IDS | null>(null);
   useEffect(() => {
-    if (!user?.organizationId) return;
-    void (supabase as any)
-      .from("subscriptions")
-      .select(
-        "plan,status,seats,current_period_end,cancel_at_period_end,grace_ends_at,payment_failed_at",
-      )
-      .eq("organization_id", user.organizationId)
-      .maybeSingle()
-      .then(({ data }: { data: Subscription | null }) => setSubscription(data));
-  }, [user?.organizationId]);
+    let current = true;
+    setSubscription(null);
+    setCheckoutPlan(null);
+    setLoaded(false);
+    setLoadFailed(false);
+    if (!user?.organizationId || user.role !== "owner") return;
+    void (async () => {
+      try {
+        const { data, error } = await supabase
+          .from("subscriptions")
+          .select(
+            "plan,status,seats,current_period_end,cancel_at_period_end,grace_ends_at,payment_failed_at,provider_customer_id,provider_subscription_id",
+          )
+          .eq("organization_id", user.organizationId!)
+          .maybeSingle();
+        if (error || !data) throw new Error("Billing record unavailable");
+        if (current) setSubscription(data);
+      } catch {
+        if (current) setLoadFailed(true);
+      } finally {
+        if (current) setLoaded(true);
+      }
+    })();
+    return () => {
+      current = false;
+    };
+  }, [user?.id, user?.organizationId, user?.role]);
   const openPortal = async () => {
     setBusy("portal");
     try {
@@ -64,7 +85,8 @@ function BillingPage() {
   };
 
   const training = typeof window !== "undefined" && isTrainingHost(window.location.hostname);
-  const canManageBilling = user?.role === "owner" && !training;
+  const canManageBilling = user?.role === "owner" && !training && loaded && !loadFailed;
+  const hasProviderSubscription = Boolean(subscription?.provider_subscription_id);
   return (
     <div className="p-5 md:p-10 space-y-6 max-w-5xl">
       {training ? (
@@ -82,6 +104,11 @@ function BillingPage() {
           {"Entitlements come only from verified provider events."}
         </p>
       </div>
+      {loadFailed && (
+        <p role="alert" className="surface p-4 text-sm">
+          Billing evidence is unavailable. Checkout is disabled until it can be confirmed.
+        </p>
+      )}
       <div className="grid gap-5 md:grid-cols-[0.8fr_1.2fr]">
         <section className="surface p-6">
           <CreditCard size={22} />
@@ -89,10 +116,10 @@ function BillingPage() {
             {"Current plan"}
           </div>
           <div className="mt-1 font-display text-3xl capitalize">
-            {subscription?.plan ?? "trial"}
+            {subscription?.plan ?? "Unavailable"}
           </div>
           <div className="mt-2 inline-flex rounded-full bg-secondary px-3 py-1 text-xs font-bold capitalize">
-            {subscription?.status ?? "trialing"}
+            {subscription?.status ?? (loaded ? "Not confirmed" : "Loading")}
           </div>
           <div className="mt-4 text-sm text-muted-foreground">
             {subscription?.current_period_end
@@ -123,7 +150,7 @@ function BillingPage() {
               </li>
             ))}
           </ul>
-          {canManageBilling && subscription && (
+          {canManageBilling && subscription?.provider_customer_id && (
             <button
               disabled={!!busy}
               onClick={() => void openPortal()}
@@ -185,13 +212,13 @@ function BillingPage() {
                   <MapPin size={14} /> {plan.sites}
                 </div>
               </div>
-              {canManageBilling && subscription?.plan !== plan.code && (
+              {canManageBilling && !hasProviderSubscription && subscription && (
                 <button
                   disabled={!!busy}
                   onClick={() => startCheckout(plan.code as keyof typeof HACCORA_PRICE_IDS)}
                   className="btn-alert-solid mt-5 min-h-11 w-full text-sm"
                 >
-                  {checkoutPlan === plan.code ? "Selected below" : "Choose plan"}
+                  {checkoutPlan === plan.code ? "Selected below" : "Start paid subscription"}
                 </button>
               )}
             </article>
