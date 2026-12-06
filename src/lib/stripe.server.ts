@@ -15,6 +15,9 @@ export function getConnectionApiKey(env: StripeEnv): string {
 }
 
 export function getConfiguredStripeEnvironment(): StripeEnv {
+  if (process.env.PAYMENTS_RUNTIME_PROVIDER !== "lovable") {
+    throw new Error("The Lovable Stripe runtime is not selected");
+  }
   const configured = process.env.PAYMENTS_ENVIRONMENT?.trim();
   if (configured !== "sandbox" && configured !== "live") {
     throw new Error("PAYMENTS_ENVIRONMENT must be configured as sandbox or live");
@@ -121,7 +124,9 @@ export async function verifyWebhook(
     if (key === "v1" && value) v1Signatures.push(value);
   }
 
-  if (!timestamp || v1Signatures.length === 0) throw new Error("Invalid signature format");
+  if (!timestamp || !/^\d{1,12}$/.test(timestamp) || v1Signatures.length === 0) {
+    throw new Error("Invalid signature format");
+  }
 
   const age = Math.abs(Date.now() / 1000 - Number(timestamp));
   if (age > 300) throw new Error("Webhook timestamp too old");

@@ -5,7 +5,7 @@ import { FranchiseQuote } from "@/components/marketing/FranchiseQuote";
 
 const TITLE = "Pricing — Haccora food safety software from £9.99 a month";
 const DESCRIPTION =
-  "Simple UK pricing for digital HACCP, temperature logs, cleaning, allergens and inspection evidence. Food Cart, Complete, Group and Enterprise plans with an approval-only two-month trial.";
+  "Simple UK pricing for digital HACCP, temperature logs, cleaning, allergens and inspection evidence. Essentials, Complete, Group, Franchise and Enterprise plans with an approval-only two-month trial.";
 
 export const Route = createFileRoute("/pricing")({
   head: () => ({
@@ -40,8 +40,8 @@ function PricingPage() {
             Straightforward pricing for UK food businesses.
           </h1>
           <p className="mt-5 max-w-2xl text-white/85">
-            Every plan includes digital HACCP, daily records, allergen controls and an
-            inspection-ready evidence pack. Upgrade, downgrade or cancel at any time.
+            Choose a package for your business and premises. Existing contracts are protected; plan
+            changes are subject to approved billing and available features.
           </p>
         </div>
       </section>
@@ -62,7 +62,7 @@ function PricingPage() {
             },
             {
               title: "Multi-site ready",
-              body: "Group and Enterprise plans add site roll-ups, governance and SLA support.",
+              body: "Group and Enterprise are multi-site packages. Franchise is a planned quote-only network package.",
             },
           ].map((item) => (
             <div key={item.title} className="card-polished p-7">

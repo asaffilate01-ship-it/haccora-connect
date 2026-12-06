@@ -27,6 +27,7 @@ import {
 
 import { BrandLogo } from "@/components/BrandLogo";
 import { MARKETING_FAQS } from "@/lib/marketing-faqs";
+import { COMMERCIAL_PLANS, formatPlanPrice, hasPlannedStandardRate } from "@/lib/commercial-plans";
 import { useI18n } from "@/lib/i18n";
 import { PUBLIC_CONFIG, TRADING_STATEMENT } from "@/lib/public-config";
 import { openCookieSettings } from "@/lib/cookie-consent";
@@ -405,53 +406,6 @@ const SECTIONS = [
   { id: "who-its-for", label: "Who it's for" },
   { id: "pricing", label: "Pricing" },
   { id: "faqs", label: "FAQs" },
-] as const;
-
-const PROMO_PLANS = [
-  {
-    name: "Food Cart",
-    price: "£9.99",
-    per: "per site / month",
-    blurb: "One small site getting daily records off paper.",
-    features: [
-      "Daily routines and temperature logs",
-      "Document and training expiry alerts",
-      "Inspection-ready evidence export",
-    ],
-    featured: false,
-  },
-  {
-    name: "Complete",
-    price: "£24.99",
-    per: "per site / month",
-    blurb: "Everything a busy kitchen needs, unlimited staff.",
-    features: [
-      "All Food Cart features",
-      "Unlimited staff and all modules",
-      "Allergens, PPDS and QR equipment history",
-    ],
-    featured: true,
-  },
-  {
-    name: "Group",
-    price: "£59.99",
-    per: "per month",
-    blurb: "Up to three locations with group oversight.",
-    features: ["Up to three locations", "Group dashboards and alerts", "Scoped inspector access"],
-    featured: false,
-  },
-  {
-    name: "Enterprise",
-    price: "Custom",
-    per: "four or more sites",
-    blurb: "Groups, contract caterers and consultants.",
-    features: [
-      "Unlimited locations",
-      "SLA and implementation support",
-      "Integrations and governance",
-    ],
-    featured: false,
-  },
 ] as const;
 
 const PROMO_ADVANTAGES = [
@@ -890,15 +844,16 @@ function PromoHome() {
           <div className="mx-auto max-w-[1400px] px-4 py-12 sm:py-16 md:px-8 md:py-24">
             <p className="eyebrow">Pricing</p>
             <h2 id="promo-pricing-heading" className="mt-3 display-black uppercase tracking-tight">
-              Simple per-site pricing
+              A plan for every business
             </h2>
             <p className="mt-3 max-w-2xl text-sm text-muted-foreground sm:text-base">
               Tenant owners are approved by Haccora for either a two-month trial or a paid plan.
-              Prices exclude VAT where applicable and are billed in GBP.
+              Prices exclude VAT and are billed in GBP. Founding offers are confirmed at approval;
+              planned standard rates are not active checkout prices.
             </p>
 
-            <div className="-mx-4 mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 xl:grid-cols-4 [&::-webkit-scrollbar]:hidden">
-              {PROMO_PLANS.map((plan) => (
+            <div className="-mx-4 mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 xl:grid-cols-5 [&::-webkit-scrollbar]:hidden">
+              {COMMERCIAL_PLANS.map((plan) => (
                 <div
                   key={plan.name}
                   className={`relative flex w-[78vw] max-w-[320px] shrink-0 snap-start flex-col p-7 sm:w-full sm:max-w-none ${
@@ -921,13 +876,26 @@ function PromoHome() {
                     {plan.blurb}
                   </p>
                   <div className="mt-5 flex flex-wrap items-baseline gap-x-2">
-                    <span className="display-black text-4xl">{plan.price}</span>
+                    <span className="display-black text-4xl">
+                      {formatPlanPrice(plan.pricePence)}
+                    </span>
                     <span
                       className={`text-xs ${plan.featured ? "text-white/70" : "text-black/60"}`}
                     >
-                      {plan.per}
+                      {plan.pricePence === null ? "by quotation" : "/month + VAT"}
                     </span>
                   </div>
+                  {hasPlannedStandardRate(plan) && (
+                    <p className="mt-2 text-xs opacity-80">
+                      Founding offer · planned standard {formatPlanPrice(plan.standardPence)}/month
+                    </p>
+                  )}
+                  {plan.code === "franchise" && (
+                    <p className="mt-2 text-xs">Indicative · quote only</p>
+                  )}
+                  <p className="mt-3 text-sm font-bold">
+                    {plan.sites} · {plan.seats}
+                  </p>
                   <ul className="mt-5 space-y-2 text-sm">
                     {plan.features.map((feature) => (
                       <li
@@ -940,14 +908,18 @@ function PromoHome() {
                   </ul>
                   <div className="mt-auto pt-6">
                     <Link
-                      to="/contact"
+                      to={plan.code === "franchise" ? "/pricing" : "/contact"}
                       className={`inline-flex w-full items-center justify-center rounded-full py-3 text-sm font-black uppercase tracking-wider transition ${
                         plan.featured
                           ? "bg-[color:var(--color-alert-green)] text-white hover:brightness-110"
                           : "bg-black text-white hover:bg-[color:var(--color-alert-red)]"
                       }`}
                     >
-                      {plan.name === "Enterprise" ? "Talk to us" : "Request trial"}
+                      {plan.code === "franchise"
+                        ? "Network quotation"
+                        : plan.code === "enterprise"
+                          ? "Talk to us"
+                          : "Request trial"}
                     </Link>
                   </div>
                 </div>

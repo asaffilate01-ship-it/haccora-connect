@@ -34,6 +34,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { homeFor, useAuth } from "@/lib/auth";
 import { PUBLIC_LAUNCH_READINESS } from "@/lib/public-config";
+import { commercialPlanName } from "@/lib/commercial-plans";
 
 export const Route = createFileRoute("/platform")({
   head: () => ({
@@ -1468,11 +1469,18 @@ function CustomerRow({
                 }
               }}
             >
-              {plans.map((item) => (
-                <option value={item.code} key={item.code}>
-                  {item.name}
+              {!plans.some((item) => item.code === plan && item.active) && (
+                <option value={plan} disabled>
+                  {commercialPlanName(plan)} (legacy, review required)
                 </option>
-              ))}
+              )}
+              {plans
+                .filter((item) => item.active)
+                .map((item) => (
+                  <option value={item.code} key={item.code}>
+                    {commercialPlanName(item.code)}
+                  </option>
+                ))}
             </select>
             <select
               className="rounded border border-border bg-card px-2 py-1.5"
@@ -1486,7 +1494,7 @@ function CustomerRow({
           </div>
         ) : (
           <div className="grid gap-1">
-            <span className="font-semibold capitalize">{customer.plan}</span>
+            <span className="font-semibold">{commercialPlanName(customer.plan)}</span>
             <span className="text-muted-foreground capitalize">
               {customer.subscription_status.replaceAll("_", " ")}
             </span>

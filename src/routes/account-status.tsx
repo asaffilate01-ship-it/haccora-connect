@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { CreditCard, Loader2, LockKeyhole, LogOut, RefreshCw } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
-import { supabase } from "@/integrations/supabase/haccora-client";
+import { createPortalSession } from "@/utils/payments.functions";
 import { useAuth } from "@/lib/auth";
 
 export const Route = createFileRoute("/account-status")({
@@ -24,15 +24,17 @@ function AccountStatus() {
   const openBilling = async () => {
     setBusy("billing");
     setError("");
-    const { data, error: billingError } = await supabase.functions.invoke("billing", {
-      body: { action: "portal", plan: "complete" },
-    });
-    setBusy("");
-    if (billingError || !data?.url) {
+    try {
+      const result = await createPortalSession({
+        data: { returnUrl: window.location.origin + "/account-status" },
+      });
+      if ("error" in result) throw new Error(result.error);
+      window.location.assign(result.url);
+    } catch {
       setError("The billing portal is not available yet. Contact Haccora support for assistance.");
-      return;
+    } finally {
+      setBusy("");
     }
-    window.location.assign(data.url);
   };
 
   const checkAccess = async () => {

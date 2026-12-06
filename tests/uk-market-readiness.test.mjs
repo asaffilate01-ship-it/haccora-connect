@@ -240,10 +240,17 @@ test("Phase 8 keeps the coach a role-aware web and native destination", () => {
   assert.match(more, /Compliance coach/);
   assert.match(more, /\/coach/);
 });
-test("public pricing offers four clear packages and trial conversion", () => {
+test("public pricing renders the five commercial packages and trial conversion", () => {
   const pricingBlock = read("src/components/marketing/PricingPlans.tsx");
-  for (const plan of ["solo", "complete", "group", "enterprise"])
-    assert.match(pricingBlock, new RegExp(`k: "${plan}"`));
+  const catalogue = read("src/lib/commercial-plans.ts");
+  assert.deepEqual(
+    [...catalogue.matchAll(/code: "([a-z]+)"/g)].map((match) => match[1]),
+    ["solo", "complete", "group", "franchise", "enterprise"],
+  );
+  assert.match(pricingBlock, /COMMERCIAL_PLANS\.map\(/);
+  assert.match(pricingBlock, /formatPlanPrice\(p\.pricePence\)/);
+  assert.match(pricingBlock, /Indicative · quote only/);
+  assert.match(pricingBlock, /planned standard rates are not active checkout prices/);
   assert.match(pricingBlock, /Request two-month trial/);
   assert.match(pricingBlock, /Contact sales/);
   assert.match(pricingBlock, /VAT/);
