@@ -117,9 +117,11 @@ test.describe("real isolated Haccora application demonstration", () => {
       const nav = page.getByRole("navigation", { name: "Practice modules" });
       await page.getByText(/Explore your \d+ real workspace tools/).click();
       await expect(nav).toBeVisible();
-      const routes = await nav.locator("[data-demo-route]").evaluateAll((elements) =>
-        elements.map((element) => element.getAttribute("data-demo-route") ?? ""),
-      );
+      const routes = await nav
+        .locator("[data-demo-route]")
+        .evaluateAll((elements) =>
+          elements.map((element) => element.getAttribute("data-demo-route") ?? ""),
+        );
       expect(routes.length).toBeGreaterThan(10);
       expect(new Set(routes).size).toBe(routes.length);
       expect(routes.every((route) => /^\/app(?:\/|$)/.test(route))).toBeTruthy();
