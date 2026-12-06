@@ -221,8 +221,10 @@ function BillingPage() {
                 </button>
               )}
               {!plan.checkout && !training && (
-                <a href={plan.code === "franchise" ? "/pricing#franchise-heading" : "/contact"}
-                  className="btn-secondary mt-5 min-h-11 w-full">
+                <a
+                  href={plan.code === "franchise" ? "/pricing#franchise-heading" : "/contact"}
+                  className="btn-secondary mt-5 min-h-11 w-full"
+                >
                   Review commercial quotation
                 </a>
               )}

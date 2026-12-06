@@ -40,8 +40,8 @@ function PricingPage() {
             Straightforward pricing for UK food businesses.
           </h1>
           <p className="mt-5 max-w-2xl text-white/85">
-            Choose a package for your business and premises. Existing contracts are protected;
-            plan changes are subject to approved billing and available features.
+            Choose a package for your business and premises. Existing contracts are protected; plan
+            changes are subject to approved billing and available features.
           </p>
         </div>
       </section>

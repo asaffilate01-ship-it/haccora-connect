@@ -1445,11 +1445,13 @@ function CustomerRow({
                   {commercialPlanName(plan)} (legacy, review required)
                 </option>
               )}
-              {plans.filter((item) => item.active).map((item) => (
-                <option value={item.code} key={item.code}>
-                  {commercialPlanName(item.code)}
-                </option>
-              ))}
+              {plans
+                .filter((item) => item.active)
+                .map((item) => (
+                  <option value={item.code} key={item.code}>
+                    {commercialPlanName(item.code)}
+                  </option>
+                ))}
             </select>
             <select
               className="rounded border border-border bg-card px-2 py-1.5"

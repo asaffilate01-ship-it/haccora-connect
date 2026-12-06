@@ -8,9 +8,7 @@ const js = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 const { approvedCheckoutPrice, billingOwnerScope, stripeCustomerMatches, stripePriceMatches } =
-  await import(
-    "data:text/javascript;base64," + Buffer.from(js).toString("base64")
-  );
+  await import("data:text/javascript;base64," + Buffer.from(js).toString("base64"));
 
 const organization = "d1000000-0000-4000-8000-000001000001";
 const context = {

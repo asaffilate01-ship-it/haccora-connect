@@ -876,7 +876,9 @@ function PromoHome() {
                     {plan.blurb}
                   </p>
                   <div className="mt-5 flex flex-wrap items-baseline gap-x-2">
-                    <span className="display-black text-4xl">{formatPlanPrice(plan.pricePence)}</span>
+                    <span className="display-black text-4xl">
+                      {formatPlanPrice(plan.pricePence)}
+                    </span>
                     <span
                       className={`text-xs ${plan.featured ? "text-white/70" : "text-black/60"}`}
                     >
@@ -888,7 +890,9 @@ function PromoHome() {
                       Founding offer · planned standard {formatPlanPrice(plan.standardPence)}/month
                     </p>
                   )}
-                  {plan.code === "franchise" && <p className="mt-2 text-xs">Indicative · quote only</p>}
+                  {plan.code === "franchise" && (
+                    <p className="mt-2 text-xs">Indicative · quote only</p>
+                  )}
                   <p className="mt-3 text-sm font-bold">
                     {plan.sites} · {plan.seats}
                   </p>
