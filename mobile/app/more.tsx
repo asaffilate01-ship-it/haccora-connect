@@ -70,6 +70,7 @@ const groups: readonly Group[] = [
     [
       ["Evidence library", "/documents", ALL_WORKSPACE_ROLES, FileArchive],
       ["Corrective actions", "/actions", ALL_TENANT_ROLES, BellRing],
+      ["Incident register", "/incidents?review=1", ["owner", "manager"], FileCheck2],
       ["Compliance coach", "/coach", ["owner", "manager"], Lightbulb],
       ["Switch company or premises", "/workspaces", ALL_TENANT_ROLES, Building2],
       ["Business network", "/business-network", ["owner"], Building2],
