@@ -93,6 +93,7 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
       new Date(operationalDate(new Date(day + "T12:00:00Z"), "Europe/London", -6) + "T12:00:00Z"),
       "Europe/London",
     ).start;
+    const thirtyDays = operationalDate(new Date(day + "T12:00:00Z"), "Europe/London", 30);
     const count = { count: "exact" as const, head: true };
     const loadActions = (critical: boolean) => {
       const query = supabase
@@ -124,15 +125,32 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
         .in("status", ["out_of_range", "alert"])
         .gte("logged_at", weekStart)
         .lt("logged_at", period.end),
+      supabase
+        .from("incidents")
+        .select("id", count)
+        .eq("organization_id", organizationId)
+        .eq("location_id", locationId)
+        .neq("status", "closed"),
+      supabase
+        .from("training_records")
+        .select("id", count)
+        .eq("organization_id", organizationId)
+        .eq("location_id", locationId)
+        .gte("certificate_valid_to", day)
+        .lte("certificate_valid_to", thirtyDays),
     ])
-      .then(([openChecks, actions, excursions]) => {
+      .then(([openChecks, actions, excursions, incidents, training]) => {
         if (!active) return;
         if (
           openChecks.error ||
           openChecks.count === null ||
           actions.some((bucket) => bucket.error || !bucket.data) ||
           excursions.error ||
-          excursions.count === null
+          excursions.count === null ||
+          incidents.error ||
+          incidents.count === null ||
+          training.error ||
+          training.count === null
         ) {
           setError(true);
           return;
@@ -168,6 +186,22 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
             priority: 80,
             detail: "Review records created today",
             path: "/checks",
+          });
+        }
+        if (incidents.count) {
+          next.push({
+            label: `Review ${incidents.count} open incident${incidents.count === 1 ? "" : "s"}`,
+            priority: 65,
+            detail: "Review follow-up evidence before closure",
+            path: "/incidents",
+          });
+        }
+        if (training.count) {
+          next.push({
+            label: `${training.count} training record${training.count === 1 ? "" : "s"} expire soon`,
+            priority: 50,
+            detail: "Review certificates due within 30 days",
+            path: "/training",
           });
         }
         next.sort((a, b) => b.priority - a.priority);
