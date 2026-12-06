@@ -15,6 +15,8 @@ test("protected real training exercise verifies actual roles, isolation and pers
   assert.match(source, /app_metadata\?\.haccora_demo_seed === true/);
   assert.match(source, /context\.location_id === trainingId/);
   assert.match(source, /signIn\(scenario, "staff"\)/);
+  assert.match(source, /signIn\(scenario, "chef"\)/);
+  assert.match(source, /receiver.permissions.includes\("purchasing.receive"\)/);
   assert.match(source, /signIn\(scenario, "inspector"\)/);
   assert.match(source, /signIn\(foreignScenario, "owner"\)/);
   assert.match(source, /link\.id === repeatedLink\.id/);

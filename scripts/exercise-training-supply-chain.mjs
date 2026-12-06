@@ -44,7 +44,7 @@ async function signIn(selected, role) {
       context.service_status === "active",
     "exact fictional role and site",
   );
-  return { client, userId: auth.user.id };
+  return { client, userId: auth.user.id, permissions: context.action_permissions ?? [] };
 }
 
 async function insert(actor, table, payload, fields) {
@@ -57,9 +57,12 @@ async function insert(actor, table, payload, fields) {
 try {
   // Verify all participating identities before creating any records.
   const owner = await signIn(scenario, "owner");
+  const receiver = await signIn(scenario, "chef");
   const staff = await signIn(scenario, "staff");
   const inspector = await signIn(scenario, "inspector");
   const outsider = await signIn(foreignScenario, "owner");
+  requireCheck(receiver.permissions.includes("purchasing.receive"), "authorised receiving role");
+  requireCheck(!staff.permissions.includes("purchasing.receive"), "staff receiving restriction");
   const run = randomUUID();
   const product = "Fictional acceptance pasta " + run;
   const supplier = "Demo Pantry Supplies Ltd";
@@ -109,12 +112,12 @@ try {
     "id,qty,updated_at",
   );
   const receipt = await insert(
-    staff,
+    receiver,
     "goods_in_logs",
     {
       ...scope,
       id: randomUUID(),
-      user_id: staff.userId,
+      user_id: receiver.userId,
       supplier,
       product,
       delivery_reference: "TRAIN-DN-" + run,
@@ -144,7 +147,7 @@ try {
     p_expected_updated_at: stock.updated_at,
     p_confirm_unposted: true,
   };
-  for (const actor of [inspector, outsider]) {
+  for (const actor of [staff, inspector, outsider]) {
     requireCheck(
       Boolean((await actor.client.rpc("link_purchase_order_receipt", linkInput)).error),
       "foreign or inspector order mutation denied",

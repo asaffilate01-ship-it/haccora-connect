@@ -6,6 +6,7 @@ import { colours } from "@/lib/theme";
 import { supabase } from "@/lib/supabase";
 import { useSession } from "@/lib/session";
 import { getNativeDemoRoleOptions } from "@/lib/native-demo-role-options";
+import { matchesNativeTrainingIdentity, nativeTrainingVault } from "@/lib/training-access";
 
 export default function Login() {
   const { session } = useSession();
@@ -18,25 +19,47 @@ export default function Login() {
   const [showRoles, setShowRoles] = useState(false);
   const [business, setBusiness] = useState("");
   const [showBusinesses, setShowBusinesses] = useState(false);
-  const roles = getNativeDemoRoleOptions();
+  const training = process.env.EXPO_PUBLIC_DEMO_TRAINING_ENABLED === "true";
+  const roles = getNativeDemoRoleOptions().filter((identity) => !training || identity.training);
   const selectedRole = roles.find((role) => role.id === demoRole);
-  const training = roles.some((role) => role.training);
+  const canReuse = training && selectedRole?.training === true && nativeTrainingVault.available();
+  const canSubmit =
+    !!email.trim() &&
+    (!!password || canReuse) &&
+    (!training || (selectedRole?.training === true && email === selectedRole.email));
   const businesses = [...new Set(roles.map((role) => role.group))];
   const visibleRoles = training ? roles.filter((role) => role.group === business) : roles;
   if (session) return <Redirect href="/dashboard" />;
   const submit = async () => {
-    if (submitting.current || !email.trim() || !password) return;
+    if (submitting.current || !canSubmit) return;
+    const credential = password || (canReuse ? nativeTrainingVault.take() : null);
+    if (!credential) {
+      setError(true);
+      return;
+    }
+    if (!training) nativeTrainingVault.clear();
     submitting.current = true;
     setBusy(true);
     setError(false);
     try {
-      const { error: failure } = await supabase.auth.signInWithPassword({
+      const { data, error: failure } = await supabase.auth.signInWithPassword({
         email: email.trim(),
-        password,
+        password: credential,
       });
       if (failure) throw failure;
+      if (training) {
+        const verified =
+          selectedRole && data.user && matchesNativeTrainingIdentity(selectedRole, data.user);
+        if (!verified || !data.user) {
+          await supabase.auth.signOut({ scope: "local" });
+          throw new Error("Unexpected training identity");
+        }
+        nativeTrainingVault.remember(credential, data.user.id);
+      }
+      setPassword("");
       router.replace("/");
     } catch {
+      nativeTrainingVault.clear();
       setError(true);
     } finally {
       submitting.current = false;
@@ -50,14 +73,17 @@ export default function Login() {
       keyboardShouldPersistTaps="handled"
     >
       <BrandLogo maxWidth={220} style={styles.brand} />
-      <Text style={styles.title}>Welcome back</Text>
+      <Text style={styles.title}>{training ? "Haccora training workspace" : "Welcome back"}</Text>
+      {training && !roles.length && (
+        <Text accessibilityRole="alert">The isolated demo connection is not configured.</Text>
+      )}
       {roles.length > 0 && (
         <View style={styles.demoPanel}>
           <Text style={styles.demoTitle}>Choose a demo role</Text>
           {training && (
             <>
               <Text style={styles.demoText}>
-                Training data only. Select a business before choosing your dashboard.
+                Fictional records only. Never enter customer credentials.
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -126,27 +152,30 @@ export default function Login() {
             ))}
           <Text style={styles.demoText}>
             {training
-              ? "Use the private training access code. Sign out to change business or role."
+              ? "Select a role. You can reuse your private code after an explicit demo switch."
               : "Use the private password for the selected identity. SaaS operator roles are available in the isolated web demo."}
           </Text>
         </View>
       )}
-      <TextInput
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        accessibilityLabel="Email"
-        placeholder="Email"
-        value={email}
-        onChangeText={(value) => {
-          setEmail(value);
-          if (selectedRole && value !== selectedRole.email) {
-            setDemoRole("");
-            setPassword("");
-          }
-        }}
-        style={styles.input}
-      />
+      {!training && (
+        <TextInput
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          accessibilityLabel="Email"
+          placeholder="Email"
+          value={email}
+          onChangeText={(value) => {
+            setEmail(value);
+            if (selectedRole && value !== selectedRole.email) {
+              setDemoRole("");
+              setPassword("");
+            }
+          }}
+          style={styles.input}
+        />
+      )}
+      {canReuse && <Text style={styles.demoText}>Private code available for this switch.</Text>}
       <TextInput
         autoCapitalize="none"
         autoComplete="current-password"
@@ -164,14 +193,14 @@ export default function Login() {
       )}
       <Pressable
         accessibilityRole="button"
-        disabled={busy || !email.trim() || !password}
-        accessibilityState={{ disabled: busy || !email.trim() || !password, busy }}
+        disabled={busy || !canSubmit}
+        accessibilityState={{ disabled: busy || !canSubmit, busy }}
         onPress={submit}
         style={styles.button}
       >
         <Text style={styles.buttonText}>{busy ? "Signing in…" : "Sign in"}</Text>
       </Pressable>
-      {!selectedRole?.training && (
+      {!training && !selectedRole?.training && (
         <Pressable
           accessibilityRole="button"
           disabled={busy}
