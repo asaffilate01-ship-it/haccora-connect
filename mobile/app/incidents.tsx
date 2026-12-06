@@ -1,10 +1,22 @@
 import * as ImagePicker from "expo-image-picker";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput } from "react-native";
+import { useCallback, useState } from "react";
+import {
+  Alert,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { uploadEvidence } from "@/lib/evidence-upload";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
+import { readEvidencePages } from "@/lib/evidence-pages";
+import { useFocusedEvidence } from "@/lib/use-focused-evidence";
+import { colours, screen } from "@/lib/theme";
 
 export default function Incidents() {
   const {
@@ -86,7 +98,11 @@ export default function Incidents() {
     setBusy(false);
   };
   return (
-    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      style={styles.canvas}
+      contentContainerStyle={styles.page}
+      keyboardShouldPersistTaps="handled"
+    >
       <Text style={styles.eyebrow}>SPEAK UP</Text>
       <Text style={styles.title}>Report incident</Text>
       <Text style={styles.intro}>
@@ -98,6 +114,7 @@ export default function Incidents() {
         onChangeText={setTitle}
         maxLength={160}
         style={styles.input}
+        accessibilityLabel="Incident title"
         placeholder="What happened?"
       />
       <Text style={styles.label}>Description</Text>
@@ -107,6 +124,7 @@ export default function Incidents() {
         maxLength={2000}
         multiline
         style={[styles.input, styles.area]}
+        accessibilityLabel="Incident description"
         placeholder="Immediate action, affected product, lot or area"
       />
       <Text style={styles.label}>Severity</Text>
@@ -114,6 +132,8 @@ export default function Incidents() {
         {["low", "medium", "high", "critical"].map((value) => (
           <Pressable
             key={value}
+            accessibilityRole="button"
+            accessibilityState={{ selected: severity === value }}
             onPress={() => setSeverity(value)}
             style={[styles.chip, severity === value && styles.chipActive]}
           >
@@ -123,12 +143,14 @@ export default function Incidents() {
           </Pressable>
         ))}
       </ScrollView>
-      <Pressable style={styles.secondary} onPress={() => void capture()}>
+      <Pressable accessibilityRole="button" style={styles.secondary} onPress={() => void capture()}>
         <Text style={styles.secondaryText}>
           {photo ? "Photo attached — retake" : "Attach photo evidence"}
         </Text>
       </Pressable>
       <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: busy || title.trim().length < 3, busy }}
         disabled={busy || title.trim().length < 3}
         style={[styles.primary, (busy || title.trim().length < 3) && styles.disabled]}
         onPress={() => void submit()}
@@ -140,6 +162,12 @@ export default function Incidents() {
 }
 type ReviewIncident = { id: string; title: string; severity: string; status: string };
 
+const reviewPageSize = 25;
+
+function isUrgentIncident(record: ReviewIncident): boolean {
+  return record.severity === "critical" || record.severity === "high";
+}
+
 function IncidentReview({
   organizationId,
   locationId,
@@ -147,60 +175,119 @@ function IncidentReview({
   organizationId: string;
   locationId: string;
 }) {
-  const [records, setRecords] = useState<ReviewIncident[]>([]);
-  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
-  const [revision, setRevision] = useState(0);
-  useEffect(() => {
-    let active = true;
-    setState("loading");
-    setRecords([]);
-    void (async () => {
-      try {
-        const result = await supabase
-          .from("incidents")
-          .select("id,title,severity,status")
-          .eq("organization_id", organizationId)
-          .eq("location_id", locationId)
-          .neq("status", "closed")
-          .order("created_at", { ascending: false })
-          .limit(50);
-        if (result.error || !result.data) throw new Error("Incident evidence unavailable");
-        if (active) {
-          setRecords(result.data);
-          setState("ready");
-        }
-      } catch {
-        if (active) setState("error");
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [organizationId, locationId, revision]);
+  const { organizationName, locationName } = useSession();
+  const [filter, setFilter] = useState<"all" | "urgent">("all");
+  const [limit, setLimit] = useState(reviewPageSize);
+  const load = useCallback(
+    (isCurrent: () => boolean) =>
+      readEvidencePages<ReviewIncident>(
+        (from, to) =>
+          supabase
+            .from("incidents")
+            .select("id,title,severity,status", { count: "exact" })
+            .eq("organization_id", organizationId)
+            .eq("location_id", locationId)
+            .neq("status", "closed")
+            .order("created_at", { ascending: false })
+            .order("id")
+            .range(from, to),
+        (record) => record.id,
+        isCurrent,
+      ),
+    [organizationId, locationId],
+  );
+  const { data, status, refresh } = useFocusedEvidence(load);
+  const records = status === "ready" ? data : [];
+  const urgent = records.filter(isUrgentIncident);
+  const ordered = [...urgent, ...records.filter((record) => !isUrgentIncident(record))];
+  const filtered = filter === "urgent" ? urgent : ordered;
+  const visible = filtered.slice(0, limit);
+
+  const selectFilter = (next: "all" | "urgent") => {
+    setFilter(next);
+    setLimit(reviewPageSize);
+  };
 
   return (
-    <ScrollView contentContainerStyle={styles.page}>
+    <ScrollView
+      style={styles.canvas}
+      contentContainerStyle={styles.page}
+      refreshControl={<RefreshControl refreshing={status === "loading"} onRefresh={refresh} />}
+    >
       <Text style={styles.eyebrow}>INCIDENT REGISTER</Text>
       <Text style={styles.title}>Open incidents</Text>
-      <Text style={styles.intro}>
-        Latest 50 visible open records at this site. Review and close incidents in the web
-        workspace.
+      <Text style={styles.label}>
+        {[organizationName, locationName].filter(Boolean).join(" · ") || "Selected site"}
       </Text>
-      {state === "loading" && <Text>Loading incident evidence…</Text>}
-      {state === "error" && (
-        <Text accessibilityRole="alert">Incident evidence unavailable. Refresh to retry.</Text>
+      <Text style={styles.intro}>
+        Review visible open incidents at this site. Resolve and close records in the web workspace.
+      </Text>
+      {status === "loading" && <Text style={styles.intro}>Loading incident evidence…</Text>}
+      {status === "error" && (
+        <Text accessibilityRole="alert" style={styles.intro}>
+          Incident evidence unavailable. Refresh before making decisions.
+        </Text>
       )}
-      {state === "ready" && records.length === 0 && <Text>No visible open incidents.</Text>}
-      {state === "ready" &&
-        records.map((record) => (
-          <Text key={record.id} style={styles.label}>
-            {record.title} · {record.severity} · {record.status}
+      {status === "ready" && (
+        <View style={styles.reviewCard}>
+          <Text style={styles.label}>Review queue</Text>
+          <Text style={styles.intro}>High and critical incidents appear first.</Text>
+          <View style={styles.filters}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: filter === "all" }}
+              style={[styles.chip, filter === "all" && styles.chipActive]}
+              onPress={() => selectFilter("all")}
+            >
+              <Text style={filter === "all" ? styles.chipActiveText : styles.chipText}>
+                All · {records.length}
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: filter === "urgent" }}
+              style={[styles.chip, filter === "urgent" && styles.chipActive]}
+              onPress={() => selectFilter("urgent")}
+            >
+              <Text style={filter === "urgent" ? styles.chipActiveText : styles.chipText}>
+                High / critical · {urgent.length}
+              </Text>
+            </Pressable>
+          </View>
+          <Text style={styles.intro}>
+            Showing {visible.length} of {filtered.length} matching visible records.
           </Text>
-        ))}
+        </View>
+      )}
+      {status === "ready" && filtered.length === 0 && (
+        <Text style={styles.intro}>No visible incidents match this filter.</Text>
+      )}
+      {visible.map((record) => (
+        <View
+          key={record.id}
+          style={[styles.reviewCard, isUrgentIncident(record) && styles.urgentCard]}
+        >
+          <Text style={styles.label}>{record.title}</Text>
+          <Text style={styles.intro}>
+            Severity: {record.severity} · Status: {record.status}
+          </Text>
+        </View>
+      ))}
+      {visible.length < filtered.length && (
+        <Pressable
+          accessibilityRole="button"
+          style={styles.secondary}
+          onPress={() => setLimit((value) => value + reviewPageSize)}
+        >
+          <Text style={styles.secondaryText}>Show more incidents</Text>
+        </Pressable>
+      )}
       <Pressable
         accessibilityRole="button"
-        style={styles.secondary}
-        onPress={() => setRevision((value) => value + 1)}
+        accessibilityState={{ disabled: status === "loading" }}
+        disabled={status === "loading"}
+        style={[styles.secondary, status === "loading" && styles.disabled]}
+        onPress={refresh}
       >
         <Text style={styles.secondaryText}>Refresh incident evidence</Text>
       </Pressable>
@@ -209,18 +296,30 @@ function IncidentReview({
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 20, gap: 10 },
-  eyebrow: { color: "#e43f2c", fontWeight: "900", letterSpacing: 2 },
-  title: { fontSize: 24, fontWeight: "800" },
-  intro: { color: "#666", lineHeight: 20, marginBottom: 8 },
-  label: { fontWeight: "800", marginTop: 6 },
+  canvas: { backgroundColor: colours.canvas },
+  page: { ...screen, gap: 12 },
+  eyebrow: { color: colours.brand, fontWeight: "900", letterSpacing: 2 },
+  title: { color: colours.ink, fontSize: 24, fontWeight: "800" },
+  intro: { color: colours.muted, lineHeight: 20, marginBottom: 8 },
+  label: { color: colours.ink, fontWeight: "800", marginTop: 6 },
+  filters: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  reviewCard: {
+    backgroundColor: colours.card,
+    borderColor: colours.line,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 8,
+    padding: 14,
+  },
+  urgentCard: { borderColor: colours.danger },
   input: {
     minHeight: 52,
     borderWidth: 1,
     borderColor: "#ccc",
     borderRadius: 14,
     paddingHorizontal: 14,
-    backgroundColor: "white",
+    fontSize: 16,
+    backgroundColor: colours.card,
   },
   area: { minHeight: 120, paddingTop: 14, textAlignVertical: "top" },
   severities: { gap: 8, paddingVertical: 2 },
@@ -250,7 +349,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     borderRadius: 14,
-    backgroundColor: "#e43f2c",
+    backgroundColor: colours.brand,
     marginTop: 4,
   },
   primaryText: { color: "white", fontWeight: "900" },
