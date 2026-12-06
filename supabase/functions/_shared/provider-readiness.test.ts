@@ -115,8 +115,9 @@ Deno.test("live schema probes distinguish missing objects and redact provider er
 });
 
 Deno.test("Adyen acceptance is test-only, verifies a real link shape and expires it", async () => {
-  const { checkAdyenTestPlatform, exerciseAdyenTestPaymentLink } =
-    await import("./adyen-test-platform.ts");
+  const { checkAdyenTestPlatform, exerciseAdyenTestPaymentLink } = await import(
+    "./adyen-test-platform.ts"
+  );
   const environment: Record<string, string> = {
     ADYEN_TEST_PLATFORM_API_KEY: "test-platform-key-for-fixture",
     ADYEN_TEST_CHECKOUT_API_KEY: "test-checkout-key-for-fixture",

@@ -23,7 +23,10 @@ async function providerJson(
   body?: Record<string, unknown>,
   idempotencyKey?: string,
 ): Promise<Record<string, unknown>> {
-  const headers = new Headers({ "x-api-key": apiKey, accept: "application/json" });
+  const headers = new Headers({
+    "x-api-key": apiKey,
+    accept: "application/json",
+  });
   if (body) headers.set("content-type", "application/json");
   if (idempotencyKey) headers.set("idempotency-key", idempotencyKey);
   const response = await request(url, {
