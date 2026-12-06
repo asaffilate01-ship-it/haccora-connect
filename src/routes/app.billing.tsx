@@ -10,6 +10,12 @@ import { PaymentTestModeBanner } from "@/components/PaymentTestModeBanner";
 import { StripeEmbeddedCheckout } from "@/components/StripeEmbeddedCheckout";
 import { HACCORA_PRICE_IDS, paymentsConfigured } from "@/lib/stripe";
 import { createPortalSession } from "@/utils/payments.functions";
+import {
+  COMMERCIAL_PLANS,
+  commercialPlanName,
+  formatPlanPrice,
+  hasPlannedStandardRate,
+} from "@/lib/commercial-plans";
 
 export const Route = createFileRoute("/app/billing")({ component: BillingPage });
 
@@ -116,7 +122,7 @@ function BillingPage() {
             {"Current plan"}
           </div>
           <div className="mt-1 font-display text-3xl capitalize">
-            {subscription?.plan ?? "Unavailable"}
+            {subscription ? commercialPlanName(subscription.plan) : "Unavailable"}
           </div>
           <div className="mt-2 inline-flex rounded-full bg-secondary px-3 py-1 text-xs font-bold capitalize">
             {subscription?.status ?? (loaded ? "Not confirmed" : "Loading")}
@@ -168,31 +174,13 @@ function BillingPage() {
         </section>
       </div>
       <section>
-        <h2 className="font-display text-2xl">Available plans</h2>
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
-          {[
-            {
-              code: "solo",
-              name: "Food Cart",
-              price: "£9.99",
-              seats: "7 staff",
-              sites: "1 premises",
-            },
-            {
-              code: "complete",
-              name: "Complete",
-              price: "£24.99",
-              seats: "Unlimited staff",
-              sites: "1 premises",
-            },
-            {
-              code: "group",
-              name: "Small Group",
-              price: "£59.99",
-              seats: "Unlimited staff",
-              sites: "Up to 3 premises",
-            },
-          ].map((plan) => (
+        <h2 className="font-display text-2xl">Plans and subscription options</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Existing contracts are unchanged. Planned standard prices and franchise estimates are not
+          automatic checkout charges. Confirm the agreed offer before subscribing.
+        </p>
+        <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {COMMERCIAL_PLANS.map((plan) => (
             <article
               key={plan.code}
               className={`surface p-5 ${subscription?.plan === plan.code ? "ring-2 ring-primary" : ""}`}
@@ -201,9 +189,20 @@ function BillingPage() {
                 {plan.name}
               </div>
               <div className="mt-2 text-3xl font-black">
-                {plan.price}
-                <span className="text-xs font-medium text-muted-foreground"> / month + VAT</span>
+                {formatPlanPrice(plan.pricePence)}
+                {plan.pricePence !== null && (
+                  <span className="text-xs font-medium text-muted-foreground"> / month + VAT</span>
+                )}
               </div>
+              {hasPlannedStandardRate(plan) && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Current founding offer · planned standard {formatPlanPrice(plan.standardPence)}
+                  /month
+                </p>
+              )}
+              {plan.code === "franchise" && (
+                <p className="mt-2 text-xs text-muted-foreground">Indicative, quote only.</p>
+              )}
               <div className="mt-4 space-y-2 text-sm">
                 <div className="flex items-center gap-2">
                   <Users size={14} /> {plan.seats}
@@ -212,7 +211,7 @@ function BillingPage() {
                   <MapPin size={14} /> {plan.sites}
                 </div>
               </div>
-              {canManageBilling && !hasProviderSubscription && subscription && (
+              {plan.checkout && canManageBilling && !hasProviderSubscription && subscription && (
                 <button
                   disabled={!!busy}
                   onClick={() => startCheckout(plan.code as keyof typeof HACCORA_PRICE_IDS)}
@@ -220,6 +219,12 @@ function BillingPage() {
                 >
                   {checkoutPlan === plan.code ? "Selected below" : "Start paid subscription"}
                 </button>
+              )}
+              {!plan.checkout && !training && (
+                <a href={plan.code === "franchise" ? "/pricing#franchise-heading" : "/contact"}
+                  className="btn-secondary mt-5 min-h-11 w-full">
+                  Review commercial quotation
+                </a>
               )}
             </article>
           ))}
