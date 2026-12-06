@@ -175,9 +175,7 @@ export default function Login() {
           style={styles.input}
         />
       )}
-      {canReuse && (
-        <Text style={styles.demoText}>Private code available for this switch.</Text>
-      )}
+      {canReuse && <Text style={styles.demoText}>Private code available for this switch.</Text>}
       <TextInput
         autoCapitalize="none"
         autoComplete="current-password"
