@@ -45,3 +45,17 @@ test("native role switching verifies server-owned seeded identity metadata", () 
   assert.equal(matchesNativeTrainingIdentity(role, { ...user, app_metadata: {} }), false);
   assert.equal(matchesNativeTrainingIdentity({ ...role, id: "dark-kitchen:owner" }, user), false);
 });
+
+test("native login formatter diagnostic", async () => {
+  const prettier = await import("prettier");
+  const path = "mobile/app/login.tsx";
+  const source = await readFile(path, "utf8");
+  const formatted = await prettier.format(source, {
+    ...(await prettier.resolveConfig(path)),
+    filepath: path,
+  });
+  if (formatted !== source) {
+    console.log("FORMAT_EXPECTED_START\n" + formatted + "FORMAT_EXPECTED_END");
+    assert.fail("Apply the exact formatter output");
+  }
+});
