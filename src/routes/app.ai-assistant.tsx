@@ -98,10 +98,11 @@ function AiEvidenceAssistant() {
       </p>
     );
   }
-  const workspaceKey = `${user.id}:${user.organizationId}:${user.locationId}:${user.role}`;
+  const draftKey = entry ?? "general";
+  const workspaceKey = `${user.id}:${user.organizationId}:${user.locationId}:${user.role}:${draftKey}`;
   return (
     <WorkspaceAssistant
-      key={`${workspaceKey}:${entry ?? "general"}`}
+      key={workspaceKey}
       organizationId={user.organizationId}
       userId={user.id}
       entry={entry}
