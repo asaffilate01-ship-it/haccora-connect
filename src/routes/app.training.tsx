@@ -1,6 +1,6 @@
 import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
 import { FoodHygieneRegister } from "@/components/FoodHygieneRegister";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
@@ -286,6 +286,24 @@ function TrainingWorkspace() {
         <p className="text-muted-foreground mt-1">{t("training.sub")}</p>
       </div>
 
+      {user?.serviceStatus === "active" && ["owner", "manager", "chef"].includes(user.role) && (
+        <section className="surface flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display text-lg">Review training evidence with AI</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Prepare a draft question about renewal and verification. The review uses visible
+              organisation counts, not individual staff details.
+            </p>
+          </div>
+          <Link
+            to="/app/ai-assistant"
+            search={{ entry: "training" }}
+            className="btn-secondary min-h-11 text-sm"
+          >
+            Prepare AI review
+          </Link>
+        </section>
+      )}
       <section className="surface flex flex-wrap items-center justify-between gap-4 p-5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
