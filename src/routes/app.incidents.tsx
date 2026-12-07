@@ -21,13 +21,7 @@ export const Route = createFileRoute("/app/incidents")({
 type Severity = "low" | "medium" | "high" | "critical";
 type Status = "open" | "investigating" | "closed";
 type Kind =
-  | "injury"
-  | "illness"
-  | "contamination"
-  | "pest"
-  | "equipment"
-  | "customer"
-  | "food_safety";
+  "injury" | "illness" | "contamination" | "pest" | "equipment" | "customer" | "food_safety";
 
 interface Row {
   id: string;
@@ -57,9 +51,7 @@ function IncidentsPage() {
   const { user } = useAuth();
   if (!user?.organizationId || user.serviceStatus !== "active") return null;
   return (
-    <IncidentWorkspace
-      key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`}
-    />
+    <IncidentWorkspace key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`} />
   );
 }
 
