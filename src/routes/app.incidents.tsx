@@ -20,7 +20,14 @@ export const Route = createFileRoute("/app/incidents")({
 
 type Severity = "low" | "medium" | "high" | "critical";
 type Status = "open" | "investigating" | "closed";
-type Kind = "injury" | "illness" | "contamination" | "pest" | "equipment" | "customer" | "food_safety";
+type Kind =
+  | "injury"
+  | "illness"
+  | "contamination"
+  | "pest"
+  | "equipment"
+  | "customer"
+  | "food_safety";
 
 interface Row {
   id: string;
@@ -259,7 +266,10 @@ function IncidentWorkspace() {
       )}
 
       {err && (
-        <div role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <div
+          role="alert"
+          className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
           {err}
         </div>
       )}
@@ -380,7 +390,9 @@ function IncidentWorkspace() {
                   </div>
                   <div className="font-display mt-0.5 break-words text-lg">{i.title}</div>
                   {i.description && (
-                    <div className="mt-1 break-words text-sm text-muted-foreground">{i.description}</div>
+                    <div className="mt-1 break-words text-sm text-muted-foreground">
+                      {i.description}
+                    </div>
                   )}
                   <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                     <span className="inline-flex items-center gap-1">
@@ -389,7 +401,9 @@ function IncidentWorkspace() {
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <Clock size={11} />
-                      {new Date(i.occurred_at).toLocaleString("en-GB", { timeZone: "Europe/London" })}
+                      {new Date(i.occurred_at).toLocaleString("en-GB", {
+                        timeZone: "Europe/London",
+                      })}
                     </span>
                   </div>
                   {i.root_cause && (
