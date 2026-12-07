@@ -122,7 +122,7 @@ function WorkspaceAssistant({
   const [bridge, setBridge] = useState<BridgeStatus | null>(null);
   const initialDraft = entry ? aiReviewEntries[entry] : null;
   const [kind, setKind] = useState<AiReviewKind>(initialDraft?.kind ?? "compliance_question");
-  const [question, setQuestion] = useState(initialDraft?.question ?? "");
+  const [question, setQuestion] = useState<string>(initialDraft?.question ?? "");
   const [confirmed, setConfirmed] = useState(false);
   const [submittedKind, setSubmittedKind] = useState<AiReviewKind | null>(null);
   const [snapshot, setSnapshot] = useState<InputSnapshot | null>(null);
