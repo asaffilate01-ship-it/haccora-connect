@@ -429,9 +429,36 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
       </section>
 
       {user && ["owner", "manager", "chef"].includes(user.role) && (
-        <Link to="/app/ai-assistant" className="btn-secondary min-h-11 px-4">
-          Open AI evidence review <ArrowRight size={15} />
-        </Link>
+        <section className="surface space-y-3 p-4 sm:p-5">
+          <h2 className="text-base">Prepare a governed AI review</h2>
+          <p className="text-xs text-muted-foreground">
+            Open a suggested question for review. The assistant uses organisation evidence and
+            will not submit anything without your confirmation.
+          </p>
+          <div className="grid gap-2 sm:grid-cols-3">
+            <Link
+              to="/app/ai-assistant"
+              search={{ entry: "inspection" }}
+              className="btn-secondary min-h-11 px-3 text-sm"
+            >
+              Inspection preparation <ArrowRight size={15} />
+            </Link>
+            <Link
+              to="/app/ai-assistant"
+              search={{ entry: "incident" }}
+              className="btn-secondary min-h-11 px-3 text-sm"
+            >
+              Incident follow-up <ArrowRight size={15} />
+            </Link>
+            <Link
+              to="/app/ai-assistant"
+              search={{ entry: "training" }}
+              className="btn-secondary min-h-11 px-3 text-sm"
+            >
+              Training review <ArrowRight size={15} />
+            </Link>
+          </div>
+        </section>
       )}
       <p className="flex gap-2 text-xs text-muted-foreground">
         <AlertTriangle size={14} className="shrink-0" /> This coach organises recorded evidence. It
