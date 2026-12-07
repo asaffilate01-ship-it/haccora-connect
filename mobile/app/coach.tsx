@@ -107,6 +107,16 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
         : query.neq("severity", "critical");
       return bucket.order("due_at", { ascending: true, nullsFirst: false }).order("id").limit(6);
     };
+    const loadTraining = (expired: boolean) => {
+      const query = supabase
+        .from("training_records")
+        .select("id", count)
+        .eq("organization_id", organizationId)
+        .eq("location_id", locationId);
+      return expired
+        ? query.lt("certificate_valid_to", day)
+        : query.gte("certificate_valid_to", day).lte("certificate_valid_to", thirtyDays);
+    };
     void Promise.all([
       supabase
         .from("checks")
@@ -131,15 +141,10 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
         .eq("organization_id", organizationId)
         .eq("location_id", locationId)
         .neq("status", "closed"),
-      supabase
-        .from("training_records")
-        .select("id", count)
-        .eq("organization_id", organizationId)
-        .eq("location_id", locationId)
-        .gte("certificate_valid_to", day)
-        .lte("certificate_valid_to", thirtyDays),
+      loadTraining(false),
+      loadTraining(true),
     ])
-      .then(([openChecks, actions, excursions, incidents, training]) => {
+      .then(([openChecks, actions, excursions, incidents, training, expired]) => {
         if (!active) return;
         if (
           openChecks.error ||
@@ -150,7 +155,9 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
           incidents.error ||
           incidents.count === null ||
           training.error ||
-          training.count === null
+          training.count === null ||
+          expired.error ||
+          expired.count === null
         ) {
           setError(true);
           return;
@@ -194,6 +201,15 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
             priority: 65,
             detail: "View open incident register",
             path: "/incidents?review=1",
+          });
+        }
+        if (expired.count) {
+          next.push({
+            label: `Review ${expired.count} training record(s) with passed expiry dates`,
+            priority: 90,
+            detail: "Check renewal or replacement evidence in the training register",
+            path: "/training",
+            urgent: true,
           });
         }
         if (training.count) {

@@ -35,6 +35,7 @@ type CoachData = {
   openIncidents: number;
   adoptedMethods: number;
   expiringTraining: number;
+  expiredTraining: number;
 };
 
 const emptyData: CoachData = {
@@ -45,6 +46,7 @@ const emptyData: CoachData = {
   openIncidents: 0,
   adoptedMethods: 0,
   expiringTraining: 0,
+  expiredTraining: 0,
 };
 
 function ComplianceCoach() {
@@ -97,8 +99,18 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
         : query.neq("severity", "critical");
       return bucket.order("due_at", { ascending: true, nullsFirst: false }).order("id").limit(6);
     };
+    const loadTraining = (expired: boolean) => {
+      const query = supabase
+        .from("training_records")
+        .select("id", count)
+        .eq("organization_id", organizationId)
+        .eq("location_id", locationId);
+      return expired
+        ? query.lt("certificate_valid_to", today.date)
+        : query.gte("certificate_valid_to", today.date).lte("certificate_valid_to", thirtyDays);
+    };
     try {
-      const [checks, dailyCounts, actions, excursions, incidents, methods, training] =
+      const [checks, dailyCounts, actions, excursions, incidents, methods, training, expired] =
         await Promise.all([
           supabase
             .from("checks")
@@ -141,17 +153,12 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
             .eq("organization_id", organizationId)
             .eq("location_id", locationId)
             .eq("status", "active"),
-          supabase
-            .from("training_records")
-            .select("id", count)
-            .eq("organization_id", organizationId)
-            .eq("location_id", locationId)
-            .gte("certificate_valid_to", today.date)
-            .lte("certificate_valid_to", thirtyDays),
+          loadTraining(false),
+          loadTraining(true),
         ]);
 
       if (request !== requestId.current) return;
-      const counts = [checks, ...dailyCounts, excursions, incidents, methods, training];
+      const counts = [checks, ...dailyCounts, excursions, incidents, methods, training, expired];
       if (counts.some((result) => result.error || result.count === null)) {
         throw new Error("Incomplete coach counts");
       }
@@ -172,6 +179,7 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
         openIncidents: incidents.count ?? 0,
         adoptedMethods: methods.count ?? 0,
         expiringTraining: training.count ?? 0,
+        expiredTraining: expired.count ?? 0,
       });
       setLoadedDay(day);
     } catch {
@@ -244,6 +252,15 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
         to: "/app/incidents",
         priority: 65,
         tone: "attention",
+      });
+    if (data.expiredTraining)
+      result.push({
+        id: "training-expired",
+        label: `Review ${data.expiredTraining} training record(s) with passed expiry dates`,
+        detail: "Check renewal or replacement evidence in the training register",
+        to: "/app/training",
+        priority: 90,
+        tone: "urgent",
       });
     if (data.expiringTraining)
       result.push({
@@ -393,9 +410,9 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
         />
         <Metric
           icon={<GraduationCap size={16} />}
-          value={available ? data.expiringTraining : null}
-          label="Training due in 30 days"
-          warn={available && data.expiringTraining > 0}
+          value={available ? data.expiringTraining + data.expiredTraining : null}
+          label="Training expiry passed or due in 30 days"
+          warn={available && data.expiringTraining + data.expiredTraining > 0}
         />
       </section>
 
