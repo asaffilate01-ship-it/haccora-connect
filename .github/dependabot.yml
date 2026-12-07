@@ -4,10 +4,40 @@ updates:
     directory: /
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    groups:
+      tanstack-runtime:
+        patterns:
+          - "@tanstack/react-router"
+          - "@tanstack/react-start*"
+          - "@tanstack/router-*"
+          - "@tanstack/start-*"
+          - "@lovable.dev/vite-tanstack-config"
+      web-lint-toolchain:
+        patterns:
+          - "@eslint/*"
+          - eslint
+          - "eslint-*"
+          - typescript
+          - typescript-eslint
+          - "@typescript-eslint/*"
+          - prettier
   - package-ecosystem: npm
     directory: /mobile
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    groups:
+      native-runtime:
+        patterns:
+          - expo
+          - "expo-*"
+          - "@expo/*"
+          - react
+          - react-dom
+          - "@types/react"
+          - react-native
+          - "react-native-*"
+          - "@react-native/*"
+          - "@react-native-community/*"
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
