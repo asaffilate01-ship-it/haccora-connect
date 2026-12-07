@@ -16,20 +16,26 @@ import { canAccess, type NavKey, useAuth } from "@/lib/auth";
 import { inputSnapshot, type InputSnapshot } from "@/lib/ai-input-snapshot";
 import { aiReviewPollDelay } from "@/lib/ai-review-poll-delay";
 import {
+  aiReviewEntries,
   aiReviewNeedsResolution,
   aiReviewPresets,
   aiReviewStatusLabel,
   canStartFromHistory,
   isAiReviewStatus,
+  parseAiReviewEntry,
   parseAiReviewHistory,
   resolveReviewDraft,
   reviewQuestionValid,
+  type AiReviewEntry,
   type AiReviewKind,
   type AiReviewHistory,
   type SavedAiReview,
 } from "@/lib/ai-review-presets";
 
 export const Route = createFileRoute("/app/ai-assistant")({
+  validateSearch: (search: Record<string, unknown>): { entry?: AiReviewEntry } => ({
+    entry: parseAiReviewEntry(search.entry),
+  }),
   component: AiEvidenceAssistant,
 });
 
@@ -80,6 +86,7 @@ const evidenceRegisters = new Map<string, { label: string; to: string; nav: NavK
 
 function AiEvidenceAssistant() {
   const { user } = useAuth();
+  const { entry } = Route.useSearch();
   if (
     !user?.organizationId ||
     user.serviceStatus !== "active" ||
@@ -93,21 +100,29 @@ function AiEvidenceAssistant() {
   }
   const workspaceKey = `${user.id}:${user.organizationId}:${user.locationId}:${user.role}`;
   return (
-    <WorkspaceAssistant key={workspaceKey} organizationId={user.organizationId} userId={user.id} />
+    <WorkspaceAssistant
+      key={`${workspaceKey}:${entry ?? "general"}`}
+      organizationId={user.organizationId}
+      userId={user.id}
+      entry={entry}
+    />
   );
 }
 
 function WorkspaceAssistant({
   organizationId,
   userId,
+  entry,
 }: {
   organizationId: string;
   userId: string;
+  entry?: AiReviewEntry;
 }) {
   const { user } = useAuth();
   const [bridge, setBridge] = useState<BridgeStatus | null>(null);
-  const [kind, setKind] = useState<AiReviewKind>("compliance_question");
-  const [question, setQuestion] = useState("");
+  const initialDraft = entry ? aiReviewEntries[entry] : null;
+  const [kind, setKind] = useState<AiReviewKind>(initialDraft?.kind ?? "compliance_question");
+  const [question, setQuestion] = useState(initialDraft?.question ?? "");
   const [confirmed, setConfirmed] = useState(false);
   const [submittedKind, setSubmittedKind] = useState<AiReviewKind | null>(null);
   const [snapshot, setSnapshot] = useState<InputSnapshot | null>(null);
@@ -506,6 +521,15 @@ function WorkspaceAssistant({
               </span>
             </div>
 
+            {initialDraft && (
+              <div className="rounded-xl border border-border bg-muted/30 p-3 text-sm">
+                <p className="font-semibold">Suggested draft: {initialDraft.label}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Edit or replace the question before confirming. Nothing has been submitted.
+                  Evidence is organisation-scoped, not limited to your selected premises.
+                </p>
+              </div>
+            )}
             <div className="space-y-2">
               <h3 className="text-sm font-semibold">Choose a review type</h3>
               <p className="text-xs text-muted-foreground">
