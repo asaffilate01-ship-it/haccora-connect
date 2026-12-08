@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { aiReviewEntries, aiReviewPresets, parseAiReviewEntry } from "../src/lib/ai-review-presets.ts";
+import {
+  aiReviewEntries,
+  aiReviewPresets,
+  parseAiReviewEntry,
+} from "../src/lib/ai-review-presets.ts";
 
 test("review entry identifiers select only fixed safe drafts", () => {
   assert.deepEqual(Object.keys(aiReviewEntries).sort(), ["incident", "inspection", "training"]);
@@ -16,7 +20,10 @@ test("review entry identifiers select only fixed safe drafts", () => {
 });
 
 test("workflow entry does not automatically confirm or submit an AI review", async () => {
-  const source = await readFile(new URL("../src/routes/app.ai-assistant.tsx", import.meta.url), "utf8");
+  const source = await readFile(
+    new URL("../src/routes/app.ai-assistant.tsx", import.meta.url),
+    "utf8",
+  );
   assert.match(source, /entry: parseAiReviewEntry\(search\.entry\)/);
   assert.match(source, /useState<string>\(initialDraft\?\.question \?\? ""\)/);
   assert.match(source, /\[confirmed, setConfirmed\] = useState\(false\)/);
