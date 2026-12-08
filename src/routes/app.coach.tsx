@@ -432,8 +432,8 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
         <section className="surface space-y-3 p-4 sm:p-5">
           <h2 className="text-base">Prepare a governed AI review</h2>
           <p className="text-xs text-muted-foreground">
-            Open a suggested question for review. The assistant uses organisation evidence and
-            will not submit anything without your confirmation.
+            Open a suggested question for review. The assistant uses organisation evidence and will
+            not submit anything without your confirmation.
           </p>
           <div className="grid gap-2 sm:grid-cols-3">
             <Link
