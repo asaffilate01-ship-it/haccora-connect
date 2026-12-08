@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  dishbeeDeliveryLabel,
-  validateDishbeeMappings,
-} from "../src/lib/dishbee-connection.ts";
+import { dishbeeDeliveryLabel, validateDishbeeMappings } from "../src/lib/dishbee-connection.ts";
 
 const locations = [
   { id: "a", name: "Kitchen A" },
