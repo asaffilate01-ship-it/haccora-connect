@@ -31,11 +31,13 @@ export function validateDishbeeMappings(
   return { ok: true, mappings };
 }
 
-export function dishbeeDeliveryLabel(runtime: {
-  status?: string;
-  lastEventAt?: string | null;
-  lastError?: string | null;
-} | null): string {
+export function dishbeeDeliveryLabel(
+  runtime: {
+    status?: string;
+    lastEventAt?: string | null;
+    lastError?: string | null;
+  } | null,
+): string {
   if (!runtime || runtime.status !== "live") return "Owner setup required";
   if (runtime.lastError) return "Delivery issue reported";
   if (!runtime.lastEventAt || !Number.isFinite(Date.parse(runtime.lastEventAt))) {

@@ -283,7 +283,9 @@ function IntegrationWorkspace() {
     }
     if (
       dishbeeRuntime?.connectionId &&
-      !confirm("Rotate the existing token? Dishbee must be updated immediately to restore delivery.")
+      !confirm(
+        "Rotate the existing token? Dishbee must be updated immediately to restore delivery.",
+      )
     ) {
       return;
     }
@@ -440,9 +442,7 @@ function IntegrationWorkspace() {
               <div className="text-xs font-black uppercase tracking-wider text-muted-foreground">
                 Runtime health
               </div>
-              <div className="mt-2 text-sm font-bold">
-                {dishbeeDeliveryLabel(dishbeeRuntime)}
-              </div>
+              <div className="mt-2 text-sm font-bold">{dishbeeDeliveryLabel(dishbeeRuntime)}</div>
               <p className="mt-1 text-xs text-muted-foreground">
                 Last event:{" "}
                 {dishbeeRuntime?.lastEventAt
