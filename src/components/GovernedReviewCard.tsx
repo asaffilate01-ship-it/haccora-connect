@@ -21,8 +21,8 @@ export function GovernedReviewCard({ entry }: { entry: AiReviewEntry }) {
           {aiReviewEntries[entry].label}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Prepare a draft question using visible organisation evidence counts, not individual records
-          or selected-site details. You must confirm before submitting a review.
+          Prepare a draft question using visible organisation evidence counts, not individual
+          records or selected-site details. You must confirm before submitting a review.
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
           AI does not approve controls, labels or incident closure. Review the source registers and
