@@ -47,7 +47,6 @@ function SiteRoutine() {
   const requestId = useRef(0);
   const lock = useRef(false);
   const currentDay = useRef(day);
-  currentDay.current = day;
   const mounted = useRef(false);
   const ready = !loading && loadedDay === day;
   const load = useCallback(async () => {
