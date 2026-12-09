@@ -118,11 +118,12 @@ test("Phase 26 operations health is aggregate, protected and release-gating", as
 });
 
 test("Phase 26 CI enforces the governed audit and all deployable Edge Functions", async () => {
-  const [ci, packageJson, policy, mobilePackage] = await Promise.all([
+  const [ci, packageJson, policy, mobilePackage, mobileLock] = await Promise.all([
     read(".github/workflows/ci.yml"),
     read("package.json"),
     read("security/dependency-audit-exceptions.json"),
     read("mobile/package.json"),
+    read("mobile/package-lock.json"),
   ]);
   assert.match(ci, /npm run audit:production/);
   assert.match(ci, /operations-health\/index\.ts/);
@@ -165,7 +166,22 @@ test("Phase 26 CI enforces the governed audit and all deployable Edge Functions"
   );
   assert(exceptions.every((entry) => entry.rationale.length >= 40));
   assert.equal(JSON.parse(mobilePackage).overrides["brace-expansion"], "5.0.12");
-  assert.equal(JSON.parse(mobilePackage).overrides.metro, "0.84.5");
+  const native = JSON.parse(mobileLock).packages;
+  const sdk = Number(native["node_modules/expo"].version.split(".")[0]);
+  if (sdk < 58) {
+    assert.equal(JSON.parse(mobilePackage).overrides.metro, "0.84.5");
+  } else {
+    const metro = native["node_modules/@expo/metro"];
+    for (const name of ["metro", "metro-config", "metro-transform-worker"]) {
+      const expected = metro.dependencies[name];
+      assert.match(expected, /^\d+\.\d+\.\d+$/);
+      const resolved =
+        native[`node_modules/@expo/metro/node_modules/${name}`] ??
+        native[`node_modules/@expo/node_modules/${name}`] ??
+        native[`node_modules/${name}`];
+      assert.equal(resolved.version, expected);
+    }
+  }
   assert.equal(JSON.parse(mobilePackage).overrides["query-string"], "9.5.0");
   assert.equal(JSON.parse(mobilePackage).overrides.nanoid, "3.3.18");
   assert.equal(JSON.parse(mobilePackage).dependencies.nanoid, undefined);
