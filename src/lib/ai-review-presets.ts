@@ -40,6 +40,18 @@ export const aiReviewPresets = [
 export type AiReviewKind = (typeof aiReviewPresets)[number]["kind"];
 
 export const aiReviewEntries = {
+  allergens: {
+    kind: "allergen_review",
+    label: "Allergen and PPDS preparation",
+    question:
+      "Prepare a human verification checklist for current supplier specifications, recipe revisions, allergen declarations and PPDS labels. The supplied evidence is an organisation summary; do not infer ingredient or label contents or approve a declaration. Identify missing evidence and refer the reviewer to the source registers.",
+  },
+  haccp: {
+    kind: "haccp_review",
+    label: "HACCP evidence preparation",
+    question:
+      "Draft a human review checklist for documented hazards, critical limits, monitoring, verification and corrective actions. Use only the supplied organisation evidence and mark unavailable hazard, control and site details unknown. Do not set critical limits or certify the plan.",
+  },
   inspection: {
     kind: "inspection_readiness",
     label: "Inspection preparation",

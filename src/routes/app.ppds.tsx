@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { useAuth } from "@/lib/auth";
+import { GovernedReviewCard } from "@/components/GovernedReviewCard";
 import { can } from "@/lib/permissions";
 import { ppdsFormulationOrder, parsePpdsWeight, type PpdsWeightUnit } from "@/lib/ppds-formulation";
 import { UK_ALLERGENS } from "@/lib/uk-compliance";
@@ -396,6 +397,7 @@ function SitePpds() {
           labels require the food name, a full ingredients list and emphasised allergens.
         </p>
       </div>
+      <GovernedReviewCard entry="allergens" />
       {msg && (
         <div role="status" className="surface p-3 text-sm">
           {msg}

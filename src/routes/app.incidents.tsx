@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { readEvidencePages } from "@/lib/evidence-pages";
 import { useAuth } from "@/lib/auth";
+import { GovernedReviewCard } from "@/components/GovernedReviewCard";
 import { can } from "@/lib/permissions";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import {
@@ -237,6 +238,8 @@ function IncidentWorkspace() {
           </button>
         )}
       </div>
+
+      <GovernedReviewCard entry="incident" />
 
       <p className="text-sm text-muted-foreground">
         {user?.organizationName ?? "Current organisation"} ·{" "}
