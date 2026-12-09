@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { GovernedReviewCard } from "@/components/GovernedReviewCard";
 import { can } from "@/lib/permissions";
 import { haccpReviewIssues, haccpPlanSignature } from "@/lib/haccp-review";
 import { supabase } from "@/integrations/supabase/haccora-client";
@@ -242,6 +243,8 @@ function HaccpWorkspace() {
           )}
         </div>
       </div>
+
+      <GovernedReviewCard entry="haccp" />
 
       <div className="surface p-5">
         <div className="flex items-start gap-3">

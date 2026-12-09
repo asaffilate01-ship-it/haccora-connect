@@ -108,7 +108,7 @@ async function resolveOrCreateCustomer(
 
 export const createCheckoutSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: { priceId: string; returnUrl: string }) => {
+  .validator((data: { priceId: string; returnUrl: string }) => {
     if (!lookupPrice(data.priceId)) throw new Error("Unknown plan");
     return data;
   })
@@ -213,7 +213,7 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
 
 export const createPortalSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: { returnUrl?: string }) => data)
+  .validator((data: { returnUrl?: string }) => data)
   .handler(async ({ data, context }): Promise<PortalSessionResult> => {
     try {
       const { organizationId, subscription } = await requireBillingOwner(context);

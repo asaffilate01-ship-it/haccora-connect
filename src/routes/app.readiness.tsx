@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowRight, CheckCircle2, CircleDashed, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { useAuth } from "@/lib/auth";
+import { GovernedReviewCard } from "@/components/GovernedReviewCard";
 import { operationalDate } from "@/lib/operational-day";
 import { UK_PRODUCT_DISCLAIMER } from "@/lib/uk-compliance";
 
@@ -243,6 +244,8 @@ function SiteReadiness({
           <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh
         </button>
       </header>
+
+      <GovernedReviewCard entry="inspection" />
 
       {error && (
         <div
