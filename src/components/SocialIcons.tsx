@@ -1,14 +1,60 @@
 import { useState } from "react";
-import {
-  Facebook,
-  Linkedin,
-  Mail,
-  Link as LinkIcon,
-  Check,
-  Instagram,
-  Youtube,
-} from "lucide-react";
+import { Mail, Link as LinkIcon, Check } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+
+// Brand marks are local SVGs because newer Lucide versions no longer export them.
+function Facebook({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M14 21v-8h3l.5-3H14V8c0-1 .5-2 2-2h2V3.3A20 20 0 0 0 15 3c-3 0-5 1.8-5 5v2H7v3h3v8z" />
+    </svg>
+  );
+}
+
+function Linkedin({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <circle cx="5" cy="5" r="2" />
+      <path d="M3.5 9h3v12h-3zM10 9h3v1.5a4 4 0 0 1 7.5 2V21h-3v-7a2.25 2.25 0 0 0-4.5 0v7h-3z" />
+    </svg>
+  );
+}
+
+function Instagram({ size = 16 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      aria-hidden
+    >
+      <rect x="3" y="3" width="18" height="18" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.5" cy="6.5" r=".75" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function Youtube({ size = 16 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <rect x="2" y="5" width="20" height="14" rx="4" />
+      <path d="m10 9 5 3-5 3z" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
 
 /** X (Twitter) logo — lucide doesn't ship a monogram X icon. */
 function XIcon({ size = 16 }: { size?: number }) {

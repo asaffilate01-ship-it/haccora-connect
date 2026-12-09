@@ -42,3 +42,19 @@ test("the start response returns the same evidence object dispatched for the run
   assert.match(bridge, /context:\{jurisdiction:COUNTRY_CODE,locale:LOCALE,evidence:ev\}/);
   assert.match(bridge, /runId,status,inputEvidence:ev,reviewRequired:true/);
 });
+
+test("training expiry details are additive, paired and never inferred from missing data", () => {
+  const older = inputSnapshot.parse(valid);
+  assert.equal(older.trainingExpired, undefined);
+  assert.equal(older.trainingMissingExpiry, undefined);
+  const current = { ...valid, trainingExpired: 0, trainingMissingExpiry: 3 };
+  assert.deepEqual(inputSnapshot.parse(current), current);
+  for (const patch of [
+    { trainingExpired: 1 },
+    { trainingMissingExpiry: 2 },
+    { trainingExpired: null, trainingMissingExpiry: 2 },
+    { trainingExpired: 1, trainingMissingExpiry: -1 },
+  ]) {
+    assert.equal(inputSnapshot.safeParse({ ...valid, ...patch }).success, false);
+  }
+});

@@ -36,7 +36,9 @@ test("the protected endpoint returns status only and preserves the evidence cave
 });
 
 test("release convergence uses the current TanStack input validator API", () => {
-  assert.match(fsaProspects, /\.inputValidator\(/);
+  assert.match(fsaProspects, /\.validator\(/);
+  assert.match(fsaProspects, /\.middleware\(\[requireSupabaseAuth\]\)/);
+  assert.match(fsaProspects, /\.parse\(data\)/);
 });
 
 test("CI and release readiness execute the provider shape tests", () => {
