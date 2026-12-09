@@ -222,9 +222,20 @@ function TrainingWorkspace() {
       <View style={styles.form}>
         <Text style={styles.formTitle}>Practise before recording</Text>
         <Text style={styles.intro}>
-          Open the full Haccora demo with fictional businesses and real workflows. Demo records
-          never change your real training or certificate evidence.
+          Practise guided exercises using fictional records and a private access code, or check the
+          separate full application demo. Practice records never change your real training evidence.
         </Text>
+        <Pressable
+          accessibilityRole="link"
+          style={styles.primary}
+          onPress={() => {
+            void Linking.openURL("https://haccora.co.uk/practice").catch(() =>
+              Alert.alert("Practice portal unavailable", "Open haccora.co.uk/practice in a browser."),
+            );
+          }}
+        >
+          <Text style={styles.primaryText}>Open guided practice</Text>
+        </Pressable>
         <Pressable
           accessibilityRole="link"
           style={styles.primary}
@@ -237,7 +248,7 @@ function TrainingWorkspace() {
             );
           }}
         >
-          <Text style={styles.primaryText}>Open full application demo</Text>
+          <Text style={styles.primaryText}>Check full demo availability</Text>
         </Pressable>
       </View>
       {status === "error" && (
