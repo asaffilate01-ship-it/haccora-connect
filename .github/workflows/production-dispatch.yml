@@ -18,13 +18,32 @@ jobs:
       CRON_SECRET: ${{ secrets.CRON_SECRET }}
     steps:
       - name: Require protected production scheduler configuration
+        shell: bash
         run: |
-          test -n "$SUPABASE_URL" || { echo "::error::Set the SUPABASE_URL repository variable."; exit 1; }
-          test -n "$CRON_SECRET" || { echo "::error::Set the CRON_SECRET repository secret."; exit 1; }
-          case "$SUPABASE_URL" in
-            https://*.supabase.co) ;;
-            *) echo "::error::SUPABASE_URL must be an HTTPS Supabase project origin."; exit 1 ;;
-          esac
+          set -euo pipefail
+          invalid=0
+          if [ "${GITHUB_REF:-}" != "refs/heads/main" ]; then
+            echo "::error::Production scheduled dispatch must run from main."
+            invalid=1
+          fi
+          if [ -z "$SUPABASE_URL" ]; then
+            echo "::error::Set the SUPABASE_URL repository variable."
+            invalid=1
+          elif [ "$SUPABASE_URL" != "https://dbjbhemmtdkzulsxfvmi.supabase.co" ]; then
+            echo "::error::SUPABASE_URL must identify the exact authorised Haccora UK production origin."
+            invalid=1
+          fi
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::Set the CRON_SECRET repository secret."
+            invalid=1
+          elif [ "${#CRON_SECRET}" -lt 32 ]; then
+            echo "::error::CRON_SECRET must contain at least 32 characters."
+            invalid=1
+          fi
+          if [ "$invalid" -ne 0 ]; then
+            exit 1
+          fi
+          echo "Authorised production scheduler configuration is present; dispatch acceptance is still required."
 
   core-dispatchers:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '*/5 * * * *' }}
