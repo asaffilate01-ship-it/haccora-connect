@@ -372,9 +372,10 @@ progress {
 }
 .qr-label img {
   display: block;
-  width: min(180px, 100%);
+  width: min(224px, 100%);
   height: auto;
   aspect-ratio: 1;
+  image-rendering: pixelated;
 }
 #asset-token {
   font-family: monospace;

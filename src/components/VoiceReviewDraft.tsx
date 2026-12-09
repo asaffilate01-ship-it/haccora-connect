@@ -73,7 +73,9 @@ export function VoiceReviewDraft({ onApply }: { onApply: (text: string) => void 
     const browser = window as VoiceWindow;
     const Recognition = browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
     if (!window.isSecureContext || !Recognition) {
-      setMessage("On-device voice input is unavailable. Type or use your device keyboard dictation.");
+      setMessage(
+        "On-device voice input is unavailable. Type or use your device keyboard dictation.",
+      );
       return;
     }
     try {
@@ -112,7 +114,9 @@ export function VoiceReviewDraft({ onApply }: { onApply: (text: string) => void 
         release(true);
         setPhase("idle");
         setTranscript("");
-        setMessage("Private recognition failed. Check microphone access and your UK English language pack, or type instead.");
+        setMessage(
+          "Private recognition failed. Check microphone access and your UK English language pack, or type instead.",
+        );
       };
       current.onend = () => {
         if (recognition.current !== current) return;

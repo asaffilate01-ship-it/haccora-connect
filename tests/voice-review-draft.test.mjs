@@ -5,7 +5,10 @@ import { finalVoiceDraft } from "../src/lib/voice-review-draft.ts";
 
 test("voice questions use only final results and preserve the draft limit", () => {
   const result = (text, isFinal = true) => ({ isFinal, 0: { transcript: text } });
-  assert.equal(finalVoiceDraft([result(" review  training "), result("unfinished", false)]), "review training");
+  assert.equal(
+    finalVoiceDraft([result(" review  training "), result("unfinished", false)]),
+    "review training",
+  );
   assert.equal(finalVoiceDraft([result("review"), result("certificates")]), "review certificates");
   assert.equal(finalVoiceDraft([result("unfinished", false)]), "");
   assert.equal(finalVoiceDraft([result("a".repeat(3001))]), null);
@@ -14,9 +17,17 @@ test("voice questions use only final results and preserve the draft limit", () =
 });
 
 test("voice drafts require an explicit local-only start and never dispatch a review", async () => {
-  const component = await readFile(new URL("../src/components/VoiceReviewDraft.tsx", import.meta.url), "utf8");
-  const route = await readFile(new URL("../src/routes/app.ai-assistant.tsx", import.meta.url), "utf8");
-  assert.ok(component.indexOf('current.processLocally = true') < component.indexOf('current.start()'));
+  const component = await readFile(
+    new URL("../src/components/VoiceReviewDraft.tsx", import.meta.url),
+    "utf8",
+  );
+  const route = await readFile(
+    new URL("../src/routes/app.ai-assistant.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.ok(
+    component.indexOf("current.processLocally = true") < component.indexOf("current.start()"),
+  );
   assert.match(component, /if \(!\("processLocally" in current\)\)/);
   assert.match(component, /if \(current\.processLocally !== true\)/);
   assert.match(component, /current\.interimResults = false/);
@@ -26,5 +37,8 @@ test("voice drafts require an explicit local-only start and never dispatch a rev
   assert.match(component, /recognition\.current !== current/);
   assert.match(component, /onApply\(transcript\)/);
   assert.doesNotMatch(component, /fetch\(|functions\.invoke|MediaRecorder|localStorage/);
-  assert.match(route, /<VoiceReviewDraft[\s\S]*?setQuestion\(text\);[\s\S]*?setConfirmed\(false\);/);
+  assert.match(
+    route,
+    /<VoiceReviewDraft[\s\S]*?setQuestion\(text\);[\s\S]*?setConfirmed\(false\);/,
+  );
 });

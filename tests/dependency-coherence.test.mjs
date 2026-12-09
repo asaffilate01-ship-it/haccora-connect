@@ -48,3 +48,20 @@ test("ESLint and its JavaScript config use the same major version", () => {
     "Upgrade ESLint and @eslint/js as a compatible toolchain",
   );
 });
+
+test("Expo SDK 58 and later resolve their exact Metro family together", () => {
+  const sdk = Number(locked(native, "expo").version.split(".")[0]);
+  if (sdk < 58) return;
+  const expected = locked(native, "@expo/metro").dependencies ?? {};
+  const metro = Object.entries(expected).filter(
+    ([name, version]) => /^metro(?:-|$)/.test(name) && /^\d+\.\d+\.\d+$/.test(version),
+  );
+  assert.ok(metro.length > 0, "Expo must declare its Metro package family");
+  for (const [name, version] of metro) {
+    const resolved =
+      native.packages[`node_modules/@expo/metro/node_modules/${name}`] ??
+      native.packages[`node_modules/@expo/node_modules/${name}`] ??
+      native.packages[`node_modules/${name}`];
+    assert.equal(resolved?.version, version, `Expo Metro dependency mismatch: ${name}`);
+  }
+});

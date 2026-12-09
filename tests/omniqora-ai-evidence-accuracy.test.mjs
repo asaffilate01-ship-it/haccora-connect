@@ -39,7 +39,7 @@ function fakeDatabase(results = {}) {
           ).then(resolve, reject);
         },
       };
-      for (const method of ["select", "eq", "neq", "gte", "lt", "lte", "in"]) {
+      for (const method of ["select", "eq", "neq", "gte", "lt", "lte", "in", "is"]) {
         query[method] = (...args) => {
           calls.push([table, method, ...args]);
           return query;
@@ -71,12 +71,16 @@ test("AI evidence uses exact confirmed UK calendar counts and current statuses",
   assert.ok(has(["temperature_logs", "in", "status", ["out_of_range", "alert"]]));
   assert.ok(has(["site_safe_methods", "eq", "status", "active"]));
   assert.ok(has(["training_records", "lte", "certificate_valid_to", "2026-04-28"]));
+  assert.ok(has(["training_records", "lt", "certificate_valid_to", "2026-03-29"]));
+  assert.ok(has(["training_records", "is", "certificate_valid_to", null]));
+  assert.equal(result.trainingExpired, 4);
+  assert.equal(result.trainingMissingExpiry, 4);
   assert.equal(
     db.calls.filter(
       ([, method, field, value]) =>
         method === "eq" && field === "organization_id" && value === "synthetic-organisation",
     ).length,
-    6,
+    8,
   );
 });
 
@@ -95,12 +99,14 @@ test("missing, errored or invalid counts stay unknown instead of becoming zero",
     new Date("2026-11-27T12:00:00Z"),
   );
   assert.equal(result.complete, false);
-  assert.equal(result.unavailableEvidence.length, 5);
+  assert.equal(result.unavailableEvidence.length, 7);
   assert.equal(result.openChecks, null);
   assert.equal(result.openCorrectiveActions, null);
   assert.equal(result.temperatureExceptions7d, null);
   assert.equal(result.openIncidents, null);
   assert.equal(result.trainingDue30d, null);
+  assert.equal(result.trainingExpired, null);
+  assert.equal(result.trainingMissingExpiry, null);
   assert.equal(result.adoptedSafeMethods, 0);
 });
 
