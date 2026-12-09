@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+const web = JSON.parse(await readFile(new URL("../package-lock.json", import.meta.url), "utf8"));
+const native = JSON.parse(
+  await readFile(new URL("../mobile/package-lock.json", import.meta.url), "utf8"),
+);
+
+function locked(lock, name) {
+  const value = lock.packages[`node_modules/${name}`];
+  assert.ok(value?.version, `Missing locked dependency: ${name}`);
+  return value;
+}
+
+test("TanStack Start and root router satisfy the framework's exact router pin", () => {
+  const expected = locked(web, "@tanstack/react-start").dependencies?.["@tanstack/react-router"];
+  const router = locked(web, "@tanstack/react-router").version;
+  if (/^\d+\.\d+\.\d+$/.test(expected ?? "")) {
+    assert.equal(router, expected, "Upgrade TanStack Start and Router together");
+  }
+});
+
+test("native React and React DOM are kept on the same renderer version", () => {
+  assert.equal(
+    locked(native, "react").version,
+    locked(native, "react-dom").version,
+    "Upgrade native React and React DOM together; verify the React Native renderer on devices",
+  );
+});
+
+test("the current Expo runtime does not mix independently upgraded SDK modules", () => {
+  const sdk = locked(native, "expo").version.split(".")[0];
+  if (Number(sdk) < 57) return;
+  for (const name of ["expo-crypto", "expo-secure-store"]) {
+    assert.equal(
+      locked(native, name).version.split(".")[0],
+      sdk,
+      `Check ${name} against the installed Expo SDK before upgrading`,
+    );
+  }
+});
+
+test("ESLint and its JavaScript config use the same major version", () => {
+  assert.equal(
+    locked(web, "eslint").version.split(".")[0],
+    locked(web, "@eslint/js").version.split(".")[0],
+    "Upgrade ESLint and @eslint/js as a compatible toolchain",
+  );
+});
