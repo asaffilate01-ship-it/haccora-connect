@@ -685,7 +685,9 @@ function WorkspaceAssistant({
                     ].map(([label, value]) => (
                       <div key={label} className="rounded-lg bg-muted/30 p-3">
                         <dt className="text-xs text-muted-foreground">{label}</dt>
-                        <dd className="mt-1 font-semibold tabular-nums">{value ?? "Not supplied"}</dd>
+                        <dd className="mt-1 font-semibold tabular-nums">
+                          {value ?? "Not supplied"}
+                        </dd>
                       </div>
                     ))}
                   </dl>
