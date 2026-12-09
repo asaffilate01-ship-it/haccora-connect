@@ -39,6 +39,36 @@ export const aiReviewPresets = [
 
 export type AiReviewKind = (typeof aiReviewPresets)[number]["kind"];
 
+export const aiReviewEntries = {
+  inspection: {
+    kind: "inspection_readiness",
+    label: "Inspection preparation",
+    question:
+      "Use the available organisation evidence summary to draft a prioritised inspection preparation checklist. Identify unknowns and direct the reviewer to the source registers.",
+  },
+  training: {
+    kind: "corrective_action_review",
+    label: "Training evidence review",
+    question:
+      "Review the supplied training evidence counts and identify renewal or verification follow-up. If past expiry, missing dates or verification details are not supplied, mark them unknown and request a human register review.",
+  },
+  incident: {
+    kind: "corrective_action_review",
+    label: "Incident follow-up",
+    question:
+      "Review the supplied incident and corrective-action counts. Suggest a human follow-up checklist without inferring the facts, severity, root cause or closure of individual incidents.",
+  },
+} as const satisfies Record<string, { kind: AiReviewKind; label: string; question: string }>;
+
+export type AiReviewEntry = keyof typeof aiReviewEntries;
+
+/** Only fixed workflow identifiers may select a draft; never copy arbitrary URL text. */
+export function parseAiReviewEntry(value: unknown): AiReviewEntry | undefined {
+  return typeof value === "string" && Object.hasOwn(aiReviewEntries, value)
+    ? (value as AiReviewEntry)
+    : undefined;
+}
+
 export function reviewQuestionValid(question: string) {
   const length = question.trim().length;
   return length >= 10 && length <= 3000;

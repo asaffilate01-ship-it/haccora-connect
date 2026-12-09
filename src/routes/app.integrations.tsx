@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { getPublicSupabaseConfig } from "@/integrations/supabase/config";
 import { useAuth } from "@/lib/auth";
+import { dishbeeDeliveryLabel, validateDishbeeMappings } from "@/lib/dishbee-connection";
 
 export const Route = createFileRoute("/app/integrations")({ component: IntegrationsPage });
 
@@ -82,6 +83,7 @@ function IntegrationWorkspace() {
   const [dishbeeMappings, setDishbeeMappings] = useState<Record<string, string>>({});
   const [dishbeeSecret, setDishbeeSecret] = useState<string | null>(null);
   const [dishbeeBusy, setDishbeeBusy] = useState(false);
+  const dishbeeAction = useRef(false);
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [dokuveraLabel, setDokuveraLabel] = useState("");
@@ -261,7 +263,7 @@ function IntegrationWorkspace() {
   };
 
   const configureDishbeeRuntime = async () => {
-    if (loading || loadError || dishbeeBusy) return;
+    if (loading || loadError || dishbeeBusy || dishbeeAction.current) return;
     if (!user?.organizationId || user.role !== "owner") {
       toast.error("Only the organisation owner can connect Dishbee.");
       return;
@@ -274,48 +276,56 @@ function IntegrationWorkspace() {
       toast.error("Enter the Dishbee tenant UUID.");
       return;
     }
-    const mapped = locations.flatMap((location) => {
-      const dishbeeLocationId = (dishbeeMappings[location.id] ?? "").trim();
-      return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-        dishbeeLocationId,
-      )
-        ? [{ dishbeeLocationId, haccoraLocationId: location.id, active: true }]
-        : [];
-    });
-    if (!mapped.length) {
-      toast.error("Map at least one Haccora premises to a Dishbee location UUID.");
+    const validation = validateDishbeeMappings(locations, dishbeeMappings);
+    if (!validation.ok) {
+      toast.error(validation.message);
       return;
     }
-    const bytes = crypto.getRandomValues(new Uint8Array(32));
-    const rawToken =
-      "hcr_" +
-      Array.from(bytes)
+    if (
+      dishbeeRuntime?.connectionId &&
+      !confirm(
+        "Rotate the existing token? Dishbee must be updated immediately to restore delivery.",
+      )
+    ) {
+      return;
+    }
+    dishbeeAction.current = true;
+    setDishbeeBusy(true);
+    try {
+      const bytes = crypto.getRandomValues(new Uint8Array(32));
+      const rawToken =
+        "hcr_" +
+        Array.from(bytes)
+          .map((byte) => byte.toString(16).padStart(2, "0"))
+          .join("");
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawToken));
+      const tokenHash = Array.from(new Uint8Array(digest))
         .map((byte) => byte.toString(16).padStart(2, "0"))
         .join("");
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawToken));
-    const tokenHash = Array.from(new Uint8Array(digest))
-      .map((byte) => byte.toString(16).padStart(2, "0"))
-      .join("");
-    setDishbeeBusy(true);
-    const { error } = await (supabase as any).rpc("configure_my_dishbee_runtime", {
-      p_organization: user.organizationId,
-      p_dishbee_tenant: dishbeeTenantId.trim(),
-      p_token_hash: tokenHash,
-      p_locations: mapped,
-      p_status: "live",
-    });
-    setDishbeeBusy(false);
-    if (error) {
-      toast.error(
-        error.message?.includes("MFA")
-          ? "Complete MFA, then reconnect Dishbee."
-          : (error.message ?? "Dishbee could not be connected."),
-      );
-      return;
+      const { error } = await (supabase as any).rpc("configure_my_dishbee_runtime", {
+        p_organization: user.organizationId,
+        p_dishbee_tenant: dishbeeTenantId.trim(),
+        p_token_hash: tokenHash,
+        p_locations: validation.mappings,
+        p_status: "live",
+      });
+      if (error) {
+        toast.error(
+          error.message?.includes("MFA")
+            ? "Complete MFA, then reconnect Dishbee."
+            : "Dishbee setup could not be confirmed. Refresh before retrying.",
+        );
+        return;
+      }
+      setDishbeeSecret(rawToken);
+      toast.success("Dishbee configured. Save the token in Dishbee and verify event delivery.");
+      await load();
+    } catch {
+      toast.error("Dishbee setup could not be confirmed. Refresh before retrying.");
+    } finally {
+      dishbeeAction.current = false;
+      setDishbeeBusy(false);
     }
-    setDishbeeSecret(rawToken);
-    toast.success("Dishbee runtime connected. Copy the token into Dishbee landlord setup now.");
-    void load();
   };
   if (loading || loadError) {
     return (
@@ -362,12 +372,12 @@ function IntegrationWorkspace() {
             <span
               className={
                 "rounded-full px-3 py-1 text-[11px] font-black uppercase " +
-                (dishbeeRuntime?.status === "live"
-                  ? "bg-emerald-100 text-emerald-900"
+                (dishbeeRuntime?.status === "live" && !dishbeeRuntime.lastError
+                  ? "bg-secondary text-foreground"
                   : "bg-amber-100 text-amber-900")
               }
             >
-              {dishbeeRuntime?.status === "live" ? "Configured" : "Owner setup"}
+              {dishbeeDeliveryLabel(dishbeeRuntime)}
             </span>
           </div>
         </div>
@@ -432,18 +442,23 @@ function IntegrationWorkspace() {
               <div className="text-xs font-black uppercase tracking-wider text-muted-foreground">
                 Runtime health
               </div>
-              <div className="mt-2 text-sm font-bold">
-                {dishbeeRuntime?.status ?? "Not connected"}
-              </div>
+              <div className="mt-2 text-sm font-bold">{dishbeeDeliveryLabel(dishbeeRuntime)}</div>
               <p className="mt-1 text-xs text-muted-foreground">
                 Last event:{" "}
                 {dishbeeRuntime?.lastEventAt
-                  ? new Date(dishbeeRuntime.lastEventAt).toLocaleString("en-GB")
+                  ? new Date(dishbeeRuntime.lastEventAt).toLocaleString("en-GB", {
+                      timeZone: "Europe/London",
+                    })
                   : "none yet"}
               </p>
               {dishbeeRuntime?.lastError && (
-                <p className="mt-2 text-xs text-destructive">{dishbeeRuntime.lastError}</p>
+                <p className="mt-2 text-xs text-destructive">
+                  Review the delivery issue in Dishbee before relying on synced evidence.
+                </p>
               )}
+              <p className="mt-2 text-xs text-muted-foreground">
+                A saved connection alone does not prove that events are reaching this premises.
+              </p>
             </div>
             {dishbeeSecret && (
               <div
