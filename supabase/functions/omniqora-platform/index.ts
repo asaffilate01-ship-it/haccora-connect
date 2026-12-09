@@ -41,15 +41,17 @@ async function evidence(db:any,org:string,scope:"actor_visible_organization"|"co
    return !r.error&&typeof r.count==="number"&&Number.isSafeInteger(r.count)&&r.count>=0?r.count:null;
   }catch{return null;}
  };
- const [a,b,c,d,e,f]=await Promise.all([
+ const [a,b,c,d,e,f,g,h]=await Promise.all([
   count("checks",q=>q.neq("status","completed").gte("created_at",day.start).lt("created_at",day.end)),
   count("corrective_actions",q=>q.in("status",["open","in_progress"])),
   count("temperature_logs",q=>q.in("status",["out_of_range","alert"]).gte("logged_at",week.start).lt("logged_at",week.end)),
   count("incidents",q=>q.neq("status","closed")),
   count("training_records",q=>q.gte("certificate_valid_to",today).lte("certificate_valid_to",thirty)),
   count("site_safe_methods",q=>q.eq("status","active")),
+  count("training_records",q=>q.lt("certificate_valid_to",today)),
+  count("training_records",q=>q.is("certificate_valid_to",null)),
  ]);
- const counts={openChecks:a,openCorrectiveActions:b,temperatureExceptions7d:c,openIncidents:d,trainingDue30d:e,adoptedSafeMethods:f};
+ const counts={openChecks:a,openCorrectiveActions:b,temperatureExceptions7d:c,openIncidents:d,trainingDue30d:e,adoptedSafeMethods:f,trainingExpired:g,trainingMissingExpiry:h};
  const unavailableEvidence=Object.entries(counts).filter(([,value])=>value===null).map(([key])=>key);
  return {generatedAt:now.toISOString(),jurisdiction:COUNTRY_CODE,locale:LOCALE,timezone:TIMEZONE,scope,calendarDate:today,temperatureWindow:{from:week.from,to:week.to},complete:unavailableEvidence.length===0,unavailableEvidence,...counts};
 }
@@ -165,7 +167,7 @@ Deno.serve(async r=>{const early=preflight(r)??requirePost(r);if(early)return ea
    const unresolved=project(open,true),recent=project(closed,false);
    return json(r,{ok:true,organizationId:a.organizationId,requestedBy:a.user.id,unresolvedCount:open.count,recentCount:closed.count,unresolved,recent,scope:"actor_visible_organization"});
  }
- if(i.action==="ai_start"){const x=await refresh(db,a.organizationId);if(!entitled(x.s,"haccora.ai-copilot"))return json(r,{error:"haccora_ai_not_entitled"},403);const ev=await evidence(a.client,a.organizationId,"actor_visible_organization");if(!ev.complete)return json(r,{error:"evidence_unavailable",reviewRequired:true},503);const out=await intelligence(x.connection,x.key,{operation:"run.start",tenantId:x.s.internalTenantId,productKey:"haccora",profile:"compliance",goal:`Haccora ${i.kind}: ${i.question}\nReturn evidence-grounded draft guidance only. Counts are limited to records visible under the authenticated actor’s access; zero is not proof of absence, and active safe methods are not verified compliance. Cite supplied source references, identify uncertainty, require human review for any compliance-impacting recommendation, and never certify legal compliance or a hygiene rating.`,maxSteps:8,inputVersion:"haccora-gb-v1",context:{jurisdiction:COUNTRY_CODE,locale:LOCALE,evidence:ev},sourceRefs:reviewSourceRefs});const runId=uuid.parse(out?.runId),status=aiRunStatus.parse(out?.status??"queued");const saved=await db.from("omniqora_ai_runs").insert({omniqora_run_id:runId,organization_id:a.organizationId,requested_by:a.user.id,request_kind:i.kind,status}).select("omniqora_run_id").single();if(saved.error||saved.data?.omniqora_run_id!==runId)throw saved.error??new Error("run_not_recorded");return json(r,{ok:true,runId,status,inputEvidence:ev,reviewRequired:true},202);}
+ if(i.action==="ai_start"){const x=await refresh(db,a.organizationId);if(!entitled(x.s,"haccora.ai-copilot"))return json(r,{error:"haccora_ai_not_entitled"},403);const ev=await evidence(a.client,a.organizationId,"actor_visible_organization");if(!ev.complete)return json(r,{error:"evidence_unavailable",reviewRequired:true},503);const out=await intelligence(x.connection,x.key,{operation:"run.start",tenantId:x.s.internalTenantId,productKey:"haccora",profile:"compliance",goal:`Haccora ${i.kind}: ${i.question}\nReturn evidence-grounded draft guidance only. Counts are limited to records visible under the authenticated actor’s access; zero is not proof of absence, and active safe methods are not verified compliance. Training records without an expiry date require human verification; they are not automatically expired, invalid or current. Cite supplied source references, identify uncertainty, require human review for any compliance-impacting recommendation, and never certify legal compliance or a hygiene rating.`,maxSteps:8,inputVersion:"haccora-gb-v1",context:{jurisdiction:COUNTRY_CODE,locale:LOCALE,evidence:ev},sourceRefs:reviewSourceRefs});const runId=uuid.parse(out?.runId),status=aiRunStatus.parse(out?.status??"queued");const saved=await db.from("omniqora_ai_runs").insert({omniqora_run_id:runId,organization_id:a.organizationId,requested_by:a.user.id,request_kind:i.kind,status}).select("omniqora_run_id").single();if(saved.error||saved.data?.omniqora_run_id!==runId)throw saved.error??new Error("run_not_recorded");return json(r,{ok:true,runId,status,inputEvidence:ev,reviewRequired:true},202);}
  const local=await db.from("omniqora_ai_runs").select("omniqora_run_id,status,completed_at").eq("omniqora_run_id",i.runId).eq("organization_id",a.organizationId).eq("requested_by",a.user.id).maybeSingle();
  if(local.error)throw local.error;
  if(!local.data)return json(r,{error:"run_not_found"},404);
