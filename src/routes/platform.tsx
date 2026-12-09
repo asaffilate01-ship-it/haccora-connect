@@ -793,8 +793,8 @@ function PlatformOperations() {
               </div>
               <p className="mt-2 text-sm text-muted-foreground">
                 These checks confirm the deployed Data API shape without reading customer records.
-                Function signatures, database policies, permissions and end-to-end workflows still require
-                separate catalogue and operational verification.
+                Function signatures, database policies, permissions and end-to-end workflows still
+                require separate catalogue and operational verification.
               </p>
               <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                 {readiness?.schema?.items.map((item) => (
