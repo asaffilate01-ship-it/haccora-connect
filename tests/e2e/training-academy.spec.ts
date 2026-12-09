@@ -279,7 +279,7 @@ test("asset QR image decodes and produces linked history on each viewport", asyn
   await page.locator("#asset-qr").evaluate(async (image: HTMLImageElement) => {
     await image.decode();
   });
-  const image = await page.locator("#asset-qr").screenshot();
+  const image = await page.locator("#asset-qr").screenshot({ scale: "css" });
   await page
     .locator("#qr-image")
     .setInputFiles({ name: "training-label.png", mimeType: "image/png", buffer: image });

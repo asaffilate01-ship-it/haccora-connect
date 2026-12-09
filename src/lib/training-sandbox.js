@@ -970,22 +970,67 @@
   byId("camera-start").addEventListener("click", () => void startScanner());
   byId("camera-stop").addEventListener("click", stopScanner);
   window.addEventListener("pagehide", stopScanner);
+  async function decodeQrImage(reader, url) {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const width = image.naturalWidth;
+    const height = image.naturalHeight;
+    if (!width || !height || width * height > 24000000) {
+      throw new Error("Unsupported QR image dimensions");
+    }
+    // Normalise the uploaded image locally. A white quiet zone and integer upscaling
+    // preserve small QR modules when a label was captured on a high-DPI phone.
+    const baseScale = Math.min(1, 2400 / Math.max(width, height));
+    const scales = [
+      baseScale,
+      Math.min(2, Math.max(1, 640 / Math.min(width, height)), 2400 / Math.max(width, height)),
+    ];
+    for (const scale of new Set(scales)) {
+      const w = Math.max(1, Math.round(width * scale));
+      const h = Math.max(1, Math.round(height * scale));
+      const padding = Math.max(16, Math.round(Math.min(w, h) / 12));
+      const canvas = document.createElement("canvas");
+      canvas.width = w + 2 * padding;
+      canvas.height = h + 2 * padding;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx) throw new Error("QR image processing unavailable");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingEnabled = scale < 1;
+      ctx.drawImage(image, padding, padding, w, h);
+      try {
+        return reader.decodeFromCanvas(canvas);
+      } catch {
+        // Try the alternate scale before asking the user for a clearer label.
+      } finally {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+    }
+    throw new Error("QR image could not be decoded");
+  }
   byId("qr-image").addEventListener("change", async () => {
     const file = byId("qr-image").files?.[0];
     byId("qr-image").value = "";
     if (!file) return;
     if (file.size > 5000000 || busy || !data) return message("Choose a QR image under 5 MB.");
+    stopScanner();
+    const generation = scanGeneration;
     const scope = assetScope();
     const revision = data.revision;
+    const current = () =>
+      generation === scanGeneration && data && assetScope() === scope && data.revision === revision;
     const url = URL.createObjectURL(file);
+    message("Reading QR image locally…");
     try {
       const library = await decoder();
+      if (!current()) return;
       const reader = new library.BrowserQRCodeReader();
-      const result = await reader.decodeFromImageUrl(url);
-      if (data && assetScope() === scope && data.revision === revision)
-        await logScan(result.getText(), "image");
+      const result = await decodeQrImage(reader, url);
+      if (current()) await logScan(result.getText(), "image");
     } catch {
-      message("QR image could not be decoded. Try a clearer label or enter its code.");
+      if (current()) message("QR image could not be decoded. Try a clearer label or enter its code.");
     } finally {
       URL.revokeObjectURL(url);
     }
