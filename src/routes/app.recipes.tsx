@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { can } from "@/lib/permissions";
@@ -57,9 +57,15 @@ function RecipesPage() {
   const [page, setPage] = useState(0);
   const generation = useRef(0);
   const removing = useRef<string | null>(null);
-  const identity = `${user?.id ?? ""}:${user?.organizationId ?? ""}`;
+  const identity = `${user?.id ?? ""}:${user?.organizationId ?? ""}:${user?.locationId ?? ""}:${user?.role ?? ""}`;
   const currentIdentity = useRef(identity);
-  currentIdentity.current = identity;
+  useLayoutEffect(() => {
+    currentIdentity.current = identity;
+    return () => {
+      currentIdentity.current = "";
+      generation.current += 1;
+    };
+  }, [identity]);
   const [loadedIdentity, setLoadedIdentity] = useState("");
   const organizationId = user?.organizationId;
 
@@ -324,9 +330,8 @@ function RecipeForm({
   const [price, setPrice] = useState("");
   const [allergens, setAllergens] = useState<AllergenKey[]>([]);
   const { user: workspaceUser } = useAuth();
-  const formIdentity = `${workspaceUser?.id ?? ""}:${workspaceUser?.organizationId ?? ""}`;
+  const formIdentity = `${workspaceUser?.id ?? ""}:${workspaceUser?.organizationId ?? ""}:${workspaceUser?.locationId ?? ""}:${workspaceUser?.role ?? ""}`;
   const activeIdentity = useRef(formIdentity);
-  activeIdentity.current = formIdentity;
   const pending = useRef(false);
   const submissionId = useRef<string | null>(null);
   const [failure, setFailure] = useState<"values" | "save" | null>(null);
@@ -334,13 +339,14 @@ function RecipeForm({
     ? can(workspaceUser.role, "menu.editAllergens", workspaceUser.actionPermissions)
     : false;
   const permitted = useRef(allowed);
-  permitted.current = allowed;
-  useEffect(
-    () => () => {
+  useLayoutEffect(() => {
+    activeIdentity.current = formIdentity;
+    permitted.current = allowed;
+    return () => {
       activeIdentity.current = "";
-    },
-    [],
-  );
+      permitted.current = false;
+    };
+  }, [formIdentity, allowed]);
 
   const toggle = (a: AllergenKey) =>
     setAllergens((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]));

@@ -56,6 +56,8 @@ function harness({
     saving = false,
     deletes = 0;
   let user = { id: "staff", organizationId: "org", locationId: null, role: "manager" };
+  let layout = null;
+  let pendingLayout = null;
   const jsx = (type, props) => ({ type, props });
   const react = {
     useState: (v) => {
@@ -73,6 +75,9 @@ function harness({
       return refs[i] ?? (refs[i] = { current: v });
     },
     useCallback: (f) => f,
+    useLayoutEffect: (effect, deps) => {
+      pendingLayout = { effect, deps };
+    },
     useEffect: (f) => {
       if (initial) effects.push(f);
     },
@@ -148,6 +153,13 @@ function harness({
           onClose: () => {},
         })
       : mod.Route.component();
+    if (
+      pendingLayout &&
+      (!layout || pendingLayout.deps.some((value, index) => value !== layout.deps[index]))
+    ) {
+      layout?.cleanup?.();
+      layout = { deps: pendingLayout.deps, cleanup: pendingLayout.effect() };
+    }
     initial = false;
     return tree;
   };
@@ -256,6 +268,17 @@ test("account change during authentication prevents stale submission", async () 
   h.fill();
   const pending = h.submit();
   h.setUser({ id: "other", organizationId: "other-org", role: "manager" });
+  h.render();
+  await pending;
+  assert.equal(h.inserts.length, 0);
+  assert.equal(h.saved(), 0);
+});
+
+test("site changes during recipe authentication discard the previous site submission", async () => {
+  const h = harness();
+  h.fill();
+  const pending = h.submit();
+  h.setUser({ id: "staff", organizationId: "org", locationId: "other-site", role: "manager" });
   h.render();
   await pending;
   assert.equal(h.inserts.length, 0);

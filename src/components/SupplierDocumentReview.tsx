@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/haccora-client";
@@ -9,10 +9,18 @@ import { supplierDocumentFlags, type SupplierDocument } from "@/lib/supplier-doc
 export function SupplierDocumentReview() {
   const copy = enCopy;
   const { user } = useAuth();
-  const identity = `${user?.id}:${user?.organizationId}:${user?.locationId}`;
+  const organizationId = user?.organizationId;
+  const locationId = user?.locationId;
+  const identity = `${user?.id}:${organizationId}:${locationId}:${user?.role}`;
   const active = useRef(identity);
-  active.current = identity;
   const generation = useRef(0);
+  useLayoutEffect(() => {
+    active.current = identity;
+    return () => {
+      active.current = "";
+      generation.current += 1;
+    };
+  }, [identity]);
   const [rows, setRows] = useState<SupplierDocument[]>([]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
@@ -27,7 +35,6 @@ export function SupplierDocumentReview() {
     setError(false);
     setLoaded("");
     try {
-      const organizationId = user?.organizationId;
       if (!organizationId) throw Error("Workspace required");
       const isCurrent = () => version === generation.current && active.current === identity;
       const documents = await readEvidencePages<SupplierDocument>(
@@ -40,7 +47,7 @@ export function SupplierDocumentReview() {
             .eq("organization_id", organizationId)
             .eq("category", "supplier")
             .is("archived_at", null);
-          if (user.locationId) request = request.eq("location_id", user.locationId);
+          if (locationId) request = request.eq("location_id", locationId);
           return request.order("created_at", { ascending: false }).order("id").range(from, to);
         },
         (row) => row.id,
@@ -60,7 +67,7 @@ export function SupplierDocumentReview() {
     } finally {
       if (version === generation.current && active.current === identity) setLoading(false);
     }
-  }, [identity, user?.organizationId, user?.locationId]);
+  }, [identity, organizationId, locationId]);
   useEffect(() => {
     void load();
     return () => {

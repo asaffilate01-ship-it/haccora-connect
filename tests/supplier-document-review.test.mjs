@@ -86,6 +86,8 @@ function harness(respond = () => ({ data: [row], count: 1, error: null })) {
     j = 0,
     first = true,
     user = { id: "staff", organizationId: "org", locationId: "site" };
+  let layout = null;
+  let pendingLayout = null;
   const jsx = (type, props) => ({ type, props });
   const react = {
     useState: (v) => {
@@ -104,6 +106,9 @@ function harness(respond = () => ({ data: [row], count: 1, error: null })) {
     },
     useMemo: (f) => f(),
     useCallback: (f) => f,
+    useLayoutEffect: (effect, deps) => {
+      pendingLayout = { effect, deps };
+    },
     useEffect: (f) => {
       if (first) effects.push(f);
     },
@@ -146,6 +151,13 @@ function harness(respond = () => ({ data: [row], count: 1, error: null })) {
     i = 0;
     j = 0;
     const tree = mod.SupplierDocumentReview();
+    if (
+      pendingLayout &&
+      (!layout || pendingLayout.deps.some((value, index) => value !== layout.deps[index]))
+    ) {
+      layout?.cleanup?.();
+      layout = { deps: pendingLayout.deps, cleanup: pendingLayout.effect() };
+    }
     first = false;
     return tree;
   };

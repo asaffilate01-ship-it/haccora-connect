@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Check, Layers3, Loader2, Search, ShieldCheck } from "lucide-react";
 import {
   Dialog,
@@ -46,6 +46,12 @@ type ServiceRequest = {
 
 function BusinessServicesPage() {
   const { user } = useAuth();
+  if (user?.role !== "owner" || !user.organizationId) return null;
+  return <BusinessServicesWorkspace key={`${user.id}:${user.organizationId}:${user.role}`} />;
+}
+
+function BusinessServicesWorkspace() {
+  const { user } = useAuth();
   const { service } = Route.useSearch();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("All services");
@@ -61,9 +67,17 @@ function BusinessServicesPage() {
   const [busy, setBusy] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const requestInFlight = useRef(false);
-  const activeWorkspace = useRef(user?.organizationId);
-  activeWorkspace.current = user?.organizationId;
-  const canManage = user?.role === "owner" && !!user.organizationId;
+  const organizationId = user?.organizationId;
+  const activeWorkspace = useRef(organizationId);
+  const requestGeneration = useRef(0);
+  const canManage = user?.role === "owner" && !!organizationId;
+  useLayoutEffect(() => {
+    activeWorkspace.current = organizationId;
+    return () => {
+      activeWorkspace.current = undefined;
+      requestGeneration.current += 1;
+    };
+  }, [organizationId]);
 
   const openService = useCallback((item: BusinessService) => {
     setSelected(item);
@@ -74,34 +88,30 @@ function BusinessServicesPage() {
   }, []);
 
   useEffect(() => {
-    setRequests([]);
-    setSelected(null);
-    setMobileOpen(false);
-    setNotice("");
-  }, [user?.organizationId]);
-
-  useEffect(() => {
     const item = BUSINESS_SERVICES.find((entry) => entry.id === service);
     if (item && canManage) openService(item);
   }, [service, canManage, openService]);
 
   const loadRequests = useCallback(async () => {
-    const requestedWorkspace = user?.organizationId;
+    const requestedWorkspace = organizationId;
     if (!canManage || !requestedWorkspace) return;
+    const request = ++requestGeneration.current;
+    const current = () =>
+      activeWorkspace.current === requestedWorkspace && request === requestGeneration.current;
     setLoading(true);
     setReadError("");
     try {
       const { data, error } = await (supabase as any).rpc("get_my_business_service_requests");
-      if (activeWorkspace.current !== requestedWorkspace) return;
+      if (!current()) return;
       if (error) throw error;
       setRequests(data ?? []);
     } catch {
-      if (activeWorkspace.current === requestedWorkspace)
+      if (current())
         setReadError("We could not load your requests. Please retry or use the Support centre.");
     } finally {
-      if (activeWorkspace.current === requestedWorkspace) setLoading(false);
+      if (current()) setLoading(false);
     }
-  }, [canManage, user?.organizationId]);
+  }, [canManage, organizationId]);
 
   useEffect(() => {
     void loadRequests();
@@ -111,7 +121,16 @@ function BusinessServicesPage() {
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!canManage || !selected || !consent || requestInFlight.current) return;
+    const requestedWorkspace = organizationId;
+    if (
+      !canManage ||
+      !selected ||
+      !consent ||
+      requestInFlight.current ||
+      !requestedWorkspace ||
+      activeWorkspace.current !== requestedWorkspace
+    )
+      return;
     requestInFlight.current = true;
     setBusy(true);
     setSubmitError("");
@@ -123,6 +142,7 @@ function BusinessServicesPage() {
         p_contact_consent: consent,
         p_bundle_quote: bundle,
       });
+      if (activeWorkspace.current !== requestedWorkspace) return;
       if (error) throw error;
       setSelected(null);
       setNotice(
@@ -130,12 +150,13 @@ function BusinessServicesPage() {
       );
       await loadRequests();
     } catch {
-      setSubmitError(
-        "Your request could not be confirmed. Retry to check for an existing request, or contact the Support centre.",
-      );
+      if (activeWorkspace.current === requestedWorkspace)
+        setSubmitError(
+          "Your request could not be confirmed. Retry to check for an existing request, or contact the Support centre.",
+        );
     } finally {
       requestInFlight.current = false;
-      setBusy(false);
+      if (activeWorkspace.current === requestedWorkspace) setBusy(false);
     }
   };
 
