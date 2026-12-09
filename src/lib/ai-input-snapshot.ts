@@ -16,12 +16,15 @@ export const inputSnapshot = z
     temperatureExceptions7d: count,
     openIncidents: count,
     trainingDue30d: count,
+    trainingExpired: count.optional(),
+    trainingMissingExpiry: count.optional(),
     adoptedSafeMethods: count,
   })
   .refine(
     (snapshot) =>
       snapshot.temperatureWindow.from <= snapshot.temperatureWindow.to &&
-      snapshot.temperatureWindow.to === snapshot.calendarDate,
+      snapshot.temperatureWindow.to === snapshot.calendarDate &&
+      (snapshot.trainingExpired === undefined) === (snapshot.trainingMissingExpiry === undefined),
   );
 
 export type InputSnapshot = z.infer<typeof inputSnapshot>;

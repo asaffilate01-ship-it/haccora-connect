@@ -679,14 +679,22 @@ function WorkspaceAssistant({
                         "Training certificates expiring from the review date through day 30",
                         snapshot.trainingDue30d,
                       ],
+                      ["Training records with passed expiry dates", snapshot.trainingExpired],
+                      ["Training records without an expiry date", snapshot.trainingMissingExpiry],
                       ["Active site safe methods", snapshot.adoptedSafeMethods],
                     ].map(([label, value]) => (
                       <div key={label} className="rounded-lg bg-muted/30 p-3">
                         <dt className="text-xs text-muted-foreground">{label}</dt>
-                        <dd className="mt-1 font-semibold tabular-nums">{value}</dd>
+                        <dd className="mt-1 font-semibold tabular-nums">
+                          {value ?? "Not supplied"}
+                        </dd>
                       </div>
                     ))}
                   </dl>
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    A missing expiry date needs human verification. It does not establish whether a
+                    qualification is valid, expired or current.
+                  </p>
                 </details>
               ) : (
                 <p className="text-sm text-muted-foreground">
