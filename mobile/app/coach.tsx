@@ -320,6 +320,7 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
                 process.env.EXPO_PUBLIC_WEB_APP_URL || "https://app.haccora.co.uk",
               );
               if (url.protocol !== "https:" || url.username || url.password) throw Error();
+              url.searchParams.set("entry", "inspection");
               await Linking.openURL(url.href);
             } catch {
               Alert.alert(
@@ -330,8 +331,10 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
           }}
         >
           <View style={styles.copy}>
-            <Text style={styles.cardTitle}>Open AI evidence review</Text>
-            <Text style={styles.cardBody}>Continue in your signed-in web workspace.</Text>
+            <Text style={styles.cardTitle}>Prepare AI inspection review</Text>
+            <Text style={styles.cardBody}>
+              Open a suggested question in your signed-in web workspace.
+            </Text>
           </View>
         </Pressable>
       )}
