@@ -45,7 +45,7 @@ test("operational review cards use fixed drafts and preserve permission and evid
   assert.match(card, /user\.serviceStatus !== "active"/);
   assert.match(card, /\["owner", "manager", "chef"\]\.includes\(user\.role\)/);
   assert.match(card, /search=\{\{ entry \}\}/);
-  assert.match(card, /not individual records/);
+  assert.match(card, /not individual\s+records/);
   assert.match(card, /confirm before submitting/);
   assert.doesNotMatch(card, /functions\.invoke|fetch\(/);
   for (const [route, entry] of [
