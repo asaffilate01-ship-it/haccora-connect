@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AiReviewHistoryPanel } from "@/components/AiReviewHistoryPanel";
+import { VoiceReviewDraft } from "@/components/VoiceReviewDraft";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -581,6 +582,15 @@ function WorkspaceAssistant({
                 {question.length} / 3000 characters
               </span>
             </label>
+
+            {!formLocked && (
+              <VoiceReviewDraft
+                onApply={(text) => {
+                  setQuestion(text);
+                  setConfirmed(false);
+                }}
+              />
+            )}
 
             <label className="flex items-start gap-3 rounded-xl border border-border p-3 text-sm">
               <input
