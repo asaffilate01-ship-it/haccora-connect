@@ -466,9 +466,7 @@ if (/SET_WITH_EAS_INIT/.test(mobileApp)) {
 if (!mobileDynamicConfig.includes("process.env.EAS_PROJECT_ID")) {
   failures.push("Native dynamic configuration does not inject EAS_PROJECT_ID");
 }
-const mobileLock = JSON.parse(
-  await readFile(path.join(root, "mobile/package-lock.json"), "utf8"),
-);
+const mobileLock = JSON.parse(await readFile(path.join(root, "mobile/package-lock.json"), "utf8"));
 const expoSdk = mobileLock.packages?.["node_modules/expo"]?.version?.split(".")[0];
 const fileSystemSdk =
   mobileLock.packages?.["node_modules/expo-file-system"]?.version?.split(".")[0];
