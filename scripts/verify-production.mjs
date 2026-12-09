@@ -466,8 +466,18 @@ if (/SET_WITH_EAS_INIT/.test(mobileApp)) {
 if (!mobileDynamicConfig.includes("process.env.EAS_PROJECT_ID")) {
   failures.push("Native dynamic configuration does not inject EAS_PROJECT_ID");
 }
-if (mobilePackage.dependencies?.["expo-file-system"] !== "~57.0.1") {
-  failures.push("Native evidence upload must declare expo-file-system as a direct dependency");
+const mobileLock = JSON.parse(await readFile(path.join(root, "mobile/package-lock.json"), "utf8"));
+const expoSdk = mobileLock.packages?.["node_modules/expo"]?.version?.split(".")[0];
+const fileSystemSdk =
+  mobileLock.packages?.["node_modules/expo-file-system"]?.version?.split(".")[0];
+const directFileSystem = mobilePackage.dependencies?.["expo-file-system"];
+if (
+  !directFileSystem ||
+  mobileLock.packages?.[""]?.dependencies?.["expo-file-system"] !== directFileSystem ||
+  !expoSdk ||
+  fileSystemSdk !== expoSdk
+) {
+  failures.push("Native evidence upload requires a direct Expo SDK-aligned file-system dependency");
 }
 if (!mobilePackage.scripts?.["export:check"]?.includes("--platform all")) {
   failures.push("Native release verification must export iOS, Android and web bundles");
