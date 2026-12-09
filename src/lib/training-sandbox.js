@@ -1030,7 +1030,8 @@
       const result = await decodeQrImage(reader, url);
       if (current()) await logScan(result.getText(), "image");
     } catch {
-      if (current()) message("QR image could not be decoded. Try a clearer label or enter its code.");
+      if (current())
+        message("QR image could not be decoded. Try a clearer label or enter its code.");
     } finally {
       URL.revokeObjectURL(url);
     }
