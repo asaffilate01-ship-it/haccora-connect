@@ -1,6 +1,6 @@
 # Same-project UK training sandbox
 
-The canonical guided practice entry is `https://haccora.co.uk/practice`. It uses the existing Lovable deployment and its Supabase service connection, but only reads and writes dedicated training sandbox tables. The separate `/training` and `/demo` entries are reserved for the full application demo and fail closed until its independent backend is configured and activated. It does not use production authentication, customer records, platform operator grants, Stripe, external messaging, AI providers or production workflows.
+The canonical guided practice entry is `https://haccora.co.uk/practice`. It uses the existing Lovable deployment and its Supabase service connection, but only reads and writes dedicated training sandbox tables. The canonical `/training` and `/demo` entries serve the explicitly labelled simulated workspace when the independent full demo is not configured. `/full-demo` and the dedicated demo host still fail closed until that separate backend is activated. It does not use production authentication, customer records, platform operator grants, Stripe, external messaging, AI providers or production workflows.
 
 The practice workspace simulates eight role views and five business formats plus a separate franchise partner. Each browser session gets its own fictional state for one hour. The owner can create one additional business and first premises. Role switching, evidence logging, review outcomes, CSV export, reset and sign-out are wired to sandbox state. Inspector and platform auditor roles are read-only for records. The platform roles are simulations only. Practice modules are representative exercises, not the full operational feature set or live compliance certification.
 
@@ -8,7 +8,7 @@ The practice workspace simulates eight role views and five business formats plus
 
 Apply the additive migration `20261205160000_shared_training_sandbox.sql` through the approved database migration workflow. No default code is created. Generate a unique random code of at least 16 characters (prefer 32 random bytes encoded as hex). Hash it with SHA-256 locally. Using the protected database administrator, insert the lowercase hexadecimal digest into the singleton settings row with enabled=true. Rotate the generation UUID whenever rotating the code to invalidate old sessions. Never place the code in source, a VITE variable, URL or logs.
 
-Publish the verified main release to the existing Lovable project. Confirm the canonical /practice path serves the guided training entry rather than the production login. Lovable secondary domains may redirect to the primary domain, so link to /practice for guided exercises, not /login. Use /demo for the separate full application demo availability check. Test a private code, role and premises changes, saving evidence, a separate session, inspector read-only, the sixth business, CSV export, session expiry and sign-out. Verify the real customer application still uses its existing auth flow. Do not advertise this as live production functionality.
+Publish the verified main release to the existing Lovable project. Confirm the canonical /practice path serves the guided training entry rather than the production login. Lovable secondary domains may redirect to the primary domain, so link to /practice for guided exercises, not /login. Use /demo for the same-project interactive demonstration; /full-demo checks the independent full application. Test a private code, role and premises changes, saving evidence, a separate session, inspector read-only, the sixth business, CSV export, session expiry and sign-out. Verify the real customer application still uses its existing auth flow. Do not advertise this as live production functionality.
 
 ## Guided learning and linked exercises
 
@@ -27,3 +27,12 @@ The training equipment event accepts one photo or short video, with up to four a
 ## Traceability and mock recall
 
 Accept a fictional delivery in Goods in to create a stock receipt. In Batch traceability, choose the accepted delivery and save a trace. A manager can then select the traced delivery in Mock recalls, record the containment plan and resolve its linked corrective action. The original delivery, trace, recall and closure remain separately attributable. An inspector can review them without editing evidence. Rejected deliveries, duplicate traces, duplicate recalls and other premises' records are not selectable. Audit exports include linked source identifiers and batch quantities. No real recall, supplier message or inventory update is issued.
+
+## Consolidated private access
+
+The same-project interactive demonstration and guided practice share the same
+cohort code and isolated session, including when a visitor switches between the
+two routes. Both use the existing dedicated sandbox tables. The code never
+authenticates a real customer or creates a platform operator. No second project
+is required for these representative exercises. The separately configured
+full application, if enabled later, retains its own distinct credentials.

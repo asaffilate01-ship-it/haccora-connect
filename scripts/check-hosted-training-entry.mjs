@@ -63,6 +63,12 @@ export async function inspectHostedTraining({ releaseSha, request = fetch }) {
     practice.body.includes('id="login-form"');
   const redirectsToLogin = (response) =>
     [301, 302, 303, 307, 308].includes(response.status) && response.location === demo + "/login";
+  const sameProjectEntry = (response) =>
+    response.status === 200 &&
+    response.contentType.startsWith("text/html") &&
+    response.body.includes('id="login-form"') &&
+    response.body.includes('id="entry-kind"') &&
+    response.body.includes("simulated operational workspace");
   const fullRedirect = redirectsToLogin(entry);
   const aliasRedirect = redirectsToLogin(alias);
   const privateResponse = (response) =>
@@ -94,6 +100,15 @@ export async function inspectHostedTraining({ releaseSha, request = fetch }) {
     practiceEntry &&
     privateResponse(practice) &&
     practicePolicy;
+  const simulationVerified =
+    releaseMatches &&
+    [entry, alias].every(
+      (response) =>
+        response.release === releaseSha &&
+        sameProjectEntry(response) &&
+        privateResponse(response) &&
+        connectionPolicy(response)?.trim() === "connect-src 'self'",
+    );
   const fullEntryVerified =
     releaseMatches &&
     entry.release === releaseSha &&
@@ -119,6 +134,13 @@ export async function inspectHostedTraining({ releaseSha, request = fetch }) {
       noReferrer: practice.noReferrer === true,
       sameOriginConnectionPolicy: practicePolicy,
       entryVerified: practiceVerified,
+    },
+    sameProjectDemo: {
+      entryStatus: entry.status,
+      trainingAliasStatus: alias.status,
+      simulationEntry: sameProjectEntry(entry) && sameProjectEntry(alias),
+      privateEntryHeaders: privateResponse(entry) && privateResponse(alias),
+      entryVerified: simulationVerified,
     },
     fullDemo: {
       entryStatus: entry.status,

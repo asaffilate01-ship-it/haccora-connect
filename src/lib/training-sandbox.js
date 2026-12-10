@@ -1,6 +1,14 @@
 (() => {
   "use strict";
   const byId = (id) => document.getElementById(id);
+  const demoMode = ["/demo", "/demo/", "/training", "/training/"].includes(window.location.pathname);
+  if (demoMode) {
+    byId("workspace-brand").textContent = "Interactive demo · UK";
+    byId("entry-kind").textContent = "Private simulated demonstration";
+    byId("entry-title").textContent = "Explore the Haccora workspace.";
+    byId("open-workspace").textContent = "Open interactive demo";
+    byId("request-access").href = "https://haccora.co.uk/contact?access=demo";
+  }
   let data = null;
   let active = new URLSearchParams(window.location.search).get("lesson") ?? "";
   let busy = false;
