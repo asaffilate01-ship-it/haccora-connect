@@ -56,3 +56,18 @@ project first, check that exactly one row was returned, store the new code in th
 owner's password manager, set the protected hosted acceptance secret separately
 and complete the hosted acceptance check before distributing access. A zero-row
 result means no rotation; investigate rather than overriding the guard.
+
+## Owner dashboard: prepare a code
+
+After the code-preparation release is deployed, sign into the real application
+as a platform owner, complete MFA step-up, and open Sales & enquiries →
+Training access codes. This panel generates a **candidate** private code locally
+in the browser. It does not read existing codes, activate either portal or
+grant access. Use a trusted private device and save the code in a password
+manager before leaving the section; clear the preparation when finished.
+
+For practice, the panel produces only a digest-based SQL statement for the
+authorised Haccora database operator. For the full demo, it produces a separate
+code for the protected `training` environment's `DEMO_TRAINING_CODE` secret.
+Configure and verify the isolated backend first. Neither code is issued to a
+requester until the corresponding protected hosted acceptance passes.

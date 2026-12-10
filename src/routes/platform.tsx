@@ -36,6 +36,8 @@ import { homeFor, useAuth } from "@/lib/auth";
 import { PUBLIC_LAUNCH_READINESS } from "@/lib/public-config";
 import { commercialPlanName } from "@/lib/commercial-plans";
 import { classifyTrainingEnquiry } from "@/lib/training-access-request";
+import { TrainingCodePreparation } from "@/components/platform/TrainingCodePreparation";
+import { onDedicatedTrainingHost } from "@/lib/training-access";
 
 export const Route = createFileRoute("/platform")({
   head: () => ({
@@ -969,6 +971,22 @@ function PlatformOperations() {
               value={totalEvidence}
               detail="Last 30 days"
             />
+          </section>
+        )}
+
+        {activeSection === "sales" && owner && !onDedicatedTrainingHost() && (
+          <section className="surface p-5">
+            <div className="flex items-center gap-2">
+              <KeyRound size={20} />
+              <h2 className="font-display text-xl">Training access codes</h2>
+            </div>
+            {mfaLevel === "aal2" ? (
+              <TrainingCodePreparation />
+            ) : (
+              <p className="mt-3 text-sm text-muted-foreground">
+                Complete owner MFA step-up in Service health to prepare private access codes.
+              </p>
+            )}
           </section>
         )}
 
