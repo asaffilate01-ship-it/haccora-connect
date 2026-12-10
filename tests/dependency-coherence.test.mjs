@@ -71,8 +71,8 @@ test("native SVG selector dependencies include the December 2026 parser security
     "css-select": "7.0.0",
     "css-what": "8.1.0",
   })) {
-    const entries = Object.entries(native.packages).filter(([key]) =>
-      key.endsWith("/node_modules/" + name) || key === "node_modules/" + name,
+    const entries = Object.entries(native.packages).filter(
+      ([key]) => key.endsWith("/node_modules/" + name) || key === "node_modules/" + name,
     );
     assert.ok(entries.length > 0, name + " is missing");
     for (const [key, pkg] of entries) {
