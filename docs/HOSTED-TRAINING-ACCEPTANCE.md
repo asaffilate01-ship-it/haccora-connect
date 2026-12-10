@@ -16,3 +16,28 @@ regular CI contract test uses the real handler with an in-memory database.
 Browser, physical native-device, payment and provider acceptance remain separate
 release requirements. The check fails rather than claiming success when the
 private code, migration, canonical deployment or media storage is unavailable.
+
+## Public entry diagnostics
+
+Run **Hosted training entry diagnostics** to inspect the canonical /practice
+page, /demo redirect, demo login, isolation CSP and exact public release identity.
+The workflow uses only unauthenticated GET requests and records redacted status
+fields, not response bodies or backend addresses. A successful diagnostic job
+means the report was produced, not that either entry is ready. Read the
+entryVerified fields; privateAcceptanceVerified is always false in this report.
+The existing protected hosted training and full application acceptance workflows
+remain mandatory. This diagnostic does not create training users, provision a
+project, trigger live dispatch or activate the demo.
+
+## Standalone protected practice acceptance
+
+Once the exact main revision has been published, the **Protected hosted practice
+acceptance** workflow can exercise the canonical guided practice workspace
+without waiting for unrelated live billing/provider launch checks. It is manual,
+main-only and uses the protected production environment's existing private
+training code secret. It creates only fictional isolated practice sessions and
+logs out/reset-cleans its own records through the established sandbox API. It
+retains the redacted release-scoped acceptance artifact on success. No live
+customer authentication, provider dispatch or full demo provisioning occurs.
+The full production release workflow still retains its original acceptance step;
+this focused check does not replace production or native acceptance.
