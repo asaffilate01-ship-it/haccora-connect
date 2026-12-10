@@ -65,3 +65,18 @@ test("Expo SDK 58 and later resolve their exact Metro family together", () => {
     assert.equal(resolved?.version, version, `Expo Metro dependency mismatch: ${name}`);
   }
 });
+
+test("native SVG selector dependencies include the December 2026 parser security fixes", () => {
+  for (const [name, version] of Object.entries({
+    "css-select": "7.0.0",
+    "css-what": "8.1.0",
+  })) {
+    const entries = Object.entries(native.packages).filter(([key]) =>
+      key.endsWith("/node_modules/" + name) || key === "node_modules/" + name,
+    );
+    assert.ok(entries.length > 0, name + " is missing");
+    for (const [key, pkg] of entries) {
+      assert.equal(pkg.version, version, key + " has an unexpected selector dependency version");
+    }
+  }
+});
