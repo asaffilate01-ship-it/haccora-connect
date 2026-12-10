@@ -128,7 +128,9 @@ async function main() {
     JSON.stringify(result, null, 2) + "\n",
   );
   console.log(JSON.stringify(result, null, 2));
-  console.log("Entry diagnostics only. Private-code and persistent workflow acceptance remain separate.");
+  console.log(
+    "Entry diagnostics only. Private-code and persistent workflow acceptance remain separate.",
+  );
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
