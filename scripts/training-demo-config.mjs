@@ -3,6 +3,16 @@ import { requireDemoEnvironment } from "./demo-client-config.mjs";
 
 export const trainingScenarios = scenarios;
 export const trainingRoles = ["owner", "manager", "chef", "staff", "inspector"];
+export const HACCORA_UK_PRODUCTION_REF = "dbjbhemmtdkzulsxfvmi";
+
+export function validateTrainingTarget(url, productionRef) {
+  const match = /^https:\/\/([a-z0-9]{20})\.supabase\.co$/.exec(url ?? "");
+  return (
+    Boolean(match) &&
+    productionRef === HACCORA_UK_PRODUCTION_REF &&
+    match[1] !== HACCORA_UK_PRODUCTION_REF
+  );
+}
 
 export function trainingEnvironment() {
   const config = requireDemoEnvironment();
@@ -14,7 +24,8 @@ export function trainingEnvironment() {
     !match ||
     !ref ||
     !/^[a-z0-9]{20}$/.test(ref) ||
-    match[1] === ref
+    match[1] === ref ||
+    !validateTrainingTarget(config.url, ref)
   ) {
     throw new Error(
       "A separate disposable training project and explicit confirmation are required.",
@@ -29,6 +40,9 @@ export function trainingEnvironment() {
   const domain = env.DEMO_EMAIL_DOMAIN?.trim().toLowerCase();
   if (!domain || !/^[a-z0-9.-]+\.test$/.test(domain)) {
     throw new Error("Training requires a reserved .test email domain.");
+  }
+  if (env.DEMO_OWNER_EMAIL && !env.DEMO_OWNER_EMAIL.toLowerCase().endsWith("@" + domain)) {
+    throw new Error("Training owner override must use the configured fictional email domain.");
   }
   return { ...config, code, domain };
 }

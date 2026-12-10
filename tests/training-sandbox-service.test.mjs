@@ -327,7 +327,8 @@ test("hosted acceptance runner checks the real handler contract without producti
   const request = hostedRequest(fixture, releaseSha);
   const report = await verifyHostedTraining({ code, releaseSha, request });
   assert.equal(report.scopes, 64);
-  assert.equal(report.checks.length, 7);
+  assert.equal(report.checks.length, 8);
+  assert.ok(report.checks.includes("recipe-allergen-ppds-version-boundary"));
   assert.ok(report.checks.includes("delivery-stock-trace-recall-inspector"));
   assert.ok(report.checks.includes("supervisor-assessment-and-role-boundary"));
   assert.equal(fixture.tables.training_sandbox_sessions.length, 0);

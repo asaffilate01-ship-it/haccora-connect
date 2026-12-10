@@ -7,6 +7,8 @@ import {
   trainingId,
   trainingRoles,
   trainingScenarios,
+  HACCORA_UK_PRODUCTION_REF,
+  validateTrainingTarget,
 } from "../scripts/training-demo-config.mjs";
 
 test("five business formats plus franchise partner and optional sixth business", () => {
@@ -46,4 +48,14 @@ test("training UI and provisioning preserve isolation and do not publish a share
   assert.match(web, /demoRoleOptions\(/);
   assert.match(web, /!options\.length/);
   assert.doesNotMatch(web, /DEMO_TRAINING_CODE/);
+});
+
+test("training provisioning rejects the live UK project even with a false production reference", () => {
+  const live = "https://" + HACCORA_UK_PRODUCTION_REF + ".supabase.co";
+  const isolated = "https://abcdefghijklmnopqrst.supabase.co";
+  assert.equal(validateTrainingTarget(isolated, HACCORA_UK_PRODUCTION_REF), true);
+  assert.equal(validateTrainingTarget(live, HACCORA_UK_PRODUCTION_REF), false);
+  assert.equal(validateTrainingTarget(live, "abcdefghijklmnopqrst"), false);
+  assert.equal(validateTrainingTarget(isolated, "uvwxyzabcdefghijklmn"), false);
+  assert.equal(validateTrainingTarget(isolated + "/path", HACCORA_UK_PRODUCTION_REF), false);
 });
