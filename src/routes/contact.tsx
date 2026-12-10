@@ -4,14 +4,19 @@ import { MarketingShell } from "@/components/MarketingShell";
 import { ContactCard } from "@/components/marketing/ContactForm";
 import { PUBLIC_CONFIG } from "@/lib/public-config";
 import { franchiseLocationCount } from "@/lib/franchise-pricing";
-import { parseTrainingAccessRequest } from "@/lib/training-access-request";
+import {
+  parseTrainingAccessRequest,
+  type TrainingAccessRequest,
+} from "@/lib/training-access-request";
 
 const TITLE = "Contact Haccora — talk to our UK food safety team";
 const DESCRIPTION =
   "Ask a question, book a walkthrough or get help moving your paper diary to Haccora. Our UK team replies on working days.";
 
 export const Route = createFileRoute("/contact")({
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { franchiseSites?: number; access?: TrainingAccessRequest } => ({
     franchiseSites: franchiseLocationCount(search.franchiseSites) ?? undefined,
     access: parseTrainingAccessRequest(search.access),
   }),
