@@ -401,9 +401,6 @@ test("hosted practice acceptance checks API revision before a private login", as
   const request = hostedRequest(fixture, releaseSha, {
     api: { "x-haccora-release": "b".repeat(40) },
   });
-  await assert.rejects(
-    verifyHostedTraining({ code, releaseSha, request }),
-    /practice API release/,
-  );
+  await assert.rejects(verifyHostedTraining({ code, releaseSha, request }), /practice API release/);
   assert.equal(fixture.tables.training_sandbox_sessions.length, 0);
 });

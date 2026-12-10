@@ -34,8 +34,14 @@ export async function verifyHostedTraining({ code, releaseSha, request = fetch }
   let scopes = 0;
   function requirePrivateRelease(response, label) {
     requireCheck(response.headers.get("x-haccora-release") === releaseSha, label + " release");
-    requireCheck(/\bno-store\b/i.test(response.headers.get("cache-control") ?? ""), label + " cache");
-    requireCheck(/\bnoindex\b/i.test(response.headers.get("x-robots-tag") ?? ""), label + " robots");
+    requireCheck(
+      /\bno-store\b/i.test(response.headers.get("cache-control") ?? ""),
+      label + " cache",
+    );
+    requireCheck(
+      /\bnoindex\b/i.test(response.headers.get("x-robots-tag") ?? ""),
+      label + " robots",
+    );
     requireCheck(response.headers.get("referrer-policy") === "no-referrer", label + " referrer");
   }
 
