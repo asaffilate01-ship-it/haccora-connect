@@ -80,7 +80,10 @@ test("primary demo routes never fall back to a simulated dashboard", async () =>
     for (const url of [canonical + "/demo", canonical + "/training", demo + "/app"]) {
       const response = await runtime.request(url);
       assert.equal(response.status, 503);
-      assert.match(await response.text(), /not activated/);
+      const body = await response.text();
+      assert.match(body, /not activated/);
+      assert.match(body, /https:\/\/haccora\.co\.uk\/contact\?access=demo/);
+      assert.match(body, /no access is granted automatically/);
     }
     assert.deepEqual(runtime.calls.app, []);
     assert.equal(runtime.calls.sandbox, 0);

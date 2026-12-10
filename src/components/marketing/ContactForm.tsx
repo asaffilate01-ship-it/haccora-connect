@@ -4,11 +4,19 @@ import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { isSupabaseConfigured } from "@/integrations/supabase/config";
 import { PUBLIC_CONFIG } from "@/lib/public-config";
+import { trainingRequestPrefix, type TrainingAccessRequest } from "@/lib/training-access-request";
 
-export function ContactCard({ initialFranchiseSites }: { initialFranchiseSites?: number } = {}) {
+export function ContactCard({
+  initialFranchiseSites,
+  initialAccess,
+}: {
+  initialFranchiseSites?: number;
+  initialAccess?: TrainingAccessRequest;
+} = {}) {
   const { t, lang } = useI18n();
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [error, setError] = useState("");
+  const messagePrefix = trainingRequestPrefix(initialAccess);
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -23,22 +31,22 @@ export function ContactCard({ initialFranchiseSites }: { initialFranchiseSites?:
     const form = new FormData(formElement);
     const siteCount = String(form.get("siteCount") ?? "").trim();
     try {
-      const { error: invokeError } = await supabase.functions.invoke("contact", {
+      const { data, error: invokeError } = await supabase.functions.invoke("contact", {
         body: {
           firstName: form.get("firstName"),
           lastName: form.get("lastName"),
           email: form.get("email"),
           phone: form.get("phone"),
           businessName: form.get("businessName"),
-          enquiryType: form.get("enquiryType"),
+          enquiryType: initialAccess ? "demo" : form.get("enquiryType"),
           siteCount: siteCount ? Number(siteCount) : null,
-          message: form.get("message"),
+          message: messagePrefix + String(form.get("message") ?? "").trim(),
           website: form.get("website"),
           locale: lang,
           consent: form.get("consent") === "on",
         },
       });
-      if (invokeError) throw invokeError;
+      if (invokeError || data?.ok !== true) throw Error("Request not confirmed");
     } catch {
       setState("error");
       setError(`Your request could not be sent. Email ${PUBLIC_CONFIG.legal.email}.`);
@@ -54,7 +62,11 @@ export function ContactCard({ initialFranchiseSites }: { initialFranchiseSites?:
       className="rounded-2xl md:rounded-3xl bg-white p-5 md:p-8 shadow-2xl border border-black/5"
     >
       <h3 className="display-black text-xl md:text-3xl text-black text-center">
-        {t("contact.title") ?? "Get More Information"}
+        {initialAccess
+          ? initialAccess === "practice"
+            ? "Request guided practice access"
+            : "Request full demo access"
+          : (t("contact.title") ?? "Get More Information")}
       </h3>
       <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
         <input
@@ -92,13 +104,14 @@ export function ContactCard({ initialFranchiseSites }: { initialFranchiseSites?:
             name="enquiryType"
             aria-label="How can we help?"
             required
-            defaultValue={initialFranchiseSites ? "sales" : ""}
+            defaultValue={initialAccess ? "demo" : initialFranchiseSites ? "sales" : ""}
+            disabled={Boolean(initialAccess)}
             className="fld"
           >
             <option value="" disabled>
               How can we help?
             </option>
-            <option value="demo">Book a product walkthrough</option>
+            <option value="demo">Product walkthrough or private training access</option>
             <option value="migration">Move from paper or another system</option>
             <option value="sales">Plans and pricing</option>
             <option value="partnership">Partnership or integration</option>
@@ -122,14 +135,18 @@ export function ContactCard({ initialFranchiseSites }: { initialFranchiseSites?:
           aria-label="Tell us what you need"
           required
           minLength={10}
-          maxLength={2000}
+          maxLength={2000 - messagePrefix.length}
           rows={3}
           defaultValue={
-            initialFranchiseSites
+            !initialAccess && initialFranchiseSites
               ? "I would like to discuss Haccora Franchise early access for my network."
               : undefined
           }
-          placeholder="Tell us what you need, how you record food safety today and any timescale."
+          placeholder={
+            initialAccess
+              ? "Tell us your business type, intended learners and what you want to practise."
+              : "Tell us what you need, how you record food safety today and any timescale."
+          }
           className="fld min-h-24 resize-y"
         />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -159,6 +176,12 @@ export function ContactCard({ initialFranchiseSites }: { initialFranchiseSites?:
           className="hidden"
         />
       </div>
+      {initialAccess && (
+        <p className="mt-4 text-xs text-black/70">
+          Do not include passwords, access codes, customer records or sensitive information. Our
+          team reviews each request and provides approved access separately.
+        </p>
+      )}
       <label className="mt-4 flex items-start gap-2 text-[11px] text-black/60">
         <input name="consent" type="checkbox" required className="mt-0.5" />
         <span>
@@ -177,11 +200,17 @@ export function ContactCard({ initialFranchiseSites }: { initialFranchiseSites?:
         type="submit"
         className="btn-red w-full mt-5 justify-center uppercase tracking-widest text-xs md:text-sm disabled:opacity-60"
       >
-        {state === "sending" ? "Sending…" : (t("contact.cta") ?? "Get In Touch")}
+        {state === "sending"
+          ? "Sending…"
+          : initialAccess
+            ? "Request access"
+            : (t("contact.cta") ?? "Get In Touch")}
       </button>
       {state === "sent" && (
         <p role="status" className="mt-3 text-sm text-success text-center">
-          {"Thank you. We will be in touch shortly."}
+          {initialAccess
+            ? "Request received. Our team will review it. No access has been granted yet."
+            : "Thank you. We will be in touch shortly."}
         </p>
       )}
       {state === "error" && (

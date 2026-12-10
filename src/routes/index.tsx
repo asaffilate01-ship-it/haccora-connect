@@ -639,6 +639,12 @@ function PromoHome() {
                 </a>
               </div>
               <a
+                href="https://haccora.co.uk/contact?access=demo"
+                className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-white underline underline-offset-4"
+              >
+                Request private training or demo access <ArrowRight size={14} />
+              </a>
+              <a
                 href="#screens"
                 className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-white underline underline-offset-4"
               >

@@ -257,16 +257,24 @@ function LoginPage() {
           </p>
 
           {dedicatedDemo ? (
-            <p className="mt-5 rounded-xl border border-border bg-secondary p-4 text-sm">
-              This is the actual Haccora application with fictional training businesses. Select an
-              identity below. Never enter a customer email, password or real business records.
-            </p>
+            <div className="mt-5 rounded-xl border border-border bg-secondary p-4 text-sm">
+              <p>
+                This is the actual Haccora application with fictional training businesses. Select an
+                identity below. Never enter a customer email, password or real business records.
+              </p>
+              <a
+                href="https://haccora.co.uk/contact?access=demo"
+                className="mt-3 inline-flex min-h-11 items-center font-semibold underline"
+              >
+                Request private demo access
+              </a>
+            </div>
           ) : (
             <a
               href="https://haccora.co.uk/demo"
               className="mt-5 inline-flex min-h-11 items-center rounded-full border border-black/15 px-5 text-sm font-bold hover:bg-secondary"
             >
-              Open the full application demo
+              Check full demo availability
             </a>
           )}
 

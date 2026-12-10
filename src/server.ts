@@ -205,7 +205,7 @@ export default {
             new Response(
               request.method === "HEAD"
                 ? null
-                : '<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Haccora training availability</title></head><body><main><h1>Full application demo unavailable</h1><p>The full application demo is not activated. Contact Haccora support.</p><p>The isolated training environment is not ready. No customer account is required to practise selected workflows.</p><p><a href="https://haccora.co.uk/practice">Open the practice sandbox</a> (selected exercises, not the full application).</p><p><a href="https://haccora.co.uk/contact">Contact Haccora</a> or <a href="https://demo.haccora.co.uk/login">retry the full demo</a>.</p></main></body></html>',
+                : '<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Haccora training availability</title></head><body><main><h1>Full application demo unavailable</h1><p>The full application demo is not activated. Contact Haccora support.</p><p>The isolated training environment is not ready. No customer account is required to practise selected workflows.</p><p><a href="https://haccora.co.uk/practice">Open the practice sandbox</a> (selected exercises, not the full application).</p><p><a href="https://haccora.co.uk/contact?access=demo">Request private demo access</a>. Our team reviews requests; no access is granted automatically. <a href="https://demo.haccora.co.uk/login">Retry the full demo</a> if you already have approved access.</p></main></body></html>',
               {
                 status: 503,
                 headers: {
