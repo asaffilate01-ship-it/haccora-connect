@@ -17,7 +17,12 @@ export function preparePracticeRotation() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  if (process.env.CI || !process.stdin.isTTY || !process.stdout.isTTY || process.argv.length !== 2) {
+  if (
+    process.env.CI ||
+    !process.stdin.isTTY ||
+    !process.stdout.isTTY ||
+    process.argv.length !== 2
+  ) {
     console.error("Run only in an owner's private interactive terminal, with no arguments.");
     process.exitCode = 1;
   } else {

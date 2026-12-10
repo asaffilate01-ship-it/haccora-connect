@@ -18,3 +18,14 @@ test("private hosted practice acceptance is protected and cannot run automatical
   assert.match(workflow, /path: release-evidence\/hosted-training-acceptance\.json/);
   assert.doesNotMatch(workflow, /SUPABASE_SERVICE_ROLE_KEY|CRON_SECRET|operations-dispatch/);
 });
+
+test("main-branch public diagnostics check the actual pushed release without private secrets", async () => {
+  const workflow = await readFile(
+    new URL("../.github/workflows/hosted-training-entry-diagnostics.yml", import.meta.url),
+    "utf8",
+  );
+  assert.match(workflow, /push:\n    branches: \[main\]/);
+  assert.match(workflow, /github\.event\.pull_request\.base\.sha \|\| github\.sha/);
+  assert.match(workflow, /node scripts\/check-hosted-training-entry\.mjs/);
+  assert.doesNotMatch(workflow, /secrets\.|environment: production|check-hosted-training\.mjs/);
+});

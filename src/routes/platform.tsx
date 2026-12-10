@@ -1062,7 +1062,8 @@ function PlatformOperations() {
                         {classifyTrainingEnquiry(enquiry.enquiry_type, enquiry.message) ===
                         "practice"
                           ? "Guided practice request"
-                          : classifyTrainingEnquiry(enquiry.enquiry_type, enquiry.message) === "demo"
+                          : classifyTrainingEnquiry(enquiry.enquiry_type, enquiry.message) ===
+                              "demo"
                             ? "Full demo request"
                             : enquiry.enquiry_type.replaceAll("_", " ")}
                       </span>
@@ -1088,7 +1089,9 @@ function PlatformOperations() {
               </div>
             ) : (
               <p className="p-5 text-sm text-muted-foreground">
-                {enquiryView === "all" ? "No website enquiries yet." : "No matching access requests."}
+                {enquiryView === "all"
+                  ? "No website enquiries yet."
+                  : "No matching access requests."}
               </p>
             )}
           </section>
