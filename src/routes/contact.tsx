@@ -4,14 +4,16 @@ import { MarketingShell } from "@/components/MarketingShell";
 import { ContactCard } from "@/components/marketing/ContactForm";
 import { PUBLIC_CONFIG } from "@/lib/public-config";
 import { franchiseLocationCount } from "@/lib/franchise-pricing";
+import { parseTrainingAccessRequest } from "@/lib/training-access-request";
 
 const TITLE = "Contact Haccora — talk to our UK food safety team";
 const DESCRIPTION =
   "Ask a question, book a walkthrough or get help moving your paper diary to Haccora. Our UK team replies on working days.";
 
 export const Route = createFileRoute("/contact")({
-  validateSearch: (search: Record<string, unknown>): { franchiseSites?: number } => ({
+  validateSearch: (search: Record<string, unknown>) => ({
     franchiseSites: franchiseLocationCount(search.franchiseSites) ?? undefined,
+    access: parseTrainingAccessRequest(search.access),
   }),
   head: () => ({
     meta: [
@@ -37,17 +39,20 @@ export const Route = createFileRoute("/contact")({
 
 function ContactPage() {
   const { legal } = PUBLIC_CONFIG;
-  const { franchiseSites } = Route.useSearch();
+  const { franchiseSites, access } = Route.useSearch();
   return (
     <MarketingShell>
       <section className="bg-[color:var(--color-cream)]">
         <div className="mx-auto max-w-[1400px] px-4 md:px-8 py-14 md:py-20 grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,520px)] items-start">
           <div>
             <div className="eyebrow">Contact</div>
-            <h1 className="mt-4 display-black text-3xl md:text-5xl">Talk to the Haccora team.</h1>
+            <h1 className="mt-4 display-black text-3xl md:text-5xl">
+              {access ? "Request private training access." : "Talk to the Haccora team."}
+            </h1>
             <p className="mt-5 max-w-xl text-black/65">
-              Tell us about your sites and how you record food safety today. We will show you how
-              Haccora replaces the paperwork and what your inspection pack will look like.
+              {access
+                ? "Tell us about your business and what you would like to practise. Access is reviewed by our team and provided privately if approved. Submitting a request does not create a login or unlock either portal."
+                : "Tell us about your sites and how you record food safety today. We will show you how Haccora replaces the paperwork and what your inspection pack will look like."}
             </p>
 
             <ul className="mt-8 space-y-4 text-sm">
@@ -93,7 +98,11 @@ function ContactPage() {
             </p>
           </div>
 
-          <ContactCard initialFranchiseSites={franchiseSites} />
+          <ContactCard
+            key={access ?? "contact"}
+            initialFranchiseSites={franchiseSites}
+            initialAccess={access}
+          />
         </div>
       </section>
     </MarketingShell>

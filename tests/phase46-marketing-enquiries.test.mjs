@@ -22,7 +22,7 @@ test("Phase 46 captures bounded, consent-backed enquiry context end to end", () 
     assert.match(contact, new RegExp(field));
   }
   assert.match(form, /minLength=\{10\}/);
-  assert.match(form, /maxLength=\{2000\}/);
+  assert.match(form, /maxLength=\{2000 - messagePrefix\.length\}/);
   assert.match(contact, /z\.string\(\)\.trim\(\)\.min\(10\)\.max\(2000\)/);
   assert.match(contact, /enquiry_type: body\.enquiryType/);
   assert.match(contact, /site_count: body\.siteCount/);
