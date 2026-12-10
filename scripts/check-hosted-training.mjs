@@ -32,6 +32,19 @@ export async function verifyHostedTraining({ code, releaseSha, request = fetch }
   const sessions = [];
   const checks = [];
   let scopes = 0;
+  function requirePrivateRelease(response, label) {
+    requireCheck(response.headers.get("x-haccora-release") === releaseSha, label + " release");
+    requireCheck(
+      /\bno-store\b/i.test(response.headers.get("cache-control") ?? ""),
+      label + " cache",
+    );
+    requireCheck(
+      /\bnoindex\b/i.test(response.headers.get("x-robots-tag") ?? ""),
+      label + " robots",
+    );
+    requireCheck(response.headers.get("referrer-policy") === "no-referrer", label + " referrer");
+  }
+
   async function call(session, input, expected = 200) {
     const response = await request(origin + "/api/training-sandbox", {
       method: "POST",
@@ -50,7 +63,7 @@ export async function verifyHostedTraining({ code, releaseSha, request = fetch }
       }),
     });
     requireCheck(response.status === expected, input.action + " HTTP " + response.status);
-    requireCheck(response.headers.get("cache-control")?.includes("no-store"), "private cache");
+    requirePrivateRelease(response, "practice API");
     const value = await response.json();
     if (expected !== 200) return value;
     if (input.action === "login") {
@@ -111,7 +124,10 @@ export async function verifyHostedTraining({ code, releaseSha, request = fetch }
   requireCheck(health.ok, "canonical health HTTP " + health.status);
   const healthBody = await health.json();
   requireCheck(
-    healthBody.release === releaseSha && health.headers.get("x-haccora-release") === releaseSha,
+    healthBody.status === "ok" &&
+      healthBody.service === "haccora-web" &&
+      healthBody.release === releaseSha &&
+      health.headers.get("x-haccora-release") === releaseSha,
     "canonical deployed release identity",
   );
   const entry = await request(origin + "/practice", {
@@ -119,7 +135,16 @@ export async function verifyHostedTraining({ code, releaseSha, request = fetch }
     cache: "no-store",
     signal: AbortSignal.timeout(15000),
   });
-  requireCheck(entry.ok && (await entry.text()).includes('id="login-form"'), "training entry");
+  requirePrivateRelease(entry, "practice entry");
+  const policy = entry.headers.get("content-security-policy") ?? "";
+  const connect = policy.split(";").find((value) => value.trim().startsWith("connect-src "));
+  requireCheck(connect?.trim() === "connect-src 'self'", "practice entry connection policy");
+  requireCheck(
+    entry.ok &&
+      entry.headers.get("content-type")?.startsWith("text/html") &&
+      (await entry.text()).includes('id="login-form"'),
+    "training entry",
+  );
 
   try {
     await call({}, { action: "load" }, 401);

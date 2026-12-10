@@ -324,18 +324,7 @@ test("short video is stored as selected and invalid signatures are rejected", as
 test("hosted acceptance runner checks the real handler contract without production credentials", async () => {
   const fixture = fakeDatabase();
   const releaseSha = "a".repeat(40);
-  const request = async (url, init) => {
-    const pathname = new URL(url).pathname;
-    if (pathname === "/health.json") {
-      return Response.json(
-        { release: releaseSha },
-        { headers: { "x-haccora-release": releaseSha } },
-      );
-    }
-    if (pathname === "/practice") return new Response('<form id="login-form"></form>');
-    assert.equal(pathname, "/api/training-sandbox");
-    return fixture.handleTrainingSandbox(new Request(url, init));
-  };
+  const request = hostedRequest(fixture, releaseSha);
   const report = await verifyHostedTraining({ code, releaseSha, request });
   assert.equal(report.scopes, 64);
   assert.equal(report.checks.length, 7);
@@ -343,4 +332,75 @@ test("hosted acceptance runner checks the real handler contract without producti
   assert.ok(report.checks.includes("supervisor-assessment-and-role-boundary"));
   assert.equal(fixture.tables.training_sandbox_sessions.length, 0);
   assert.doesNotMatch(JSON.stringify(report), /test-only-private-code|__Host-haccora-training/);
+});
+
+function hostedRequest(fixture, releaseSha, override = {}) {
+  const headers = {
+    "x-haccora-release": releaseSha,
+    "cache-control": "private, no-store",
+    "x-robots-tag": "noindex, nofollow",
+    "referrer-policy": "no-referrer",
+  };
+  return async (url, init) => {
+    const pathname = new URL(url).pathname;
+    if (pathname === "/health.json") {
+      return Response.json(
+        { status: "ok", service: "haccora-web", release: releaseSha },
+        { headers },
+      );
+    }
+    if (pathname === "/practice") {
+      return new Response('<form id="login-form"></form>', {
+        headers: {
+          ...headers,
+          "content-type": "text/html; charset=utf-8",
+          "content-security-policy": "default-src 'none'; connect-src 'self';",
+          ...override.entry,
+        },
+      });
+    }
+    assert.equal(pathname, "/api/training-sandbox");
+    const response = await fixture.handleTrainingSandbox(new Request(url, init));
+    const merged = new Headers(response.headers);
+    for (const [name, value] of Object.entries({ ...headers, ...override.api })) {
+      merged.set(name, value);
+    }
+    return new Response(response.body, { status: response.status, headers: merged });
+  };
+}
+
+test("hosted practice acceptance refuses stale or unsafe entry before sending private code", async () => {
+  const releaseSha = "a".repeat(40);
+  for (const [entry, reason] of [
+    [{ "x-haccora-release": "b".repeat(40) }, /practice entry release/],
+    [{ "cache-control": "public, max-age=60" }, /practice entry cache/],
+    [{ "x-robots-tag": "index" }, /practice entry robots/],
+    [{ "referrer-policy": "unsafe-url" }, /practice entry referrer/],
+    [{ "content-security-policy": "connect-src 'self' https://example.test" }, /connection policy/],
+  ]) {
+    const fixture = fakeDatabase();
+    const request = hostedRequest(fixture, releaseSha, { entry });
+    await assert.rejects(
+      verifyHostedTraining({
+        code,
+        releaseSha,
+        request: (url, init) => {
+          assert.notEqual(new URL(url).pathname, "/api/training-sandbox");
+          return request(url, init);
+        },
+      }),
+      reason,
+    );
+    assert.equal(fixture.tables.training_sandbox_sessions.length, 0);
+  }
+});
+
+test("hosted practice acceptance checks API revision before a private login", async () => {
+  const fixture = fakeDatabase();
+  const releaseSha = "a".repeat(40);
+  const request = hostedRequest(fixture, releaseSha, {
+    api: { "x-haccora-release": "b".repeat(40) },
+  });
+  await assert.rejects(verifyHostedTraining({ code, releaseSha, request }), /practice API release/);
+  assert.equal(fixture.tables.training_sandbox_sessions.length, 0);
 });
