@@ -146,8 +146,8 @@ export function TrainingCodePreparation() {
             </>
           ) : (
             <p className="text-muted-foreground">
-              Store the code as DEMO_TRAINING_CODE in the protected GitHub training environment.
-              The independent demo backend must be configured and provisioned before use.
+              Store the code as DEMO_TRAINING_CODE in the protected GitHub training environment. The
+              independent demo backend must be configured and provisioned before use.
             </p>
           )}
           <a
@@ -159,9 +159,9 @@ export function TrainingCodePreparation() {
             Open protected GitHub environments
           </a>
           <p className="text-muted-foreground">
-            Practice also requires the protected HACCORA_HOSTED_TRAINING_CODE acceptance secret.
-            Do not distribute either code until hosted acceptance passes. Leaving this panel clears
-            the prepared code from its component state.
+            Practice also requires the protected HACCORA_HOSTED_TRAINING_CODE acceptance secret. Do
+            not distribute either code until hosted acceptance passes. Leaving this panel clears the
+            prepared code from its component state.
           </p>
           <button
             type="button"
