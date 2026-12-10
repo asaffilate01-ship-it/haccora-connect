@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { pathToFileURL } from "node:url";
 
 export function preparePracticeRotation() {
   const code = randomBytes(32).toString("hex");
@@ -15,7 +16,7 @@ export function preparePracticeRotation() {
   return { code, sql };
 }
 
-if (import.meta.url === new URL(process.argv[1] ?? "", "file:").href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (process.env.CI || !process.stdin.isTTY || !process.stdout.isTTY || process.argv.length !== 2) {
     console.error("Run only in an owner's private interactive terminal, with no arguments.");
     process.exitCode = 1;
