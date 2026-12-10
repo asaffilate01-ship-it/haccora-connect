@@ -9,7 +9,7 @@ const helper = ts.transpileModule(await read("src/lib/training-access-request.ts
 }).outputText;
 const exports = {};
 new Function("exports", helper)(exports);
-const { parseTrainingAccessRequest, trainingRequestPrefix } = exports;
+const { parseTrainingAccessRequest, trainingRequestPrefix, classifyTrainingEnquiry } = exports;
 
 test("request links accept only the two noncredential access types", () => {
   for (const access of ["practice", "demo"]) {
@@ -49,4 +49,22 @@ test("practice, demo and marketing entries offer request access without transmit
   }
   assert.match(practice, /Training access code/);
   assert.match(server, /HACCORA_FULL_DEMO_ENABLED === "true"/);
+});
+
+test("access request classification never treats a general enquiry or later text as a request type", () => {
+  const prefix = trainingRequestPrefix("practice");
+  assert.equal(classifyTrainingEnquiry("demo", prefix + "Training our staff"), "practice");
+  assert.equal(classifyTrainingEnquiry("demo", trainingRequestPrefix("demo") + "Show me"), "demo");
+  assert.equal(classifyTrainingEnquiry("general", prefix + "Not a demo"), undefined);
+  assert.equal(classifyTrainingEnquiry("demo", "A comment " + prefix), undefined);
+  assert.equal(classifyTrainingEnquiry("demo", null), undefined);
+  assert.equal(classifyTrainingEnquiry("demo", "Ordinary product walkthrough"), undefined);
+});
+
+test("operator queue distinguishes training requests without adding a grant action", async () => {
+  const source = await read("src/routes/platform.tsx");
+  assert.match(source, /Private guided practice requests/);
+  assert.match(source, /Private full demo requests/);
+  assert.match(source, /classifyTrainingEnquiry\(item\.enquiry_type, item\.message\)/);
+  assert.match(source, /do not issue, approve or revoke credentials/);
 });

@@ -35,6 +35,7 @@ import { supabase } from "@/integrations/supabase/haccora-client";
 import { homeFor, useAuth } from "@/lib/auth";
 import { PUBLIC_LAUNCH_READINESS } from "@/lib/public-config";
 import { commercialPlanName } from "@/lib/commercial-plans";
+import { classifyTrainingEnquiry } from "@/lib/training-access-request";
 
 export const Route = createFileRoute("/platform")({
   head: () => ({
@@ -193,6 +194,12 @@ function PlatformOperations() {
   const [operators, setOperators] = useState<Operator[]>([]);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
   const [enquiries, setEnquiries] = useState<ContactEnquiry[]>([]);
+  const [enquiryView, setEnquiryView] = useState<"all" | "practice" | "demo">("all");
+  const visibleEnquiries = enquiries.filter(
+    (item) =>
+      enquiryView === "all" ||
+      classifyTrainingEnquiry(item.enquiry_type, item.message) === enquiryView,
+  );
   const [creditCases, setCreditCases] = useState<CreditControlCase[]>([]);
   const [readiness, setReadiness] = useState<PlatformReadiness | null>(null);
   const [readinessError, setReadinessError] = useState("");
@@ -982,9 +989,33 @@ function PlatformOperations() {
                 {enquiries.filter((enquiry) => enquiry.status === "new").length} new
               </span>
             </div>
-            {enquiries.length ? (
+            <div className="flex flex-wrap items-center gap-3 border-b border-border p-5">
+              <label htmlFor="enquiry-view" className="text-sm font-semibold">
+                Request type
+              </label>
+              <select
+                id="enquiry-view"
+                className="field min-h-11 w-full sm:w-auto"
+                value={enquiryView}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (value === "all" || value === "practice" || value === "demo") {
+                    setEnquiryView(value);
+                  }
+                }}
+              >
+                <option value="all">All website enquiries</option>
+                <option value="practice">Private guided practice requests</option>
+                <option value="demo">Private full demo requests</option>
+              </select>
+              <p className="w-full text-xs text-muted-foreground">
+                Review training requests before providing access privately. Enquiry status changes
+                do not issue, approve or revoke credentials.
+              </p>
+            </div>
+            {visibleEnquiries.length ? (
               <div className="grid gap-3 p-5 lg:grid-cols-2">
-                {enquiries.map((enquiry) => (
+                {visibleEnquiries.map((enquiry) => (
                   <article key={enquiry.id} className="rounded-xl border border-border p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -1028,7 +1059,12 @@ function PlatformOperations() {
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
                       <span className="rounded-full bg-secondary px-2 py-1">
-                        {enquiry.enquiry_type.replaceAll("_", " ")}
+                        {classifyTrainingEnquiry(enquiry.enquiry_type, enquiry.message) ===
+                        "practice"
+                          ? "Guided practice request"
+                          : classifyTrainingEnquiry(enquiry.enquiry_type, enquiry.message) === "demo"
+                            ? "Full demo request"
+                            : enquiry.enquiry_type.replaceAll("_", " ")}
                       </span>
                       {enquiry.business_name && (
                         <span className="rounded-full bg-secondary px-2 py-1">
@@ -1051,7 +1087,9 @@ function PlatformOperations() {
                 ))}
               </div>
             ) : (
-              <p className="p-5 text-sm text-muted-foreground">No website enquiries yet.</p>
+              <p className="p-5 text-sm text-muted-foreground">
+                {enquiryView === "all" ? "No website enquiries yet." : "No matching access requests."}
+              </p>
             )}
           </section>
         )}

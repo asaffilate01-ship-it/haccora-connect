@@ -33,3 +33,26 @@ Per-request expiring invitations, recipient-specific revocation and delivery aud
 remain future work; do not imply those controls exist. Live enquiry delivery and
 private-code acceptance need hosted verification. No live provider or production
 configuration is changed by this source release.
+
+## Finding requests and recovering a lost code
+
+In Platform → Sales & enquiries → Website enquiries, select the request type
+to separate guided practice from full demo requests. These are untrusted display
+labels, not proof of approval. The existing audited enquiry status is unchanged.
+
+The practice code is stored as a SHA-256 digest; the old plaintext cannot be
+recovered from the database. If it is lost, an authorised owner must explicitly
+approve a rotation, inform any previously approved recipients and replace the
+protected acceptance secret. Do not rotate a working shared code just to answer
+an enquiry. The current cohort has separate credentials from the full demo.
+
+For an approved rotation, run `node scripts/prepare-practice-code.mjs` in a
+private interactive terminal on the owner's machine (never in Actions, a shared
+terminal or a recorded session). It generates a new random code and a separate
+digest-only SQL statement for the authorised Lovable database editor. The script
+does not connect to any database. The statement only changes the training
+singleton if it exists and there are no unexpired sessions. Verify the intended
+project first, check that exactly one row was returned, store the new code in the
+owner's password manager, set the protected hosted acceptance secret separately
+and complete the hosted acceptance check before distributing access. A zero-row
+result means no rotation; investigate rather than overriding the guard.
