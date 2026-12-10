@@ -62,8 +62,7 @@ export async function inspectHostedTraining({ releaseSha, request = fetch }) {
     practice.contentType.startsWith("text/html") &&
     practice.body.includes('id="login-form"');
   const redirectsToLogin = (response) =>
-    [301, 302, 303, 307, 308].includes(response.status) &&
-    response.location === demo + "/login";
+    [301, 302, 303, 307, 308].includes(response.status) && response.location === demo + "/login";
   const fullRedirect = redirectsToLogin(entry);
   const aliasRedirect = redirectsToLogin(alias);
   const privateResponse = (response) =>
