@@ -274,7 +274,7 @@ function LoginPage() {
               href="https://haccora.co.uk/demo"
               className="mt-5 inline-flex min-h-11 items-center rounded-full border border-black/15 px-5 text-sm font-bold hover:bg-secondary"
             >
-              Check full demo availability
+              Open interactive demo
             </a>
           )}
 

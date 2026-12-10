@@ -6,7 +6,7 @@ export function parseTrainingAccessRequest(value: unknown): TrainingAccessReques
 
 export function trainingRequestPrefix(access?: TrainingAccessRequest): string {
   if (access === "practice") return "[Guided practice access request] ";
-  if (access === "demo") return "[Full application demo access request] ";
+  if (access === "demo") return "[Interactive demo access request] ";
   return "";
 }
 
@@ -16,6 +16,7 @@ export function classifyTrainingEnquiry(
   message: string | null,
 ): TrainingAccessRequest | undefined {
   if (enquiryType !== "demo" || !message) return undefined;
+  if (message.startsWith("[Full application demo access request] ")) return "demo";
   for (const access of ["practice", "demo"] as const) {
     if (message.startsWith(trainingRequestPrefix(access))) return access;
   }

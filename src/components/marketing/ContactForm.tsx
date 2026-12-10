@@ -65,7 +65,7 @@ export function ContactCard({
         {initialAccess
           ? initialAccess === "practice"
             ? "Request guided practice access"
-            : "Request full demo access"
+            : "Request interactive demo access"
           : (t("contact.title") ?? "Get More Information")}
       </h3>
       <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">

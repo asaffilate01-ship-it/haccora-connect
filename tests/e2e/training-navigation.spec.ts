@@ -20,6 +20,7 @@ test("training shortcuts navigate scoped tools without leaving the practice sess
   const origin = "https://haccora.co.uk";
   const assets = new Map([
     ["/practice", ["training-sandbox.html", "text/html"]],
+    ["/demo", ["training-sandbox.html", "text/html"]],
     ["/training-sandbox.js", ["training-sandbox.js", "text/javascript"]],
     ["/training-sandbox.css", ["training-sandbox.css", "text/css"]],
   ]);
@@ -82,4 +83,9 @@ test("training shortcuts navigate scoped tools without leaving the practice sess
     scroll: element.scrollWidth,
   }));
   expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.client + 1);
+
+  await page.goto(origin + "/demo");
+  await expect(page.locator("#workspace-brand")).toContainText("Interactive demo");
+  await expect(page.locator("#scope")).toContainText("platform support");
+  await expect(page.getByText(/Fictional training mode/)).toBeVisible();
 });
