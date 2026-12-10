@@ -313,18 +313,28 @@ function TrainingWorkspace() {
           <p className="mt-2 max-w-xl text-sm text-muted-foreground">
             {demo
               ? "Use the workspace tools above to practise actual workflows. Switch to an authorised reviewer and check the saved evidence. Demo records are not real qualifications."
-              : "Open the real application with fictional businesses, complete its actual workflows and switch between permitted roles. Demo records are not real qualifications."}
+              : "Practise guided exercises using fictional records and a private access code, or check availability of the separate full application demo. Practice records are not real qualifications."}
           </p>
         </div>
         {!demo && (
-          <a
-            href="https://haccora.co.uk/demo"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-secondary min-h-11 text-sm"
-          >
-            Open real application demo
-          </a>
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <a
+              href="https://haccora.co.uk/practice"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-secondary min-h-11 text-sm"
+            >
+              Open guided practice
+            </a>
+            <a
+              href="https://haccora.co.uk/demo"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-secondary min-h-11 text-sm"
+            >
+              Check full demo availability
+            </a>
+          </div>
         )}
       </section>
 
