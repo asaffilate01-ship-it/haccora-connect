@@ -19,8 +19,12 @@ export function isTrainingSandboxPath(pathname: string): boolean {
   ].includes(pathname);
 }
 
-export function isFullTrainingEntry(pathname: string): boolean {
+export function isSameProjectDemoEntry(pathname: string): boolean {
   return ["/training", "/training/", "/demo", "/demo/"].includes(pathname);
+}
+
+export function isFullTrainingEntry(pathname: string): boolean {
+  return isSameProjectDemoEntry(pathname) || ["/full-demo", "/full-demo/"].includes(pathname);
 }
 
 export type TrainingPublicSettings = {

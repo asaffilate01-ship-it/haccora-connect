@@ -1024,7 +1024,7 @@ function PlatformOperations() {
               >
                 <option value="all">All website enquiries</option>
                 <option value="practice">Private guided practice requests</option>
-                <option value="demo">Private full demo requests</option>
+                <option value="demo">Private interactive demo requests</option>
               </select>
               <p className="w-full text-xs text-muted-foreground">
                 Review training requests before providing access privately. Enquiry status changes
@@ -1082,7 +1082,7 @@ function PlatformOperations() {
                           ? "Guided practice request"
                           : classifyTrainingEnquiry(enquiry.enquiry_type, enquiry.message) ===
                               "demo"
-                            ? "Full demo request"
+                            ? "Interactive demo request"
                             : enquiry.enquiry_type.replaceAll("_", " ")}
                       </span>
                       {enquiry.business_name && (

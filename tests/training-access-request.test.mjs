@@ -59,12 +59,16 @@ test("access request classification never treats a general enquiry or later text
   assert.equal(classifyTrainingEnquiry("demo", "A comment " + prefix), undefined);
   assert.equal(classifyTrainingEnquiry("demo", null), undefined);
   assert.equal(classifyTrainingEnquiry("demo", "Ordinary product walkthrough"), undefined);
+  assert.equal(
+    classifyTrainingEnquiry("demo", "[Full application demo access request] Historic request"),
+    "demo",
+  );
 });
 
 test("operator queue distinguishes training requests without adding a grant action", async () => {
   const source = await read("src/routes/platform.tsx");
   assert.match(source, /Private guided practice requests/);
-  assert.match(source, /Private full demo requests/);
+  assert.match(source, /Private interactive demo requests/);
   assert.match(source, /classifyTrainingEnquiry\(item\.enquiry_type, item\.message\)/);
   assert.match(source, /do not issue, approve or revoke credentials/);
 });

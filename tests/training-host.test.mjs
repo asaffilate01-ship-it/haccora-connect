@@ -14,6 +14,7 @@ const {
   isTrainingSandboxOrigin,
   isTrainingSandboxPath,
   isFullTrainingEntry,
+  isSameProjectDemoEntry,
 } = await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
 
 const production = "https://abcdefghijklmnopqrst.supabase.co";
@@ -65,6 +66,9 @@ test("same-project entry remains restricted to exact HTTPS origins and dedicated
   assert.equal(isTrainingSandboxPath("/practice"), true);
   assert.equal(isFullTrainingEntry("/training"), true);
   assert.equal(isFullTrainingEntry("/demo"), true);
+  assert.equal(isFullTrainingEntry("/full-demo"), true);
+  assert.equal(isSameProjectDemoEntry("/demo"), true);
+  assert.equal(isSameProjectDemoEntry("/full-demo"), false);
   assert.equal(isTrainingSandboxPath("/api/training-sandbox"), true);
   assert.equal(isTrainingSandboxPath("/login"), false);
   assert.equal(isTrainingSandboxPath("/app"), false);

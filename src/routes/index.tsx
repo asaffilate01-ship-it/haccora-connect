@@ -635,7 +635,7 @@ function PromoHome() {
                   Guided training &amp; practice <ArrowRight size={16} />
                 </a>
                 <a href="https://haccora.co.uk/demo" className="btn-red w-full sm:w-auto">
-                  Full application demo availability <ArrowRight size={16} />
+                  Interactive demo <ArrowRight size={16} />
                 </a>
               </div>
               <a

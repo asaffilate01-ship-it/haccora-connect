@@ -71,3 +71,11 @@ authorised Haccora database operator. For the full demo, it produces a separate
 code for the protected `training` environment's `DEMO_TRAINING_CODE` secret.
 Configure and verify the isolated backend first. Neither code is issued to a
 requester until the corresponding protected hosted acceptance passes.
+
+## Consolidated Lovable deployment
+
+The same-project interactive demo and guided practice share the practice
+cohort code. Use the guided practice and interactive demo option in the owner
+code panel. The separate independent full application option is not required
+for the simulation. Historic full-demo enquiries remain visible in the demo
+filter and need an explicit explanation of which environment is being offered.

@@ -42,3 +42,10 @@ temperature write. No browser route interception or mock API is used. Traces,
 screenshots and video are disabled; the protected workflow retains a redacted
 result. Synthetic acceptance records remain in the training database as audit
 evidence. This does not prove all integrations or all module mutations.
+
+## Same-project option
+
+With the independent demo inactive, the canonical /demo and /training paths
+now explicitly serve the gated same-project simulation. The /full-demo entry
+and dedicated demo hostname remain fail-closed. A successful simulation entry
+is not evidence of full application availability or private authentication.

@@ -122,7 +122,7 @@ function InductionsPage() {
             rel="noopener noreferrer"
             className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 px-4 text-sm font-semibold"
           >
-            Check full application demo availability
+            Open interactive demo
           </a>
         </div>
       </header>

@@ -4,21 +4,25 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
     <meta name="theme-color" content="#101d2c" />
-    <title>Haccora | Training workspace</title>
+    <title>Haccora | Interactive demo and training</title>
     <link rel="stylesheet" href="/training-sandbox.css" />
     <script src="/training-sandbox.js" defer></script>
   </head>
   <body>
     <header class="top">
-      <div><strong>HACCORA</strong><span>Practice workspace · UK</span></div>
+      <div><strong>HACCORA</strong><span id="workspace-brand">Practice workspace · UK</span></div>
       <button id="signout" hidden>End session</button>
     </header>
     <main id="main">
       <section id="login" class="entry">
-        <p class="eyebrow">Supplementary guided exercises</p>
-        <h1>Practise a guided exercise.</h1>
-        <p><a href="https://haccora.co.uk/demo">Check full demo availability</a></p>
+        <p id="entry-kind" class="eyebrow">Private interactive demo &amp; training</p>
+        <h1 id="entry-title">Explore Haccora with fictional businesses.</h1>
+        <p>
+          <a href="/demo">Interactive demo</a> · <a href="/practice">Guided practice</a> ·
+          <a href="/full-demo">Independent full application availability</a>
+        </p>
         <p>
           One private access code. Five fictional business formats, a franchise partner and your own
           practice business. Choose a role without entering real customer data.
@@ -33,10 +37,14 @@
             maxlength="128"
             required
           />
-          <button type="submit">Open practice workspace</button>
+          <button id="open-workspace" type="submit">Open practice workspace</button>
         </form>
         <p>No code yet? Our team reviews requests and supplies access privately if approved.</p>
-        <p><a href="https://haccora.co.uk/contact?access=practice">Request private access</a></p>
+        <p>
+          <a id="request-access" href="https://haccora.co.uk/contact?access=practice">
+            Request private access
+          </a>
+        </p>
         <p class="small">
           This is a simulated operational workspace, not the production app. No real payments,
           messages, customer records or administrator access.
@@ -49,6 +57,10 @@
           <button id="shortcut-qr" type="button" hidden>Scan QR</button>
           <button id="shortcut-report" type="button">Reports</button>
         </nav>
+        <p class="small">
+          Fictional training mode. This workspace cannot access your live customer application.
+          <a href="/practice">Guided practice</a> · <a href="/demo">Interactive demo</a>
+        </p>
         <div id="training-overview" class="context" tabindex="-1">
           <div>
             <p class="eyebrow">Your practice session</p>

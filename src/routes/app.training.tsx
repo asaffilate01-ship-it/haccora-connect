@@ -313,7 +313,7 @@ function TrainingWorkspace() {
           <p className="mt-2 max-w-xl text-sm text-muted-foreground">
             {demo
               ? "Use the workspace tools above to practise actual workflows. Switch to an authorised reviewer and check the saved evidence. Demo records are not real qualifications."
-              : "Practise guided exercises using fictional records and a private access code, or check availability of the separate full application demo. Practice records are not real qualifications."}
+              : "Practise guided exercises or explore the interactive demo with fictional records and a private access code. Practice records are not real qualifications."}
           </p>
         </div>
         {!demo && (
@@ -332,7 +332,7 @@ function TrainingWorkspace() {
               rel="noopener noreferrer"
               className="btn-secondary min-h-11 text-sm"
             >
-              Check full demo availability
+              Open interactive demo
             </a>
           </div>
         )}

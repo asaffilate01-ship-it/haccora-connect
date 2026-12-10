@@ -222,8 +222,8 @@ function TrainingWorkspace() {
       <View style={styles.form}>
         <Text style={styles.formTitle}>Practise before recording</Text>
         <Text style={styles.intro}>
-          Practise guided exercises using fictional records and a private access code, or check the
-          separate full application demo. Practice records never change your real training evidence.
+          Guided practice and the interactive demo use fictional records and a private access code.
+          Practice records never change your real training evidence.
         </Text>
         <Pressable
           accessibilityRole="link"
@@ -244,14 +244,11 @@ function TrainingWorkspace() {
           style={styles.primary}
           onPress={() => {
             void Linking.openURL("https://haccora.co.uk/demo").catch(() =>
-              Alert.alert(
-                "Full application demo unavailable",
-                "Open haccora.co.uk/demo in a browser.",
-              ),
+              Alert.alert("Demo unavailable", "Open haccora.co.uk/demo in a browser."),
             );
           }}
         >
-          <Text style={styles.primaryText}>Check full demo availability</Text>
+          <Text style={styles.primaryText}>Open interactive demo</Text>
         </Pressable>
       </View>
       {status === "error" && (

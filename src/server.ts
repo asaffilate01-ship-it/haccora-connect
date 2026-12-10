@@ -8,6 +8,7 @@ import {
   isTrainingSandboxOrigin,
   isTrainingSandboxPath,
   isFullTrainingEntry,
+  isSameProjectDemoEntry,
   trainingServerRequestAllowed,
   TRAINING_CANONICAL_ORIGIN,
   TRAINING_ORIGIN,
@@ -185,7 +186,8 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const url = new URL(request.url);
-      // Never substitute a simulated dashboard for the real application demo.
+      // The canonical site offers a labelled simulation if the full application is disabled.
+      // The explicit full-demo entry and dedicated host still require an independent backend.
       const demoEntry = isFullTrainingEntry(url.pathname);
       const demoHost = isTrainingHost(url.hostname);
       let demoBackend: string | undefined;
@@ -201,6 +203,14 @@ export default {
         const config = getPublicSupabaseConfig(TRAINING_HOST);
         const activated = process.env.HACCORA_FULL_DEMO_ENABLED === "true";
         if (!activated || !config.configured || !config.url) {
+          if (url.origin === TRAINING_CANONICAL_ORIGIN && isSameProjectDemoEntry(url.pathname)) {
+            return withSecurityHeaders(
+              new Response(request.method === "HEAD" ? null : trainingPage, {
+                headers: { "Content-Type": "text/html; charset=utf-8" },
+              }),
+              request,
+            );
+          }
           return withSecurityHeaders(
             new Response(
               request.method === "HEAD"

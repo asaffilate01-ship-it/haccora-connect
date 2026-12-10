@@ -75,9 +75,18 @@ function fixture(enabled, url = isolated) {
   };
 }
 
-test("primary demo routes never fall back to a simulated dashboard", async () => {
+test("same-site simulation is available while explicit full application stays gated", async () => {
   for (const runtime of [fixture(false), fixture(true, production)]) {
-    for (const url of [canonical + "/demo", canonical + "/training", demo + "/app"]) {
+    for (const path of ["/demo", "/training", "/demo/", "/training/"]) {
+      const response = await runtime.request(canonical + path);
+      assert.equal(response.status, 200);
+      assert.equal(await response.text(), "Supplementary practice material");
+      assert.match(response.headers.get("content-security-policy"), /connect-src 'self';/);
+      assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+      assert.equal((await runtime.request(canonical + path, "POST")).status, 403);
+      assert.equal((await runtime.request(canonical + path, "HEAD")).status, 200);
+    }
+    for (const url of [canonical + "/full-demo", demo + "/app"]) {
       const response = await runtime.request(url);
       assert.equal(response.status, 503);
       const body = await response.text();
@@ -90,7 +99,7 @@ test("primary demo routes never fall back to a simulated dashboard", async () =>
   }
 
   const runtime = fixture(true);
-  for (const path of ["/demo", "/training"]) {
+  for (const path of ["/demo", "/training", "/full-demo"]) {
     const response = await runtime.request(canonical + path);
     assert.equal(response.status, 302);
     assert.equal(response.headers.get("location"), demo + "/login");

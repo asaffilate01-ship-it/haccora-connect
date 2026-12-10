@@ -149,3 +149,20 @@ test("practice entry requires a private same-origin-only connection policy", asy
     assert.equal(result.fullDemo.entryVerified, true);
   }
 });
+
+test("same-project demonstration is never reported as the independent full application", async () => {
+  const body =
+    '<p id="entry-kind">Private demo</p><form id="login-form"></form>simulated operational workspace';
+  const page = [body, { headers: { ...headers, "content-security-policy": "connect-src 'self'" } }];
+  const result = await inspectHostedTraining({
+    releaseSha: sha,
+    request: request({
+      [origin + "/demo"]: page,
+      [origin + "/training"]: page,
+    }),
+  });
+  assert.equal(result.sameProjectDemo.simulationEntry, true);
+  assert.equal(result.sameProjectDemo.entryVerified, true);
+  assert.equal(result.fullDemo.entryVerified, false);
+  assert.equal(result.privateAcceptanceVerified, false);
+});
