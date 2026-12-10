@@ -47,3 +47,7 @@ isolated login and release as /demo. Both redirects and the login require
 private, no-store and no-referrer headers. The /practice page must enforce its
 same-origin-only connection policy. A reachable but stale or insecure page is
 not a verified entry, and a verified entry still does not prove private access.
+
+The public diagnostic also runs on main-branch pushes, using the pushed revision
+as the expected release. A newly merged but not yet published revision can
+legitimately report deployment drift; this read-only report is not a deployment.

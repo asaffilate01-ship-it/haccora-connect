@@ -9,3 +9,15 @@ export function trainingRequestPrefix(access?: TrainingAccessRequest): string {
   if (access === "demo") return "[Full application demo access request] ";
   return "";
 }
+
+/** Classification is a queue display hint only. An enquiry never grants access. */
+export function classifyTrainingEnquiry(
+  enquiryType: string,
+  message: string | null,
+): TrainingAccessRequest | undefined {
+  if (enquiryType !== "demo" || !message) return undefined;
+  for (const access of ["practice", "demo"] as const) {
+    if (message.startsWith(trainingRequestPrefix(access))) return access;
+  }
+  return undefined;
+}
