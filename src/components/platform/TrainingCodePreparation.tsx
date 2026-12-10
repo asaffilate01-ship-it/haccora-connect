@@ -49,8 +49,8 @@ export function TrainingCodePreparation() {
     <div className="mt-4 grid gap-4 text-sm">
       <p className="text-muted-foreground">
         Guided practice and the same-project interactive demo share one private cohort code. The
-        optional independent full application uses a separate code. Preparation does not activate
-        or send credentials.
+        optional independent full application uses a separate code. Preparation does not activate or
+        send credentials.
       </p>
       <div className="grid gap-2 sm:max-w-lg">
         <label htmlFor="training-code-kind" className="font-semibold">

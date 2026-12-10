@@ -1,7 +1,9 @@
 (() => {
   "use strict";
   const byId = (id) => document.getElementById(id);
-  const demoMode = ["/demo", "/demo/", "/training", "/training/"].includes(window.location.pathname);
+  const demoMode = ["/demo", "/demo/", "/training", "/training/"].includes(
+    window.location.pathname,
+  );
   if (demoMode) {
     byId("workspace-brand").textContent = "Interactive demo · UK";
     byId("entry-kind").textContent = "Private simulated demonstration";
