@@ -1,0 +1,97 @@
+name: Protected fresh training database bootstrap
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_project_ref:
+        description: Enter the dedicated Haccora Training UK project reference
+        required: true
+        type: string
+      mode:
+        description: Verify an empty target or explicitly bootstrap its schema
+        required: true
+        default: verify-only
+        type: choice
+        options:
+          - verify-only
+          - bootstrap
+
+permissions:
+  contents: read
+
+concurrency:
+  group: haccora-training-provision
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    if: github.ref == 'refs/heads/main'
+    environment: training
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      HACCORA_ENV: training
+      TRAINING_PROJECT_REF: ${{ vars.TRAINING_SUPABASE_PROJECT_REF }}
+      TRAINING_SUPABASE_URL: ${{ vars.TRAINING_SUPABASE_URL }}
+      PRODUCTION_SUPABASE_PROJECT_REF: ${{ vars.PRODUCTION_SUPABASE_PROJECT_REF }}
+      CONFIRMED_PROJECT_REF: ${{ inputs.confirm_project_ref }}
+      TRAINING_BOOTSTRAP_CONFIRM: ${{ vars.TRAINING_BOOTSTRAP_CONFIRM }}
+      TRAINING_MANAGEMENT_TOKEN: ${{ secrets.TRAINING_SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.TRAINING_SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.TRAINING_SUPABASE_DB_PASSWORD }}
+      HACCORA_EVIDENCE_DIR: release-evidence
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run migrations:check
+      - run: npm run secrets:check
+      - name: Verify empty dedicated project before linking or writing
+        run: node scripts/check-training-bootstrap.mjs
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        if: inputs.mode == 'bootstrap'
+        with:
+          version: 2.111.0
+      - name: Link only the verified training project
+        if: inputs.mode == 'bootstrap'
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_DB_PASSWORD"
+          supabase link --help > /dev/null
+          supabase db push --help > /dev/null
+          supabase link --project-ref "$TRAINING_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+          test "$(cat supabase/.temp/project-ref)" = "$TRAINING_PROJECT_REF"
+      - name: Preview migrations and recheck target before applying
+        if: inputs.mode == 'bootstrap'
+        run: |
+          set -euo pipefail
+          test "$(cat supabase/.temp/project-ref)" = "$TRAINING_PROJECT_REF"
+          supabase db push --dry-run --linked --password "$SUPABASE_DB_PASSWORD"
+          node scripts/check-training-bootstrap.mjs
+      - name: Apply schema to the verified empty training project
+        if: inputs.mode == 'bootstrap'
+        run: |
+          set -euo pipefail
+          test "$(cat supabase/.temp/project-ref)" = "$TRAINING_PROJECT_REF"
+          supabase db push --linked --password "$SUPABASE_DB_PASSWORD" --yes
+      - name: Verify the complete applied migration ledger
+        if: inputs.mode == 'bootstrap'
+        env:
+          MIGRATION_TARGET: training
+          MIGRATION_LIST_FILE: release-evidence/training-migration-list.txt
+        run: |
+          supabase migration list --linked --password "$SUPABASE_DB_PASSWORD" > "$MIGRATION_LIST_FILE"
+          node scripts/verify-remote-migration-ledger.mjs
+      - name: Retain redacted verification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: training-bootstrap-${{ github.sha }}
+          path: release-evidence/
+          if-no-files-found: warn
+          retention-days: 14

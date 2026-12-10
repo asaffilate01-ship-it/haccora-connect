@@ -15,3 +15,30 @@ The training target guard pins the known Haccora UK production project reference
 An incorrect configured production reference cannot make the real UK database a
 permitted demo target. An optional training owner email must stay inside the
 configured fictional .test domain.
+
+## Fresh dedicated database bootstrap
+
+Create a separate Supabase project named **Haccora Training UK** in the
+authorised account/organisation. No production or other product project may be
+used. Set the training environment's `TRAINING_SUPABASE_PROJECT_REF` and
+`TRAINING_BOOTSTRAP_CONFIRM=HACCORA_FRESH_TRAINING_SCHEMA_ONLY`. Supply
+`TRAINING_SUPABASE_ACCESS_TOKEN` and `TRAINING_SUPABASE_DB_PASSWORD` as
+protected training secrets, not repository-wide production credentials.
+
+Run **Protected fresh training database bootstrap** from main with the exact
+project reference. Its default verify-only mode checks the named project,
+catalogue, Auth/storage counts, migration history, scheduled jobs, Edge
+Functions and secret names using read-only management requests. It never
+returns customer records, secret values or credentials in its evidence.
+Unknown results or unexpected objects stop the workflow.
+
+Select bootstrap only for a newly created empty dedicated project. It links
+only that verified project, previews the migration plan, rechecks the target
+and applies the committed migrations. It verifies the complete migration
+ledger afterwards. It does not deploy Edge Functions, seed identities, send
+notifications or activate the hosted demo. If a run partially applies a
+migration, stop and review the dedicated database; never reset or repair an
+unknown ledger automatically. After successful bootstrap, use the existing
+Protected training demo provisioning workflow with separately configured
+private codes, then perform protected hosted acceptance. Managed Lovable
+production schema reconciliation is still separate.
