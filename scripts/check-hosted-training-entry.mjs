@@ -26,6 +26,7 @@ async function probe(request, url) {
       privateCache: /\bno-store\b/i.test(header("cache-control")),
       noindex: /\bnoindex\b/i.test(header("x-robots-tag")),
       policy: header("content-security-policy"),
+      noReferrer: header("referrer-policy") === "no-referrer",
       release: shaPattern.test(release) ? release : null,
     };
   } catch {
@@ -35,10 +36,11 @@ async function probe(request, url) {
 
 export async function inspectHostedTraining({ releaseSha, request = fetch }) {
   if (!shaPattern.test(releaseSha ?? "")) throw Error("Expected full release SHA");
-  const [health, practice, entry, login] = await Promise.all([
+  const [health, practice, entry, alias, login] = await Promise.all([
     probe(request, origin + "/health.json"),
     probe(request, origin + "/practice"),
     probe(request, origin + "/demo"),
+    probe(request, origin + "/training"),
     probe(request, demo + "/login"),
   ]);
   let healthRelease = null;
@@ -59,11 +61,19 @@ export async function inspectHostedTraining({ releaseSha, request = fetch }) {
     practice.status === 200 &&
     practice.contentType.startsWith("text/html") &&
     practice.body.includes('id="login-form"');
-  const fullRedirect =
-    [301, 302, 303, 307, 308].includes(entry.status) && entry.location === demo + "/login";
+  const redirectsToLogin = (response) =>
+    [301, 302, 303, 307, 308].includes(response.status) &&
+    response.location === demo + "/login";
+  const fullRedirect = redirectsToLogin(entry);
+  const aliasRedirect = redirectsToLogin(alias);
+  const privateResponse = (response) =>
+    response.privateCache === true && response.noindex === true && response.noReferrer === true;
+  const connectionPolicy = (response) =>
+    response.policy.split(";").find((value) => value.trim().startsWith("connect-src "));
+  const practicePolicy = connectionPolicy(practice)?.trim() === "connect-src 'self'";
   const unavailable = (response) =>
     response.status === 503 && response.body.includes("Full application demo unavailable");
-  const connect = login.policy.split(";").find((value) => value.trim().startsWith("connect-src "));
+  const connect = connectionPolicy(login);
   const sources = connect?.trim().split(/\s+/).slice(1) ?? [];
   const backend = sources.find((value) => /^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(value));
   const isolatedPolicy =
@@ -83,16 +93,19 @@ export async function inspectHostedTraining({ releaseSha, request = fetch }) {
     releaseMatches &&
     practice.release === releaseSha &&
     practiceEntry &&
-    practice.privateCache === true &&
-    practice.noindex === true;
+    privateResponse(practice) &&
+    practicePolicy;
   const fullEntryVerified =
     releaseMatches &&
     entry.release === releaseSha &&
+    alias.release === releaseSha &&
     login.release === releaseSha &&
     fullRedirect &&
+    aliasRedirect &&
     loginEntry &&
-    login.privateCache === true &&
-    login.noindex === true;
+    privateResponse(entry) &&
+    privateResponse(alias) &&
+    privateResponse(login);
 
   return {
     checkedAt: new Date().toISOString(),
@@ -104,13 +117,19 @@ export async function inspectHostedTraining({ releaseSha, request = fetch }) {
       loginForm: practiceEntry,
       privateCache: practice.privateCache === true,
       noindex: practice.noindex === true,
+      noReferrer: practice.noReferrer === true,
+      sameOriginConnectionPolicy: practicePolicy,
       entryVerified: practiceVerified,
     },
     fullDemo: {
       entryStatus: entry.status,
+      trainingAliasStatus: alias.status,
       loginStatus: login.status,
-      explicitlyUnavailable: unavailable(entry) || unavailable(login),
+      explicitlyUnavailable: unavailable(entry) || unavailable(alias) || unavailable(login),
       correctRedirect: fullRedirect,
+      correctTrainingAliasRedirect: aliasRedirect,
+      privateEntryHeaders:
+        privateResponse(entry) && privateResponse(alias) && privateResponse(login),
       isolatedConnectionPolicy: isolatedPolicy,
       loginPage: loginEntry,
       entryVerified: fullEntryVerified,

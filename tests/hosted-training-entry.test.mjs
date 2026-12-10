@@ -12,6 +12,7 @@ const headers = {
   "cache-control": "private, no-store",
   "x-robots-tag": "noindex, nofollow",
   "x-haccora-release": sha,
+  "referrer-policy": "no-referrer",
 };
 function request(overrides = {}) {
   const responses = {
@@ -19,8 +20,15 @@ function request(overrides = {}) {
       JSON.stringify({ status: "ok", service: "haccora-web", release: sha }),
       { headers: { ...headers, "content-type": "application/json" } },
     ],
-    [origin + "/practice"]: ['<form id="login-form"></form>', { headers }],
+    [origin + "/practice"]: [
+      '<form id="login-form"></form>',
+      { headers: { ...headers, "content-security-policy": "connect-src 'self'" } },
+    ],
     [origin + "/demo"]: [null, { status: 302, headers: { ...headers, location: demo + "/login" } }],
+    [origin + "/training"]: [
+      null,
+      { status: 302, headers: { ...headers, location: demo + "/login" } },
+    ],
     [demo + "/login"]: [
       "<title>Sign in — Haccora</title>",
       {
@@ -99,4 +107,45 @@ test("unreachable origins are reported without inventing a readiness result", as
   assert.equal(result.practice.entryVerified, false);
   assert.equal(result.fullDemo.entryVerified, false);
   assert.doesNotMatch(JSON.stringify(result), /private network detail/);
+});
+
+test("training alias must redirect to the isolated demo on the same verified release", async () => {
+  for (const changes of [
+    { location: origin + "/login" },
+    { "x-haccora-release": old },
+    { "cache-control": "public, max-age=60" },
+    { "referrer-policy": "unsafe-url" },
+  ]) {
+    const result = await inspectHostedTraining({
+      releaseSha: sha,
+      request: request({
+        [origin + "/training"]: [
+          null,
+          { status: 302, headers: { ...headers, location: demo + "/login", ...changes } },
+        ],
+      }),
+    });
+    assert.equal(result.practice.entryVerified, true);
+    assert.equal(result.fullDemo.entryVerified, false);
+  }
+});
+
+test("practice entry requires a private same-origin-only connection policy", async () => {
+  for (const changes of [
+    { "content-security-policy": "connect-src 'self' " + trainingBackend },
+    { "content-security-policy": "default-src 'self'" },
+    { "referrer-policy": "unsafe-url" },
+  ]) {
+    const result = await inspectHostedTraining({
+      releaseSha: sha,
+      request: request({
+        [origin + "/practice"]: [
+          '<form id="login-form"></form>',
+          { headers: { ...headers, "content-security-policy": "connect-src 'self'", ...changes } },
+        ],
+      }),
+    });
+    assert.equal(result.practice.entryVerified, false);
+    assert.equal(result.fullDemo.entryVerified, true);
+  }
 });

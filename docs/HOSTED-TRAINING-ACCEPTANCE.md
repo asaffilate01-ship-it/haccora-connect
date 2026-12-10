@@ -41,3 +41,9 @@ retains the redacted release-scoped acceptance artifact on success. No live
 customer authentication, provider dispatch or full demo provisioning occurs.
 The full production release workflow still retains its original acceptance step;
 this focused check does not replace production or native acceptance.
+
+The public diagnostic also checks the legacy /training alias against the same
+isolated login and release as /demo. Both redirects and the login require
+private, no-store and no-referrer headers. The /practice page must enforce its
+same-origin-only connection policy. A reachable but stale or insecure page is
+not a verified entry, and a verified entry still does not prove private access.
