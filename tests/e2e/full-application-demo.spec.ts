@@ -39,18 +39,40 @@ test.describe("real isolated Haccora application demonstration", () => {
     ) {
       throw new Error("Protected isolated demo acceptance configuration is incomplete.");
     }
-    const entry = await request.get("https://haccora.co.uk/demo", { maxRedirects: 0 });
-    expect(entry.status()).toBe(302);
-    expect(entry.headers().location).toBe(origin + "/login");
+    for (const path of ["/demo", "/training"]) {
+      const entry = await request.get("https://haccora.co.uk" + path, { maxRedirects: 0 });
+      expect(entry.status()).toBe(302);
+      expect(entry.headers().location).toBe(origin + "/login");
+      expect(entry.headers()["x-haccora-release"]).toBe(release);
+      expect(entry.headers()["cache-control"]).toContain("no-store");
+      expect(entry.headers()["referrer-policy"]).toBe("no-referrer");
+    }
     const health = await request.get(origin + "/health.json", { maxRedirects: 0 });
     expect(health.ok()).toBeTruthy();
     expect(health.headers()["x-haccora-release"]).toBe(release);
+    const login = await request.get(origin + "/login", { maxRedirects: 0 });
+    expect(login.status()).toBe(200);
+    expect(login.headers()["x-haccora-release"]).toBe(release);
+    expect(login.headers()["cache-control"]).toContain("no-store");
+    expect(login.headers()["referrer-policy"]).toBe("no-referrer");
+    const csp = login.headers()["content-security-policy"] ?? "";
+    const connect = csp.split(";").find((value) => value.trim().startsWith("connect-src "));
+    const sources = connect?.trim().split(/\s+/).slice(1) ?? [];
+    expect(sources).toContain("'self'");
+    expect(sources).toContain(trainingUrl);
+    expect(
+      sources.every(
+        (source) =>
+          source === "'self'" ||
+          source === trainingUrl ||
+          source === trainingUrl.replace("https:", "wss:"),
+      ),
+    ).toBeTruthy();
+    expect(csp).not.toContain(productionRef);
     const response = await page.goto(origin + "/login");
     expect(response?.ok()).toBeTruthy();
     expect(new URL(page.url()).origin).toBe(origin);
-    const csp = response?.headers()["content-security-policy"] ?? "";
-    expect(csp).toContain(trainingUrl);
-    expect(csp).not.toContain(productionRef);
+    expect(response?.headers()["x-haccora-release"]).toBe(release);
     await expect(page.getByText("Explore the real Haccora workspace.")).toBeVisible();
     await expect(page.getByLabel("Email", { exact: true })).toHaveCount(0);
   });

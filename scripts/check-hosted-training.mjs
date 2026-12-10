@@ -272,6 +272,45 @@ export async function verifyHostedTraining({ code, releaseSha, request = fetch }
     checks.push("supervisor-assessment-and-role-boundary");
 
     await choose(a, first.id, first.sites[0], "owner");
+    const recipeInput = {
+      action: "record",
+      module: "menu",
+      title: "Hosted fictional recipe",
+      note: "First fictional ingredient version.",
+      result: "recorded",
+    };
+    await call(a, recipeInput);
+    const recipe = a.snapshot.records.at(-1);
+    const allergen = {
+      ...recipeInput,
+      module: "allergens",
+      sourceId: recipe.id,
+      note: "Fictional supplier information reviewed.",
+    };
+    const labelInput = { ...allergen, module: "labels" };
+    await call(a, labelInput, 400);
+    await call(a, { ...allergen, result: "review" });
+    const discrepancy = a.snapshot.records.at(-1);
+    requireCheck(
+      discrepancy.sourceId === recipe.id && a.snapshot.recipeSources.labels.length === 0,
+      "flagged allergen blocks labels",
+    );
+    await call(a, {
+      action: "resolve",
+      id: discrepancy.id,
+      note: "Fictional discrepancy investigated.",
+    });
+    requireCheck(a.snapshot.recipeSources.labels.length === 0, "closure is not label approval");
+    await call(a, allergen);
+    const review = a.snapshot.records.at(-1);
+    await call(a, { ...labelInput, sourceId: review.id });
+    requireCheck(a.snapshot.records.at(-1).sourceId === review.id, "linked fictional label review");
+    await call(a, { ...recipeInput, note: "Revised fictional ingredients." });
+    await call(a, allergen, 400);
+    await call(a, { ...labelInput, sourceId: review.id }, 400);
+    requireCheck(a.snapshot.recipeSources.labels.length === 0, "stale label source rejected");
+    checks.push("recipe-allergen-ppds-version-boundary");
+
     const asset = a.snapshot.assets[0];
     requireCheck(Boolean(asset?.id), "seeded equipment");
     const label = await call(a, { action: "asset-label", assetId: asset.id });

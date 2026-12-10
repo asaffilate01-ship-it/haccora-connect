@@ -10,3 +10,8 @@ The demo uses the same source code with an independently provisioned, disposable
 6. Run verify-only to verify existing accounts and tenant isolation. Re-provisioning rotates private credentials and can refresh the original acceptance fixtures; never run against live customer data.
 
 This workflow does not create a Supabase project, configure external providers, apply migrations or prove full browser/device acceptance. See UK-TRAINING-DEMO.md for hosting and public configuration. Only enable marketing access after hosted role and isolation tests pass.
+
+The training target guard pins the known Haccora UK production project reference.
+An incorrect configured production reference cannot make the real UK database a
+permitted demo target. An optional training owner email must stay inside the
+configured fictional .test domain.

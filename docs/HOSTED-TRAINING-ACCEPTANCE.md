@@ -51,3 +51,9 @@ not a verified entry, and a verified entry still does not prove private access.
 The public diagnostic also runs on main-branch pushes, using the pushed revision
 as the expected release. A newly merged but not yet published revision can
 legitimately report deployment drift; this read-only report is not a deployment.
+
+Protected practice acceptance now also exercises the complete fictional recipe,
+allergen discrepancy, corrective closure and PPDS review chain. A new recipe
+version must invalidate the old label source; this is a simulation and does not
+approve real labels. Full application acceptance checks both public redirects
+and the exact isolated login connection policy before entering credentials.
