@@ -230,7 +230,10 @@ function TrainingWorkspace() {
           style={styles.primary}
           onPress={() => {
             void Linking.openURL("https://haccora.co.uk/practice").catch(() =>
-              Alert.alert("Practice portal unavailable", "Open haccora.co.uk/practice in a browser."),
+              Alert.alert(
+                "Practice portal unavailable",
+                "Open haccora.co.uk/practice in a browser.",
+              ),
             );
           }}
         >
