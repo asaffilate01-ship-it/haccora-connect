@@ -21,7 +21,7 @@ test("academy demonstrates linked food-safety workflows at every device size", a
   // Intercept the exact origin: no production requests, credentials or database writes.
   const origin = "https://haccora.co.uk";
   const assets = new Map([
-    ["/training", ["training-sandbox.html", "text/html"]],
+    ["/practice", ["training-sandbox.html", "text/html"]],
     ["/training-sandbox.js", ["training-sandbox.js", "text/javascript"]],
     ["/training-sandbox.css", ["training-sandbox.css", "text/css"]],
   ]);
@@ -60,7 +60,7 @@ test("academy demonstrates linked food-safety workflows at every device size", a
     await route.fulfill({ json: { snapshot: { ...sandboxSnapshot(state), revision } } });
   });
 
-  await page.goto(origin + "/training?lesson=temperature");
+  await page.goto(origin + "/practice?lesson=temperature");
   await page.getByLabel("Training access code").fill("local-test-code-only");
   await page.getByRole("button", { name: "Open practice workspace" }).click();
   await expect(page.locator("#module-title")).toHaveText("Temperatures");
@@ -180,7 +180,7 @@ test("academy demonstrates linked food-safety workflows at every device size", a
 test("asset QR image decodes and produces linked history on each viewport", async ({ page }) => {
   const origin = "https://haccora.co.uk";
   const assets = new Map([
-    ["/training", ["src/lib/training-sandbox.html", "text/html"]],
+    ["/practice", ["src/lib/training-sandbox.html", "text/html"]],
     ["/training-sandbox.js", ["src/lib/training-sandbox.js", "text/javascript"]],
     ["/training-sandbox.css", ["src/lib/training-sandbox.css", "text/css"]],
     [
@@ -264,7 +264,7 @@ test("asset QR image decodes and produces linked history on each viewport", asyn
     }
     await route.fulfill({ json: { snapshot: { ...sandboxSnapshot(state), revision } } });
   });
-  await page.goto(origin + "/training");
+  await page.goto(origin + "/practice");
   await page.getByLabel("Training access code").fill("local-test-code-only");
   await page.getByRole("button", { name: "Open practice workspace" }).click();
   await page.getByRole("button", { name: "Equipment & QR scanner" }).click();

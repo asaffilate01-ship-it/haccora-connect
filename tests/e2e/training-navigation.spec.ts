@@ -19,7 +19,7 @@ test("training shortcuts navigate scoped tools without leaving the practice sess
 }) => {
   const origin = "https://haccora.co.uk";
   const assets = new Map([
-    ["/training", ["training-sandbox.html", "text/html"]],
+    ["/practice", ["training-sandbox.html", "text/html"]],
     ["/training-sandbox.js", ["training-sandbox.js", "text/javascript"]],
     ["/training-sandbox.css", ["training-sandbox.css", "text/css"]],
   ]);
@@ -58,7 +58,7 @@ test("training shortcuts navigate scoped tools without leaving the practice sess
     await route.fulfill({ json: { snapshot: { ...model.sandboxSnapshot(state), revision } } });
   });
 
-  await page.goto(origin + "/training");
+  await page.goto(origin + "/practice");
   const nav = page.getByRole("navigation", { name: "Training workspace shortcuts" });
   await expect(nav).toBeHidden();
   await page.getByLabel("Training access code").fill("local-test-code-only");
