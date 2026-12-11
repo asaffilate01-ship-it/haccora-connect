@@ -1,3 +1,5 @@
+import { assessOperationsEvidence } from "./operations-health-evidence.mjs";
+
 const url = (process.env.OPERATIONS_HEALTH_URL ?? "").trim();
 const secret = (process.env.OPERATIONS_MONITOR_SECRET ?? "").trim();
 
@@ -41,39 +43,31 @@ try {
   throw new Error(`Operations health returned non-JSON content (${response.status})`);
 }
 
-const expectedJobs = new Set([
-  "file-scan",
-  "operations-dispatch",
-  "integration-dispatch",
-  "notification-dispatch",
-]);
-const jobs = Array.isArray(result.jobs) ? result.jobs : [];
-const returnedJobs = new Set(jobs.map((job) => job?.jobName));
-const missingJobs = [...expectedJobs].filter((job) => !returnedJobs.has(job));
-const overdueJobs = jobs.filter((job) => job?.overdue).map((job) => job.jobName);
-const deadLetters = Object.values(result.queues ?? {}).reduce(
-  (total, count) => total + (Number.isFinite(Number(count)) ? Number(count) : 0),
-  0,
-);
+const evidence = assessOperationsEvidence(result);
+const { missingJobs, invalidJobs, overdueJobs, deadLetters, queuesVerified } = evidence;
 
 if (
   !response.ok ||
   result.status !== "ok" ||
   missingJobs.length ||
+  invalidJobs.length ||
   overdueJobs.length ||
+  !queuesVerified ||
   result.schema?.ready !== true ||
-  deadLetters > 0
+  deadLetters !== 0
 ) {
   throw new Error(
     `Operations health is degraded: ${JSON.stringify({
       status: result.status ?? "unknown",
       httpStatus: response.status,
       missingJobs,
+      invalidJobs,
       overdueJobs,
       deadLetters,
+      queuesVerified,
       schemaReady: result.schema?.ready === true,
     })}`,
   );
 }
 
-console.log(`Production operations health passed (${jobs.length} scheduler heartbeats).`);
+console.log("Production operations health passed (4 scheduler heartbeats).");

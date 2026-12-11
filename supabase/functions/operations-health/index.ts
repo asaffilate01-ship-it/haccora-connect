@@ -8,21 +8,11 @@ import {
 import { evaluateSchemaReadiness } from "../_shared/schema-readiness.ts";
 import { serviceClient } from "../_shared/supabase.ts";
 
-type Heartbeat = {
-  job_name: string;
-  last_status: "started" | "succeeded" | "failed";
-  last_started_at: string;
-  last_succeeded_at: string | null;
-  last_failed_at: string | null;
-  last_duration_ms: number | null;
-};
-
-const requiredJobs = new Map([
-  ["file-scan", 15],
-  ["operations-dispatch", 15],
-  ["integration-dispatch", 15],
-  ["notification-dispatch", 35],
-]);
+import {
+  assessSchedulerHeartbeats,
+  type Heartbeat,
+  requireQueueCount,
+} from "../_shared/operations-readiness.ts";
 
 async function countRows(
   client: ReturnType<typeof serviceClient>,
@@ -34,7 +24,7 @@ async function countRows(
     .select("id", { count: "exact", head: true })
     .eq("status", status);
   if (error) throw error;
-  return count ?? 0;
+  return requireQueueCount(count);
 }
 
 Deno.serve(async (request) => {
@@ -67,32 +57,10 @@ Deno.serve(async (request) => {
       ]);
     if (heartbeatError) throw heartbeatError;
 
-    const heartbeats = new Map(
-      ((heartbeatRows ?? []) as Heartbeat[]).map((row) => [row.job_name, row]),
+    const jobs = assessSchedulerHeartbeats(
+      (heartbeatRows ?? []) as Heartbeat[],
+      checkedAt,
     );
-    const jobs = [...requiredJobs].map(([jobName, maximumAgeMinutes]) => {
-      const heartbeat = heartbeats.get(jobName);
-      const ageMinutes = heartbeat?.last_succeeded_at
-        ? Math.floor(
-          (checkedAt.getTime() - Date.parse(heartbeat.last_succeeded_at)) /
-            60_000,
-        )
-        : null;
-      const overdue = !heartbeat?.last_succeeded_at ||
-        heartbeat.last_status === "failed" ||
-        ageMinutes === null ||
-        ageMinutes > maximumAgeMinutes;
-      return {
-        jobName,
-        lastStatus: heartbeat?.last_status ?? "not_run",
-        lastSucceededAt: heartbeat?.last_succeeded_at ?? null,
-        lastFailedAt: heartbeat?.last_failed_at ?? null,
-        lastDurationMs: heartbeat?.last_duration_ms ?? null,
-        maximumAgeMinutes,
-        ageMinutes,
-        overdue,
-      };
-    });
     const queues = {
       notificationDeadLetters: queueCounts[0],
       fileScanDeadLetters: queueCounts[1],

@@ -179,6 +179,10 @@ type PlatformReadiness = {
     items: Array<{ key: string; available: boolean }>;
   };
   adyen?: { status: "not_configured" | "unavailable" | "test_connected"; environment: "test" };
+  training?: {
+    gate: "enabled" | "disabled" | "unavailable";
+    hostedAcceptanceVerified: false;
+  };
   caveat: string;
 };
 
@@ -366,9 +370,18 @@ function PlatformOperations() {
     [],
   );
   const publicReadyCount = publicSignals.filter((signal) => signal.ready).length;
-  const deadLetterCount = readiness
-    ? Object.values(readiness.operations.queues).reduce((sum, count) => sum + count, 0)
-    : 0;
+  const queueCounts = readiness
+    ? [
+        readiness.operations.queues.notificationDeadLetters,
+        readiness.operations.queues.fileScanDeadLetters,
+        readiness.operations.queues.webhookDeadLetters,
+      ]
+    : [];
+  const deadLetterCount =
+    queueCounts.length === 3 &&
+    queueCounts.every((count) => Number.isSafeInteger(count) && count >= 0)
+      ? queueCounts.reduce((sum, count) => sum + count, 0)
+      : null;
   const launchConfigurationReady =
     readiness?.status === "configured" &&
     readiness.schema?.ready === true &&
@@ -714,7 +727,9 @@ function PlatformOperations() {
                     ? `${readiness.operations.jobs.filter((job) => !job.overdue).length}/4`
                     : "—"
                 }
-                detail={`${deadLetterCount} dead letters`}
+                detail={
+                  deadLetterCount === null ? "Queue evidence unavailable" : `${deadLetterCount} dead letters`
+                }
                 ready={readiness?.operations.status === "healthy"}
               />
               <ReadinessMetric
@@ -815,6 +830,32 @@ function PlatformOperations() {
                   />
                 ))}
                 {!readiness?.schema && <EmptySignal />}
+              </div>
+            </div>
+
+            <div className="border-t border-border p-5 md:p-6">
+              <h3 className="text-sm font-black">Private training and demo</h3>
+              <p className="mt-2 text-sm text-muted-foreground">
+                The same-project simulation shares the guided practice gate. An enabled gate does
+                not verify a specific access code, the public entry or hosted workflows.
+              </p>
+              <div className="mt-3 grid gap-2 md:grid-cols-2">
+                <SignalRow
+                  label="Training database gate"
+                  ready={readiness?.training?.gate === "enabled"}
+                  detail={
+                    readiness?.training?.gate === "enabled"
+                      ? "Enabled · authentication verification required"
+                      : readiness?.training?.gate === "disabled"
+                        ? "Disabled or not configured"
+                        : "Status unavailable"
+                  }
+                />
+                <SignalRow
+                  label="Hosted training acceptance"
+                  ready={false}
+                  detail="Check the protected release acceptance evidence before issuing access"
+                />
               </div>
             </div>
 
