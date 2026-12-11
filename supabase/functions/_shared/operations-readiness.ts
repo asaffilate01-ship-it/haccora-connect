@@ -21,10 +21,7 @@ export function requireQueueCount(count: unknown): number {
   return count;
 }
 
-export function assessSchedulerHeartbeats(
-  rows: Heartbeat[],
-  checkedAt: Date,
-) {
+export function assessSchedulerHeartbeats(rows: Heartbeat[], checkedAt: Date) {
   return [...requiredJobs].map(([jobName, maximumAgeMinutes]) => {
     const matches = rows.filter((row) => row.job_name === jobName);
     const heartbeat = matches.length === 1 ? matches[0] : undefined;

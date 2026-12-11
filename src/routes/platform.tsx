@@ -384,6 +384,8 @@ function PlatformOperations() {
       : null;
   const launchConfigurationReady =
     readiness?.status === "configured" &&
+    readiness.operations.status === "healthy" &&
+    deadLetterCount === 0 &&
     readiness.schema?.ready === true &&
     publicReadyCount === publicSignals.length &&
     mfaLevel === "aal2";
@@ -728,9 +730,11 @@ function PlatformOperations() {
                     : "—"
                 }
                 detail={
-                  deadLetterCount === null ? "Queue evidence unavailable" : `${deadLetterCount} dead letters`
+                  deadLetterCount === null
+                    ? "Queue evidence unavailable"
+                    : `${deadLetterCount} dead letters`
                 }
-                ready={readiness?.operations.status === "healthy"}
+                ready={readiness?.operations.status === "healthy" && deadLetterCount === 0}
               />
               <ReadinessMetric
                 label="Server configuration"
