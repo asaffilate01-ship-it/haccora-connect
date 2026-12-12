@@ -163,7 +163,15 @@ function WorkspaceAssistant({
       if (request !== statusRequest.current) return;
       if (result.error) throw result.error;
       const data = result.data as BridgeStatus | null;
-      if (!data || data.countryCode !== "GB" || typeof data.connected !== "boolean") {
+      if (
+        !data ||
+        data.countryCode !== "GB" ||
+        typeof data.connected !== "boolean" ||
+        !data.entitlements ||
+        typeof data.entitlements !== "object" ||
+        Array.isArray(data.entitlements) ||
+        (data.connected && data.mode !== "standalone" && data.mode !== "dishbee-addon")
+      ) {
         throw new Error("Invalid workspace connection status");
       }
       setBridge(data);
@@ -467,7 +475,9 @@ function WorkspaceAssistant({
             ? "Checking workspace connection…"
             : bridge?.connected
               ? "Omniqora connection verified"
-              : "Omniqora connection unverified"}
+              : bridge
+                ? "Omniqora connection inactive"
+                : "Omniqora connection unverified"}
         </p>
         <button
           type="button"
@@ -482,8 +492,9 @@ function WorkspaceAssistant({
       {!statusLoading && !bridge?.connected && (
         <div className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm flex gap-2">
           <AlertTriangle size={17} className="shrink-0" />
-          This workspace is not currently connected to Omniqora. Core Haccora remains available, but
-          central AI is fail-closed.
+          {bridge
+            ? "This workspace has no active Omniqora connection. Central AI is disabled."
+            : "Omniqora status could not be verified. Central AI remains disabled until rechecked."}
         </div>
       )}
 
@@ -519,7 +530,12 @@ function WorkspaceAssistant({
                 </p>
               </div>
               <span className="text-xs rounded-full border border-border px-3 py-1">
-                {bridge?.mode === "dishbee-addon" ? "Dishbee add-on" : "Standalone Haccora"} · UK
+                {bridge?.mode === "dishbee-addon"
+                  ? "Dishbee add-on"
+                  : bridge?.mode === "standalone"
+                    ? "Standalone Haccora"
+                    : "Connection mode unverified"}{" "}
+                · UK
               </span>
             </div>
 
