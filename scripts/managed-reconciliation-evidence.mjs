@@ -152,7 +152,9 @@ export function reconcileManagedEvidence(localVersions, ledger, audit, requireme
 async function main() {
   const [ledgerFile, auditFile] = process.argv.slice(2);
   if (!ledgerFile || !auditFile || process.argv.length !== 4) {
-    throw new Error("Usage: node scripts/managed-reconciliation-evidence.mjs ledger.json audit.json");
+    throw new Error(
+      "Usage: node scripts/managed-reconciliation-evidence.mjs ledger.json audit.json",
+    );
   }
   const sql = await readFile("scripts/audit-production-schema.sql", "utf8");
   const files = (await readdir("supabase/migrations")).filter((file) => file.endsWith(".sql"));
