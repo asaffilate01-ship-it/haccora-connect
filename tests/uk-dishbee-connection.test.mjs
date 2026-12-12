@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dishbeeDeliveryLabel, validateDishbeeMappings } from "../src/lib/dishbee-connection.ts";
+import {
+  dishbeeDeliveryLabel,
+  readDishbeeRuntime,
+  validateDishbeeMappings,
+} from "../src/lib/dishbee-connection.ts";
 
 const locations = [
   { id: "a", name: "Kitchen A" },
@@ -43,4 +47,66 @@ test("configured Dishbee status does not imply successful or current delivery", 
     dishbeeDeliveryLabel({ status: "live", lastEventAt: "2026-12-08T10:00:00Z" }),
     "Event received · verify freshness",
   );
+});
+
+function runtimeFixture() {
+  return {
+    connectionId: uuid,
+    dishbeeTenantId: uuid,
+    status: "live",
+    lastEventAt: null,
+    lastError: null,
+    locations: [{ dishbeeLocationId: uuid, haccoraLocationId: uuid, active: true }],
+  };
+}
+
+test("a missing or failed runtime RPC does not become a confirmed empty connection", async () => {
+  const unavailable = { available: false, runtime: null };
+  assert.deepEqual(
+    await readDishbeeRuntime(async () => ({ data: null, error: { code: "PGRST202" } })),
+    unavailable,
+  );
+  assert.deepEqual(
+    await readDishbeeRuntime(async () => {
+      throw new Error("network unavailable");
+    }),
+    unavailable,
+  );
+  assert.deepEqual(
+    await readDishbeeRuntime(async () => ({ data: {}, error: null })),
+    { available: true, runtime: null },
+  );
+});
+
+test("valid runtime evidence preserves active state and strips unexpected properties", async () => {
+  const data = runtimeFixture();
+  data.locations[0].active = false;
+  const result = await readDishbeeRuntime(async () => ({
+    data: { ...data, token_hash: "never rendered" },
+    error: null,
+  }));
+  assert.deepEqual(result, { available: true, runtime: data });
+  assert.equal(dishbeeDeliveryLabel({ status: "paused" }), "Connection paused");
+});
+
+test("malformed runtime evidence fails closed before any setup or rotation", async () => {
+  const cases = [
+    null,
+    [],
+    { status: "live" },
+    { ...runtimeFixture(), status: "unknown" },
+    { ...runtimeFixture(), lastEventAt: "invalid date" },
+    { ...runtimeFixture(), locations: null },
+    { ...runtimeFixture(), locations: [{ ...runtimeFixture().locations[0], active: "false" }] },
+    {
+      ...runtimeFixture(),
+      locations: [...runtimeFixture().locations, ...runtimeFixture().locations],
+    },
+  ];
+  for (const data of cases) {
+    assert.deepEqual(await readDishbeeRuntime(async () => ({ data, error: null })), {
+      available: false,
+      runtime: null,
+    });
+  }
 });
