@@ -72,10 +72,9 @@ test("unknown queue evidence cannot be interpreted as zero", () => {
   assert.deepEqual(assessOperationsEvidence({ jobs: [...jobs, jobs[0]], queues }).invalidJobs, [
     "file-scan",
   ]);
-  assert.deepEqual(
-    assessOperationsEvidence({ jobs: jobs.slice(1), queues }).missingJobs,
-    ["file-scan"],
-  );
+  assert.deepEqual(assessOperationsEvidence({ jobs: jobs.slice(1), queues }).missingJobs, [
+    "file-scan",
+  ]);
   assert.deepEqual(
     assessOperationsEvidence({
       jobs: [{ ...jobs[0], ageMinutes: null, overdue: false }, ...jobs.slice(1)],

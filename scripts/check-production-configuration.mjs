@@ -102,7 +102,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   for (const item of report.issues) {
     console.error(item.name + ": " + item.requirement);
   }
-  console.log(report.scope + " configuration: " + (report.ready ? "shape-valid" : "action required"));
+  console.log(
+    report.scope + " configuration: " + (report.ready ? "shape-valid" : "action required"),
+  );
   console.log("No provider, authentication or hosted workflow acceptance is implied.");
   if (!report.ready) process.exitCode = 1;
 }

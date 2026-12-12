@@ -40,15 +40,19 @@ test("monitoring refuses every non-authorised target before sending its secret",
 });
 
 test("monitoring sends the protected credential only to the authorised exact endpoint", async () => {
-  const jobs = ["file-scan", "operations-dispatch", "integration-dispatch", "notification-dispatch"]
-    .map((jobName) => ({
-      jobName,
-      lastStatus: "succeeded",
-      lastSucceededAt: "2026-12-12T12:00:00Z",
-      ageMinutes: 1,
-      maximumAgeMinutes: jobName === "notification-dispatch" ? 35 : 15,
-      overdue: false,
-    }));
+  const jobs = [
+    "file-scan",
+    "operations-dispatch",
+    "integration-dispatch",
+    "notification-dispatch",
+  ].map((jobName) => ({
+    jobName,
+    lastStatus: "succeeded",
+    lastSucceededAt: "2026-12-12T12:00:00Z",
+    ageMinutes: 1,
+    maximumAgeMinutes: jobName === "notification-dispatch" ? 35 : 15,
+    overdue: false,
+  }));
   const payload = {
     status: "ok",
     jobs,

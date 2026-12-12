@@ -49,10 +49,10 @@ test("managed Lovable preflight never requires direct database deployment creden
     ...protectedEnv,
     PRODUCTION_DATABASE_MANAGER: "direct-supabase",
   });
-  assert.deepEqual(direct.issues.map((item) => item.name), [
-    "SUPABASE_ACCESS_TOKEN",
-    "PRODUCTION_SUPABASE_DB_PASSWORD",
-  ]);
+  assert.deepEqual(
+    direct.issues.map((item) => item.name),
+    ["SUPABASE_ACCESS_TOKEN", "PRODUCTION_SUPABASE_DB_PASSWORD"],
+  );
 });
 
 test("repository and protected preflights reject unsafe targets and missing configuration", () => {
@@ -65,7 +65,10 @@ test("repository and protected preflights reject unsafe targets and missing conf
     { OPERATIONS_MONITOR_SECRET: repository.CRON_SECRET },
     { PRODUCTION_RELEASE_SHA: "short" },
   ]) {
-    assert.equal(checkProductionConfiguration("repository", { ...repository, ...changes }).ready, false);
+    assert.equal(
+      checkProductionConfiguration("repository", { ...repository, ...changes }).ready,
+      false,
+    );
   }
   for (const changes of [
     { HACCORA_HOSTED_TRAINING_CODE: "" },
@@ -73,7 +76,10 @@ test("repository and protected preflights reject unsafe targets and missing conf
     { ROLE_ACCEPTANCE_PLATFORM_AUDITOR_EMAIL: protectedEnv.ROLE_ACCEPTANCE_PLATFORM_OWNER_EMAIL },
     { ROLE_ACCEPTANCE_OWNER_EMAIL: "real-customer@other.test" },
   ]) {
-    assert.equal(checkProductionConfiguration("protected", { ...protectedEnv, ...changes }).ready, false);
+    assert.equal(
+      checkProductionConfiguration("protected", { ...protectedEnv, ...changes }).ready,
+      false,
+    );
   }
   const report = checkProductionConfiguration("repository", {
     ...repository,
@@ -83,7 +89,8 @@ test("repository and protected preflights reject unsafe targets and missing conf
 });
 
 test("legacy JWT acceptance checks role and project without claiming signature verification", () => {
-  const key = (claims) => "header." + Buffer.from(JSON.stringify(claims)).toString("base64url") + ".sig";
+  const key = (claims) =>
+    "header." + Buffer.from(JSON.stringify(claims)).toString("base64url") + ".sig";
   assert.equal(
     checkProductionConfiguration("repository", {
       ...repository,
