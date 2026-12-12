@@ -33,3 +33,15 @@ test("integration UI isolates workspace state and distinguishes failures from em
   assert.match(source, /data\?\.ok !== true/);
   assert.match(source, /A queued/);
 });
+
+test("unavailable Dishbee is isolated and cannot rotate or reactivate mappings", async () => {
+  const source = await read("src/routes/app.integrations.tsx");
+  assert.match(source, /readDishbeeRuntime\(\(\) =>/);
+  assert.match(source, /setDishbeeUnavailable\(!dishbeeResult.available\)/);
+  assert.match(source, /loading \|\| loadError \|\| dishbeeUnavailable \|\| dishbeeBusy/);
+  assert.match(source, /disabled=\{dishbeeUnavailable \|\| dishbeeBusy \|\| user\?\.role !== "owner"\}/);
+  assert.match(source, /\.filter\(\(row\) => row.active\)/);
+  assert.match(source, /Retry connection status/);
+  assert.doesNotMatch(source, /dishbeeResult\.error/);
+  assert.match(source, /\[endpointResult, deliveryResult, locationResult, dokuveraResult\]\.some/);
+});
