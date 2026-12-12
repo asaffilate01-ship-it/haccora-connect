@@ -58,7 +58,10 @@ function fixture() {
 }
 
 test("production catalogue requirements include all current advanced groups", async () => {
-  const sql = await readFile(new URL("../scripts/audit-production-schema.sql", import.meta.url), "utf8");
+  const sql = await readFile(
+    new URL("../scripts/audit-production-schema.sql", import.meta.url),
+    "utf8",
+  );
   const groups = requirementsFromSql(sql);
   assert.equal(groups.size, 18);
   assert.equal(groups.get("dishbee-runtime").objects.size, 5);
