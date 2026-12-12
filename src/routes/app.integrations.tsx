@@ -17,7 +17,12 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { getPublicSupabaseConfig } from "@/integrations/supabase/config";
 import { useAuth } from "@/lib/auth";
-import { dishbeeDeliveryLabel, validateDishbeeMappings } from "@/lib/dishbee-connection";
+import {
+  dishbeeDeliveryLabel,
+  readDishbeeRuntime,
+  validateDishbeeMappings,
+  type DishbeeRuntime,
+} from "@/lib/dishbee-connection";
 
 export const Route = createFileRoute("/app/integrations")({ component: IntegrationsPage });
 
@@ -47,14 +52,6 @@ type DokuveraConnection = {
   enabled: boolean;
   created_at: string;
 };
-type DishbeeRuntime = {
-  connectionId?: string;
-  dishbeeTenantId?: string;
-  status?: string;
-  lastEventAt?: string | null;
-  lastError?: string | null;
-  locations?: Array<{ dishbeeLocationId: string; haccoraLocationId: string; active: boolean }>;
-};
 
 function IntegrationsPage() {
   const { user } = useAuth();
@@ -79,6 +76,7 @@ function IntegrationWorkspace() {
   const [locations, setLocations] = useState<Location[]>([]);
   const [dokuveraConnections, setDokuveraConnections] = useState<DokuveraConnection[]>([]);
   const [dishbeeRuntime, setDishbeeRuntime] = useState<DishbeeRuntime | null>(null);
+  const [dishbeeUnavailable, setDishbeeUnavailable] = useState(true);
   const [dishbeeTenantId, setDishbeeTenantId] = useState("");
   const [dishbeeMappings, setDishbeeMappings] = useState<Record<string, string>>({});
   const [dishbeeSecret, setDishbeeSecret] = useState<string | null>(null);
@@ -101,6 +99,7 @@ function IntegrationWorkspace() {
     const isCurrent = () => request === requestId.current;
     setLoading(true);
     setLoadError(false);
+    setDishbeeUnavailable(true);
     try {
       if (!organizationId) throw new Error("Workspace required");
       const [endpointResult, deliveryResult, locationResult, dokuveraResult, dishbeeResult] =
@@ -127,17 +126,15 @@ function IntegrationWorkspace() {
             .select("id,location_id,dokuvera_project_id,project_label,enabled,created_at")
             .eq("organization_id", organizationId)
             .order("created_at", { ascending: false }),
-          (supabase as any).rpc("get_my_dishbee_runtime", { p_organization: organizationId }),
+          readDishbeeRuntime(() =>
+            (supabase as any).rpc("get_my_dishbee_runtime", { p_organization: organizationId }),
+          ),
         ]);
       if (!isCurrent()) return;
       if (
         [endpointResult, deliveryResult, locationResult, dokuveraResult].some(
           (result) => result.error || !Array.isArray(result.data),
-        ) ||
-        dishbeeResult.error ||
-        !dishbeeResult.data ||
-        typeof dishbeeResult.data !== "object" ||
-        Array.isArray(dishbeeResult.data)
+        )
       ) {
         throw new Error("Integration evidence unavailable");
       }
@@ -150,12 +147,15 @@ function IntegrationWorkspace() {
           ? current
           : (locationResult.data[0]?.id ?? ""),
       );
-      const runtime = dishbeeResult.data as DishbeeRuntime;
-      setDishbeeRuntime(runtime.connectionId ? runtime : null);
-      setDishbeeTenantId(runtime.dishbeeTenantId || "");
+      const runtime = dishbeeResult.runtime;
+      setDishbeeUnavailable(!dishbeeResult.available);
+      setDishbeeRuntime(runtime);
+      setDishbeeTenantId(runtime?.dishbeeTenantId ?? "");
       setDishbeeMappings(
         Object.fromEntries(
-          (runtime.locations ?? []).map((row) => [row.haccoraLocationId, row.dishbeeLocationId]),
+          (runtime?.locations ?? [])
+            .filter((row) => row.active)
+            .map((row) => [row.haccoraLocationId, row.dishbeeLocationId]),
         ),
       );
     } catch {
@@ -165,6 +165,9 @@ function IntegrationWorkspace() {
         setLocations([]);
         setDokuveraConnections([]);
         setDishbeeRuntime(null);
+        setDishbeeUnavailable(true);
+        setDishbeeTenantId("");
+        setDishbeeMappings({});
         setLoadError(true);
       }
     } finally {
@@ -263,7 +266,9 @@ function IntegrationWorkspace() {
   };
 
   const configureDishbeeRuntime = async () => {
-    if (loading || loadError || dishbeeBusy || dishbeeAction.current) return;
+    if (loading || loadError || dishbeeUnavailable || dishbeeBusy || dishbeeAction.current) {
+      return;
+    }
     if (!user?.organizationId || user.role !== "owner") {
       toast.error("Only the organisation owner can connect Dishbee.");
       return;
@@ -372,20 +377,34 @@ function IntegrationWorkspace() {
             <span
               className={
                 "rounded-full px-3 py-1 text-[11px] font-black uppercase " +
-                (dishbeeRuntime?.status === "live" && !dishbeeRuntime.lastError
+                (!dishbeeUnavailable &&
+                dishbeeRuntime?.status === "live" &&
+                !dishbeeRuntime.lastError
                   ? "bg-secondary text-foreground"
                   : "bg-amber-100 text-amber-900")
               }
             >
-              {dishbeeDeliveryLabel(dishbeeRuntime)}
+              {dishbeeUnavailable ? "Status unavailable" : dishbeeDeliveryLabel(dishbeeRuntime)}
             </span>
           </div>
         </div>
+        {dishbeeUnavailable && (
+          <div role="alert" className="m-5 space-y-2 rounded-xl border border-border p-4">
+            <p className="text-sm">
+              Dishbee connection evidence is unavailable. Setup and token rotation are disabled
+              until the current connection can be verified. Other connected systems remain available.
+            </p>
+            <button type="button" className="btn-secondary min-h-11" onClick={() => void load()}>
+              Retry connection status
+            </button>
+          </div>
+        )}
         <div className="grid gap-6 p-5 xl:grid-cols-[minmax(0,1fr)_minmax(19rem,0.8fr)]">
           <div className="space-y-4">
             <label className="text-xs font-bold text-muted-foreground">
               Dishbee tenant UUID
               <input
+                disabled={dishbeeUnavailable || dishbeeBusy || user?.role !== "owner"}
                 value={dishbeeTenantId}
                 onChange={(event) => setDishbeeTenantId(event.target.value)}
                 placeholder="00000000-0000-0000-0000-000000000000"
@@ -404,6 +423,7 @@ function IntegrationWorkspace() {
                   >
                     <span className="font-bold">{location.name}</span>
                     <input
+                      disabled={dishbeeUnavailable || dishbeeBusy || user?.role !== "owner"}
                       value={dishbeeMappings[location.id] ?? ""}
                       onChange={(event) =>
                         setDishbeeMappings((current) => ({
@@ -419,7 +439,7 @@ function IntegrationWorkspace() {
               </div>
             </div>
             <button
-              disabled={dishbeeBusy || user?.role !== "owner"}
+              disabled={dishbeeUnavailable || dishbeeBusy || user?.role !== "owner"}
               onClick={() => void configureDishbeeRuntime()}
               className="min-h-11 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"
             >
@@ -442,14 +462,18 @@ function IntegrationWorkspace() {
               <div className="text-xs font-black uppercase tracking-wider text-muted-foreground">
                 Runtime health
               </div>
-              <div className="mt-2 text-sm font-bold">{dishbeeDeliveryLabel(dishbeeRuntime)}</div>
+              <div className="mt-2 text-sm font-bold">
+                {dishbeeUnavailable ? "Status unavailable" : dishbeeDeliveryLabel(dishbeeRuntime)}
+              </div>
               <p className="mt-1 text-xs text-muted-foreground">
                 Last event:{" "}
-                {dishbeeRuntime?.lastEventAt
-                  ? new Date(dishbeeRuntime.lastEventAt).toLocaleString("en-GB", {
-                      timeZone: "Europe/London",
-                    })
-                  : "none yet"}
+                {dishbeeUnavailable
+                  ? "Not verified"
+                  : dishbeeRuntime?.lastEventAt
+                    ? new Date(dishbeeRuntime.lastEventAt).toLocaleString("en-GB", {
+                        timeZone: "Europe/London",
+                      })
+                    : "none yet"}
               </p>
               {dishbeeRuntime?.lastError && (
                 <p className="mt-2 text-xs text-destructive">
