@@ -32,6 +32,7 @@ import { useI18n } from "@/lib/i18n";
 import { PUBLIC_CONFIG, TRADING_STATEMENT } from "@/lib/public-config";
 import { openCookieSettings } from "@/lib/cookie-consent";
 import { ProductTourDialog } from "@/components/marketing/ProductTourDialog";
+import { IndustryGallery } from "@/components/marketing/IndustryVisuals";
 import heroKitchen from "@/assets/promo-hero-kitchen.jpg";
 import shotToday from "@/assets/screenshot-today.jpg";
 import shotTemperature from "@/assets/screenshot-temperature.jpg";
@@ -803,17 +804,9 @@ function PromoHome() {
             bakeries, dark kitchens and multi-site groups.
           </p>
 
+          <IndustryGallery />
           <div className="mt-6 flex flex-wrap gap-2">
-            {[
-              "Restaurants & cafés",
-              "Takeaways",
-              "Pubs & bars",
-              "Care homes",
-              "Schools",
-              "Bakeries",
-              "Dark kitchens",
-              "Multi-site groups",
-            ].map((tag) => (
+            {["Bakeries", "Dark kitchens", "Multi-site groups"].map((tag) => (
               <span
                 key={tag}
                 className="rounded-full border border-border bg-secondary px-3.5 py-1.5 text-xs font-bold text-secondary-foreground"
@@ -834,8 +827,8 @@ function PromoHome() {
             <div className="relative">
               <h3 className="text-xl font-black sm:text-2xl md:text-3xl">Explore Haccora</h3>
               <p className="mt-2 max-w-xl text-sm text-white/70 sm:text-base">
-                See the complete product journey, detailed workflows, UK food-safety context and
-                platform experience on the full product-tour page.
+                Explore the product journey and UK food-safety context, then request private access
+                to the fictional interactive demo.
               </p>
             </div>
             <Link to="/home" className="btn-red relative w-full shrink-0 md:w-auto">
