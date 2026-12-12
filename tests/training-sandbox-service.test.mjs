@@ -327,7 +327,8 @@ test("hosted acceptance runner checks the real handler contract without producti
   const request = hostedRequest(fixture, releaseSha);
   const report = await verifyHostedTraining({ code, releaseSha, request });
   assert.equal(report.scopes, 64);
-  assert.equal(report.checks.length, 8);
+  assert.equal(report.checks.length, 9);
+  assert.ok(report.checks.includes("same-project-demo-and-practice-entry"));
   assert.ok(report.checks.includes("recipe-allergen-ppds-version-boundary"));
   assert.ok(report.checks.includes("delivery-stock-trace-recall-inspector"));
   assert.ok(report.checks.includes("supervisor-assessment-and-role-boundary"));
@@ -350,15 +351,20 @@ function hostedRequest(fixture, releaseSha, override = {}) {
         { headers },
       );
     }
-    if (pathname === "/practice") {
-      return new Response('<form id="login-form"></form>', {
-        headers: {
-          ...headers,
-          "content-type": "text/html; charset=utf-8",
-          "content-security-policy": "default-src 'none'; connect-src 'self';",
-          ...override.entry,
+    if (["/practice", "/demo", "/training"].includes(pathname)) {
+      return new Response(
+        override.body?.[pathname] ??
+          '<p id="entry-kind">Private demo</p><form id="login-form"></form>simulated operational workspace',
+        {
+          headers: {
+            ...headers,
+            "content-type": "text/html; charset=utf-8",
+            "content-security-policy": "default-src 'none'; connect-src 'self';",
+            ...override.entry,
+            ...override.entries?.[pathname],
+          },
         },
-      });
+      );
     }
     assert.equal(pathname, "/api/training-sandbox");
     const response = await fixture.handleTrainingSandbox(new Request(url, init));
@@ -404,4 +410,30 @@ test("hosted practice acceptance checks API revision before a private login", as
   });
   await assert.rejects(verifyHostedTraining({ code, releaseSha, request }), /practice API release/);
   assert.equal(fixture.tables.training_sandbox_sessions.length, 0);
+});
+
+test("both same-project demo aliases must verify before any credential is submitted", async () => {
+  const releaseSha = "a".repeat(40);
+  for (const pathname of ["/demo", "/training"]) {
+    for (const override of [
+      { entries: { [pathname]: { "x-haccora-release": "b".repeat(40) } } },
+      { entries: { [pathname]: { "referrer-policy": "unsafe-url" } } },
+      { body: { [pathname]: '<form id="login-form"></form>Real customer login' } },
+    ]) {
+      const fixture = fakeDatabase();
+      const request = hostedRequest(fixture, releaseSha, override);
+      await assert.rejects(
+        verifyHostedTraining({
+          code,
+          releaseSha,
+          request: (url, init) => {
+            assert.notEqual(new URL(url).pathname, "/api/training-sandbox");
+            return request(url, init);
+          },
+        }),
+        /(?:demo|training alias) entry/,
+      );
+      assert.equal(fixture.tables.training_sandbox_sessions.length, 0);
+    }
+  }
 });

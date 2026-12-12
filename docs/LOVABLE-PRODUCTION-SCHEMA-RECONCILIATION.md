@@ -78,3 +78,21 @@ versions and gaps before writes, and never uses include-all. Lovable Cloud is no
 a direct Supabase deployment target. A contiguous ledger alone cannot establish
 that the schema matches; independent schema and operational verification remains
 mandatory.
+
+## Reconciliation checkpoint — 11 December 2026
+
+The read-only Lovable audit at main 0a678af0 still finds 52 remote migration
+versions against 118 source files: 48 matches, 70 unrecorded source versions
+and four remote-only versions (20260803173722, 20260803173815, 20260815193555,
+20260815224903). The 18 sampled feature groups have not advanced: 2 complete,
+16 incomplete. There are no recorded heartbeats for the four required dispatch
+jobs. These observations are catalogue and ledger evidence, not permission to
+replay or repair history. The live production migration journal remains the
+release blocker; use the supported Lovable tracked migration mechanism.
+
+Prioritise the remaining partial cleaning and stock permission boundaries
+and receipt posting, then franchise workspaces, qualifications, safe-method
+and ingredient reviews, traceability/recall and the Dishbee/Omniqora bridges.
+Assess dependencies and later replacements before approving each migration.
+The same-project practice simulation needs no additional database project.
+Independent full application acceptance remains separate.

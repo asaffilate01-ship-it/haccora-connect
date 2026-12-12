@@ -57,3 +57,13 @@ allergen discrepancy, corrective closure and PPDS review chain. A new recipe
 version must invalidate the old label source; this is a simulation and does not
 approve real labels. Full application acceptance checks both public redirects
 and the exact isolated login connection policy before entering credentials.
+
+## Same-project release boundary
+
+The protected hosted sandbox acceptance now checks all three canonical entry
+paths (/practice, /demo and /training) before sending the private code. Each
+must return HTTP 200, carry the expected release and private headers, enforce
+same-origin-only connections and identify itself as a simulation. Redirects
+are rejected. A successful report records the verified entry group plus the
+existing authenticated role/site exercises. This does not certify the optional
+independent full application; that environment has its own protected workflow.

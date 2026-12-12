@@ -130,21 +130,33 @@ export async function verifyHostedTraining({ code, releaseSha, request = fetch }
       health.headers.get("x-haccora-release") === releaseSha,
     "canonical deployed release identity",
   );
-  const entry = await request(origin + "/practice", {
-    redirect: "error",
-    cache: "no-store",
-    signal: AbortSignal.timeout(15000),
-  });
-  requirePrivateRelease(entry, "practice entry");
-  const policy = entry.headers.get("content-security-policy") ?? "";
-  const connect = policy.split(";").find((value) => value.trim().startsWith("connect-src "));
-  requireCheck(connect?.trim() === "connect-src 'self'", "practice entry connection policy");
-  requireCheck(
-    entry.ok &&
-      entry.headers.get("content-type")?.startsWith("text/html") &&
-      (await entry.text()).includes('id="login-form"'),
-    "training entry",
-  );
+  const entries = [
+    ["/practice", "practice entry"],
+    ["/demo", "demo entry"],
+    ["/training", "training alias entry"],
+  ];
+  for (const [pathname, label] of entries) {
+    const entry = await request(origin + pathname, {
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    });
+    requirePrivateRelease(entry, label);
+    const policy = entry.headers.get("content-security-policy") ?? "";
+    const connect = policy.split(";").find((value) => value.trim().startsWith("connect-src "));
+    requireCheck(connect?.trim() === "connect-src 'self'", label + " connection policy");
+    requireCheck(
+      entry.status === 200 && entry.headers.get("content-type")?.startsWith("text/html"),
+      label + " HTML response",
+    );
+    const page = await entry.text();
+    requireCheck(page.includes('id="login-form"'), label + " login form");
+    requireCheck(
+      page.includes('id="entry-kind"') && page.includes("simulated operational workspace"),
+      label + " labelled simulation",
+    );
+  }
+  checks.push("same-project-demo-and-practice-entry");
 
   try {
     await call({}, { action: "load" }, 401);
