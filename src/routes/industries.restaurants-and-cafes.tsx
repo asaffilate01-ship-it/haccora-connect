@@ -131,8 +131,8 @@ function RestaurantsPage() {
   return (
     <MarketingShell>
       <section className="border-b border-black/10">
-        <div className="mx-auto grid max-w-[1200px] items-center gap-8 px-4 py-14 md:px-8 lg:grid-cols-[1.15fr_1fr] lg:py-20">
-          <div>
+        <div className="mx-auto grid max-w-[1200px] items-center gap-8 px-4 py-14 md:px-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:py-20">
+          <div className="min-w-0">
             <div className="eyebrow">Restaurants &amp; cafés</div>
             <h1 className="mt-4 display-black text-4xl md:text-6xl max-w-4xl">
               Food safety software for UK restaurants and cafés
@@ -181,9 +181,7 @@ function RestaurantsPage() {
       <section className="border-b border-black/10">
         <div className="mx-auto max-w-[1200px] px-4 md:px-8 py-14 grid md:grid-cols-2 gap-10">
           <div>
-            <h2 className="display-black text-2xl md:text-3xl">
-              Suggested onboarding sequence
-            </h2>
+            <h2 className="display-black text-2xl md:text-3xl">Suggested onboarding sequence</h2>
             <ul className="mt-6 space-y-3">
               {[
                 "Day 1 — pick the restaurant/café template and confirm fridges, freezers and hot-hold units",

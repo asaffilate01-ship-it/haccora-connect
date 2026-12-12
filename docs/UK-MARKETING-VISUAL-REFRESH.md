@@ -47,3 +47,8 @@ staff or customers.
 The new public pages require standard source CI, keyboard/accessibility and
 phone/tablet/desktop browser tests, and exact-release hosted smoke checks.
 Visual refresh does not unblock the managed database or verify providers.
+
+Browser regression coverage checks the four sector links, loaded local artwork,
+meaningful image alternatives, horizontal overflow and the private request
+handoff. The suite is designed for the existing desktop, tablet and mobile
+browser matrix; hosted and physical-device results remain separate.

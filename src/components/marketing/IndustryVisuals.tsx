@@ -63,7 +63,10 @@ export function IndustryVisual({ slug }: { slug: string }) {
 
 export function IndustryGallery() {
   return (
-    <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <nav
+      aria-label="Industry sector guides"
+      className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+    >
       {sectors.map((sector) => (
         <Link
           key={sector.slug}
@@ -88,7 +91,7 @@ export function IndustryGallery() {
           </div>
         </Link>
       ))}
-    </div>
+    </nav>
   );
 }
 

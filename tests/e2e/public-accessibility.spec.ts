@@ -144,3 +144,46 @@ test("franchise estimate updates and carries the selected premises into sales en
     /Haccora Franchise early access/,
   );
 });
+
+test("sector visuals load locally and lead to private demo requests", async ({ page }) => {
+  const paths = [
+    "/industries/restaurants-and-cafes",
+    "/industries/takeaways-and-fast-food",
+    "/industries/pubs-and-bars",
+    "/industries/care-homes-and-schools",
+  ];
+  await page.goto("/");
+  const gallery = page.getByRole("navigation", { name: "Industry sector guides" });
+  await expect(gallery.getByRole("link")).toHaveCount(paths.length);
+  for (const [index, path] of paths.entries()) {
+    const link = gallery.getByRole("link").nth(index);
+    await expect(link).toHaveAttribute("href", path);
+    const image = link.locator("img");
+    await image.scrollIntoViewIfNeeded();
+    await expect
+      .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+      .toBeGreaterThan(0);
+  }
+
+  for (const path of paths) {
+    await page.goto(path);
+    const image = page.locator('figure img[src^="/images/sectors/"]');
+    await expect(image).toBeVisible();
+    await expect(image).toHaveAttribute("alt", /Illustration of/);
+    await expect
+      .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+      .toBeGreaterThan(0);
+    await expect(page.getByRole("link", { name: "Request private demo access" })).toHaveAttribute(
+      "href",
+      "/contact?access=demo",
+    );
+    const dimensions = await page.locator("html").evaluate((element) => ({
+      client: element.clientWidth,
+      scroll: element.scrollWidth,
+    }));
+    expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.client + 1);
+  }
+  await page.getByRole("link", { name: "Request private demo access" }).click();
+  await expect(page).toHaveURL(/\/contact\?access=demo$/);
+  await expect(page.getByRole("heading", { name: /Request private training access/ })).toBeVisible();
+});

@@ -60,8 +60,8 @@ export function IndustryPage({ content }: { content: IndustryContent }) {
   return (
     <MarketingShell>
       <section className="border-b border-black/10">
-        <div className="mx-auto grid max-w-[1200px] items-center gap-8 px-4 py-14 md:px-8 lg:grid-cols-[1.15fr_1fr] lg:py-20">
-          <div>
+        <div className="mx-auto grid max-w-[1200px] items-center gap-8 px-4 py-14 md:px-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:py-20">
+          <div className="min-w-0">
             <div className="eyebrow">{content.eyebrow}</div>
             <h1 className="mt-4 display-black text-4xl md:text-6xl max-w-4xl">{content.title}</h1>
             <p className="mt-5 max-w-3xl text-black/60 text-lg">{content.intro}</p>
@@ -104,9 +104,7 @@ export function IndustryPage({ content }: { content: IndustryContent }) {
       <section className="border-b border-black/10">
         <div className="mx-auto max-w-[1200px] px-4 md:px-8 py-14 grid md:grid-cols-2 gap-10">
           <div>
-            <h2 className="display-black text-2xl md:text-3xl">
-              Suggested onboarding sequence
-            </h2>
+            <h2 className="display-black text-2xl md:text-3xl">Suggested onboarding sequence</h2>
             <ul className="mt-6 space-y-3">
               {content.timeline.map((item) => (
                 <li key={item} className="flex gap-3 text-black/70">
