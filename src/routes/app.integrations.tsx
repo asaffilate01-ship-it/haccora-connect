@@ -392,7 +392,7 @@ function IntegrationWorkspace() {
           <div role="alert" className="m-5 space-y-2 rounded-xl border border-border p-4">
             <p className="text-sm">
               Dishbee connection evidence is unavailable. Setup and token rotation are disabled
-              until the current connection can be verified. Other connected systems remain available.
+              until the current connection can be verified. Other verified systems are shown below.
             </p>
             <button type="button" className="btn-secondary min-h-11" onClick={() => void load()}>
               Retry connection status
