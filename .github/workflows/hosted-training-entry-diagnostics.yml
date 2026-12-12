@@ -7,6 +7,10 @@ on:
   pull_request:
     paths:
       - scripts/check-hosted-training-entry.mjs
+      - src/server.ts
+      - src/lib/training-host.ts
+      - src/lib/training-sandbox.html
+      - src/lib/training-sandbox.js
       - .github/workflows/hosted-training-entry-diagnostics.yml
 
 permissions:

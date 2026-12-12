@@ -86,3 +86,8 @@ Do not change the database manager to direct-supabase to bypass this guard.
 For the complete production environment and native/provider configuration see
 [Production launch configuration](LAUNCH-CONFIGURATION.md). The preflight
 does not set provider values or claim successful customer workflows.
+
+The production operations-health client also pins the exact Haccora UK
+monitoring endpoint before transmitting its dedicated secret. An incorrect
+host, path, query, credential or redirect is rejected. A structurally valid
+configuration still requires actual successful monitored heartbeats.
