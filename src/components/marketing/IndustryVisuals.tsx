@@ -55,7 +55,9 @@ export function IndustryVisual({ slug }: { slug: string }) {
       <figcaption className="border-t border-black/10 bg-white px-5 py-4 text-sm text-black/70">
         <span className="block font-black text-black">{sector.title}</span>
         {sector.detail}
-        <span className="mt-1 block text-xs">Illustrative workflow, not live customer evidence.</span>
+        <span className="mt-1 block text-xs">
+          Illustrative workflow, not live customer evidence.
+        </span>
       </figcaption>
     </figure>
   );
