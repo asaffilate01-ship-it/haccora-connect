@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { MarketingShell } from "@/components/MarketingShell";
+import { IndustryVisual } from "@/components/marketing/IndustryVisuals";
 import type { IndustryContent } from "@/lib/industries";
 import { INDUSTRY_BASE_URL } from "@/lib/industries";
 
@@ -59,25 +60,29 @@ export function IndustryPage({ content }: { content: IndustryContent }) {
   return (
     <MarketingShell>
       <section className="border-b border-black/10">
-        <div className="mx-auto max-w-[1200px] px-4 md:px-8 py-14 md:py-20">
-          <div className="eyebrow">{content.eyebrow}</div>
-          <h1 className="mt-4 display-black text-4xl md:text-6xl max-w-4xl">{content.title}</h1>
-          <p className="mt-5 max-w-3xl text-black/60 text-lg">{content.intro}</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link
-              to="/contact"
-              className="inline-flex items-center gap-2 rounded-full bg-[color:var(--color-alert-red)] px-6 py-3 text-sm font-black uppercase tracking-widest text-white"
-            >
-              Request a demo
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-            <Link
-              to="/free-tools/haccp-plan-template"
-              className="inline-flex items-center gap-2 rounded-full border border-black/15 px-6 py-3 text-sm font-black uppercase tracking-widest hover:bg-black hover:text-white transition"
-            >
-              Free HACCP template
-            </Link>
+        <div className="mx-auto grid max-w-[1200px] items-center gap-8 px-4 py-14 md:px-8 lg:grid-cols-[1.15fr_1fr] lg:py-20">
+          <div>
+            <div className="eyebrow">{content.eyebrow}</div>
+            <h1 className="mt-4 display-black text-4xl md:text-6xl max-w-4xl">{content.title}</h1>
+            <p className="mt-5 max-w-3xl text-black/60 text-lg">{content.intro}</p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link
+                to="/contact"
+                search={{ access: "demo" }}
+                className="inline-flex items-center gap-2 rounded-full bg-[color:var(--color-alert-red)] px-6 py-3 text-sm font-black uppercase tracking-widest text-white"
+              >
+                Request private demo access
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link
+                to="/free-tools/haccp-plan-template"
+                className="inline-flex items-center gap-2 rounded-full border border-black/15 px-6 py-3 text-sm font-black uppercase tracking-widest hover:bg-black hover:text-white transition"
+              >
+                Free HACCP template
+              </Link>
+            </div>
           </div>
+          <IndustryVisual slug={content.slug} />
         </div>
       </section>
 
@@ -100,7 +105,7 @@ export function IndustryPage({ content }: { content: IndustryContent }) {
         <div className="mx-auto max-w-[1200px] px-4 md:px-8 py-14 grid md:grid-cols-2 gap-10">
           <div>
             <h2 className="display-black text-2xl md:text-3xl">
-              Your first two weeks with Haccora
+              Suggested onboarding sequence
             </h2>
             <ul className="mt-6 space-y-3">
               {content.timeline.map((item) => (

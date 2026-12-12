@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { MarketingShell } from "@/components/MarketingShell";
+import { IndustryVisual } from "@/components/marketing/IndustryVisuals";
 import {
   ArrowRight,
   CheckCircle2,
@@ -58,12 +59,12 @@ const FAQS = [
   {
     question: "We're awaiting our first inspection — what should we have ready?",
     answer:
-      "A written HACCP or SFBB-style plan, daily monitoring records from the day you opened, staff training records, supplier and delivery records, cleaning schedules and allergen information. Haccora sets all of these up from a restaurant or café template on day one.",
+      "A written HACCP or SFBB-style plan, daily monitoring records from the day you opened, staff training records, supplier and delivery records, cleaning schedules and allergen information. Use the relevant restaurant or café setup as a starting point, then confirm the records and procedures with your responsible person.",
   },
   {
     question: "How long does set-up take for a single site café?",
     answer:
-      "Most single-site cafés are running the same day. You pick a restaurant/café template, confirm your fridges and equipment, add your team, and start logging checks.",
+      "Setup time depends on your premises, equipment, team and approved procedures. Choose the relevant configuration, verify equipment and roles, then practise the checks before use.",
   },
   {
     question: "Can we use it on our existing phones and tablets?",
@@ -130,31 +131,35 @@ function RestaurantsPage() {
   return (
     <MarketingShell>
       <section className="border-b border-black/10">
-        <div className="mx-auto max-w-[1200px] px-4 md:px-8 py-14 md:py-20">
-          <div className="eyebrow">Restaurants &amp; cafés</div>
-          <h1 className="mt-4 display-black text-4xl md:text-6xl max-w-4xl">
-            Food safety software for UK restaurants and cafés
-          </h1>
-          <p className="mt-5 max-w-3xl text-black/60 text-lg">
-            Replace the folder of paper checks with digital HACCP, temperature logs, cleaning
-            schedules and allergen controls — so a surprise EHO visit is a five-minute conversation,
-            not a panic.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link
-              to="/login"
-              className="inline-flex items-center gap-2 rounded-full bg-[color:var(--color-alert-red)] px-6 py-3 text-sm font-black uppercase tracking-widest text-white"
-            >
-              Start free
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-            <Link
-              to="/free-tools/haccp-plan-template"
-              className="inline-flex items-center gap-2 rounded-full border border-black/15 px-6 py-3 text-sm font-black uppercase tracking-widest hover:bg-black hover:text-white transition"
-            >
-              Free HACCP template
-            </Link>
+        <div className="mx-auto grid max-w-[1200px] items-center gap-8 px-4 py-14 md:px-8 lg:grid-cols-[1.15fr_1fr] lg:py-20">
+          <div>
+            <div className="eyebrow">Restaurants &amp; cafés</div>
+            <h1 className="mt-4 display-black text-4xl md:text-6xl max-w-4xl">
+              Food safety software for UK restaurants and cafés
+            </h1>
+            <p className="mt-5 max-w-3xl text-black/60 text-lg">
+              Replace the folder of paper checks with digital HACCP, temperature logs, cleaning
+              schedules and allergen controls, with records organised for review by your team and
+              food-safety inspector.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link
+                to="/contact"
+                search={{ access: "demo" }}
+                className="inline-flex items-center gap-2 rounded-full bg-[color:var(--color-alert-red)] px-6 py-3 text-sm font-black uppercase tracking-widest text-white"
+              >
+                Request private demo access
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link
+                to="/free-tools/haccp-plan-template"
+                className="inline-flex items-center gap-2 rounded-full border border-black/15 px-6 py-3 text-sm font-black uppercase tracking-widest hover:bg-black hover:text-white transition"
+              >
+                Free HACCP template
+              </Link>
+            </div>
           </div>
+          <IndustryVisual slug="restaurants-and-cafes" />
         </div>
       </section>
 
@@ -177,7 +182,7 @@ function RestaurantsPage() {
         <div className="mx-auto max-w-[1200px] px-4 md:px-8 py-14 grid md:grid-cols-2 gap-10">
           <div>
             <h2 className="display-black text-2xl md:text-3xl">
-              Your first two weeks with Haccora
+              Suggested onboarding sequence
             </h2>
             <ul className="mt-6 space-y-3">
               {[
