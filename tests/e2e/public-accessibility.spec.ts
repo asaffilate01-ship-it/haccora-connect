@@ -185,5 +185,7 @@ test("sector visuals load locally and lead to private demo requests", async ({ p
   }
   await page.getByRole("link", { name: "Request private demo access" }).click();
   await expect(page).toHaveURL(/\/contact\?access=demo$/);
-  await expect(page.getByRole("heading", { name: /Request private training access/ })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /Request private training access/ }),
+  ).toBeVisible();
 });
