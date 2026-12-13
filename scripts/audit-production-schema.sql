@@ -50,22 +50,47 @@ WITH requirements(feature, version, kind, object_name) AS (
     ('dishbee-batch-reconciliation', '20261016020000', 'rls-table', 'public.dishbee_trace_order_lines'),
     ('dishbee-batch-reconciliation', '20261016020000', 'rls-table', 'public.dishbee_trace_batch_links'),
     ('dishbee-batch-reconciliation', '20261016020000', 'function', 'public.link_dishbee_trace_batch(uuid,uuid,text)')
-), checked AS (
+), resolved AS (
   SELECT feature, version, kind, object_name,
-    CASE kind
-      WHEN 'rls-table' THEN EXISTS (
-        SELECT 1 FROM pg_catalog.pg_class c
-        WHERE c.oid = pg_catalog.to_regclass(object_name) AND c.relrowsecurity
-      )
-      WHEN 'function' THEN pg_catalog.to_regprocedure(object_name) IS NOT NULL
-      ELSE false
-    END AS present
+    CASE WHEN kind = 'rls-table' THEN pg_catalog.to_regclass(object_name) END AS relation_oid,
+    CASE WHEN kind = 'function' THEN pg_catalog.to_regprocedure(object_name) END AS function_oid
   FROM requirements
+), checked AS (
+  SELECT r.feature, r.version, r.kind, r.object_name,
+    CASE r.kind
+      WHEN 'rls-table' THEN c.oid IS NOT NULL AND c.relkind IN ('r', 'p') AND c.relrowsecurity
+      WHEN 'function' THEN p.oid IS NOT NULL
+      ELSE false
+    END AS present,
+    CASE r.kind
+      WHEN 'rls-table' THEN c.oid IS NULL
+      WHEN 'function' THEN p.oid IS NULL
+      ELSE true
+    END AS absent,
+    CASE WHEN c.oid IS NOT NULL THEN c.relkind IN ('r', 'p') AND c.relrowsecurity END AS rls_enabled,
+    CASE WHEN c.oid IS NOT NULL AND c.relkind IN ('r', 'p')
+      THEN pg_catalog.has_table_privilege('anon', c.oid, 'SELECT') END AS anonymous_select,
+    CASE WHEN c.oid IS NOT NULL AND c.relkind IN ('r', 'p')
+      THEN (SELECT count(*) FROM pg_catalog.pg_policy pol WHERE pol.polrelid = c.oid) END AS policy_count,
+    CASE WHEN p.oid IS NOT NULL THEN p.prosecdef END AS security_definer,
+    CASE WHEN p.oid IS NOT NULL
+      THEN pg_catalog.has_function_privilege('anon', p.oid, 'EXECUTE') END AS anonymous_execute
+  FROM resolved r
+  LEFT JOIN pg_catalog.pg_class c ON c.oid = r.relation_oid
+  LEFT JOIN pg_catalog.pg_proc p ON p.oid = r.function_oid
 )
 SELECT feature, version, count(*) AS required_objects,
   count(*) FILTER (WHERE present) AS present_objects,
   COALESCE(array_agg(object_name ORDER BY object_name) FILTER (WHERE NOT present), ARRAY[]::text[]) AS missing_objects,
-  bool_and(present) AS catalogue_ready
+  bool_and(present) AS catalogue_ready,
+  COALESCE(array_agg(object_name ORDER BY object_name) FILTER (WHERE absent), ARRAY[]::text[]) AS absent_objects,
+  COALESCE(array_agg(object_name ORDER BY object_name) FILTER (WHERE NOT absent AND NOT present), ARRAY[]::text[]) AS security_or_type_mismatches,
+  jsonb_agg(jsonb_build_object(
+    'object', object_name, 'kind', kind, 'present', present, 'absent', absent,
+    'rls_enabled', rls_enabled, 'anonymous_select', anonymous_select,
+    'policy_count', policy_count, 'security_definer', security_definer,
+    'anonymous_execute', anonymous_execute
+  ) ORDER BY object_name) AS object_diagnostics
 FROM checked
 GROUP BY feature, version
 ORDER BY version, feature;

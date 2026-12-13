@@ -96,3 +96,47 @@ and ingredient reviews, traceability/recall and the Dishbee/Omniqora bridges.
 Assess dependencies and later replacements before approving each migration.
 The same-project practice simulation needs no additional database project.
 Independent full application acceptance remains separate.
+
+## Reconciliation checkpoint — 12 December 2026
+
+After the readiness PR was merged, a fresh read-only managed database query
+returned 52 recorded migration versions, 2 of 18 complete catalogue groups
+and no rows in `public.service_job_heartbeats`. The expanded catalogue query
+was executed successfully in the same project. All missing sampled objects
+were absent, rather than present with disabled RLS or an incompatible type.
+No business rows, secrets, function bodies or migration SQL statements were
+retrieved. The provider's latest commit matched the readiness merge commit;
+that is not proof that the public host or Edge Functions serve that revision.
+
+The audit now includes individual object diagnostics, absent objects,
+security/type mismatches, anonymous SELECT/EXECUTE grants and table policy
+counts. A grant is a review signal, not proof of data exposure. Zero policies
+can be intentional for service-only storage. Review definitions, grants and
+behaviour before asserting readiness.
+
+### Repeatable offline reconciliation
+
+In the existing managed project, export the result arrays (not the response
+envelopes) of these two read-only queries as JSON:
+
+- `SELECT version FROM supabase_migrations.schema_migrations ORDER BY version;`
+- The entire updated `scripts/audit-production-schema.sql` query.
+
+Run from the repository root using the exact source revision being assessed:
+
+```sh
+node scripts/managed-reconciliation-evidence.mjs ledger.json audit.json
+```
+
+The command compares versions against the actual local migration filenames and
+checks every required catalogue group and object against the SQL's requirements.
+Malformed, duplicate, missing or contradictory evidence fails closed. A valid
+report with drift exits nonzero and lists unmatched versions, absent objects,
+security/type mismatches and anonymous grants requiring review. Even a clean
+report explicitly does not establish production readiness. The command never
+connects to a database or generates migration repair SQL.
+
+Keep the raw exports private; neither the checker nor the audit requires
+customer data, provider credentials or service-role secrets. Use the existing
+managed migration mechanism and verified backup. No new production project,
+direct DDL or manual Drizzle journal edits are authorised by this report.
