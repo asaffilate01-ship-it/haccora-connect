@@ -129,5 +129,6 @@ test("public metadata uses the UK domain while private pages remain non-indexabl
   assert.match(server, /X-Robots-Tag", "noindex, nofollow"/);
   assert.match(worker, /haccora-shell-v2/);
   assert.match(industry, /to="\/contact"/);
-  assert.match(industry, /Request a demo/);
+  assert.match(industry, /Request private demo access/);
+  assert.match(industry, /search=\{\{ access: "demo" \}\}/);
 });

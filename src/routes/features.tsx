@@ -18,6 +18,7 @@ import {
   Settings2,
 } from "lucide-react";
 import { MarketingShell } from "@/components/MarketingShell";
+import { WorkflowShowcase } from "@/components/marketing/IndustryVisuals";
 
 const TITLE = "UK Food Safety Management System Features | Haccora";
 const DESCRIPTION =
@@ -146,14 +147,26 @@ function FeaturesPage() {
         </div>
       </section>
 
-      <section className="bg-white">
-        <div className="mx-auto max-w-[1400px] px-4 md:px-8 py-16 md:py-24 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <WorkflowShowcase />
+
+      <section className="bg-white" aria-labelledby="feature-directory">
+        <div className="mx-auto max-w-[1400px] px-4 pt-12 md:px-8 md:pt-16">
+          <p className="eyebrow">Explore by workflow</p>
+          <h2 id="feature-directory" className="mt-3 display-black text-2xl md:text-4xl">
+            Your food-safety toolkit
+          </h2>
+          <p className="mt-3 max-w-3xl text-sm text-muted-foreground sm:text-base">
+            Available tools depend on your plan, role, premises and deployed configuration.
+            Connected hardware, AI, notifications and advanced integrations require verification.
+          </p>
+        </div>
+        <div className="mx-auto grid max-w-[1400px] gap-5 px-4 py-10 sm:grid-cols-2 md:px-8 md:pb-24 lg:grid-cols-3">
           {FEATURES.map(({ icon: Icon, title, body }) => (
             <article key={title} className="card-polished p-7 h-full">
               <span className="icon-3d icon-3d-sm">
                 <Icon size={20} strokeWidth={2.3} />
               </span>
-              <h2 className="mt-5 display-black text-xl">{title}</h2>
+              <h3 className="mt-5 display-black text-xl">{title}</h3>
               <p className="mt-3 text-sm text-black/65 leading-relaxed">{body}</p>
             </article>
           ))}

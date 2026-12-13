@@ -34,6 +34,9 @@ export function MarketingShell({ children }: MarketingShellProps) {
             <Link to="/blog" className="shrink-0 hover:text-white">
               Blog
             </Link>
+            <a href="https://haccora.co.uk/practice" className="shrink-0 hover:text-white">
+              Training
+            </a>
             <Link to="/contact" className="shrink-0 hover:text-white">
               Contact
             </Link>
@@ -42,7 +45,7 @@ export function MarketingShell({ children }: MarketingShellProps) {
             <FollowBar dark />
             <Link
               to="/login"
-              className="hidden sm:inline-flex items-center rounded-full bg-[color:var(--color-alert-red)] px-4 py-2 text-xs font-black uppercase tracking-widest text-white"
+              className="inline-flex min-h-11 items-center rounded-full bg-[color:var(--color-alert-red)] px-4 py-2 text-xs font-black uppercase tracking-widest text-white"
             >
               Sign in
             </Link>
