@@ -72,10 +72,10 @@ test("a missing or failed runtime RPC does not become a confirmed empty connecti
     }),
     unavailable,
   );
-  assert.deepEqual(
-    await readDishbeeRuntime(async () => ({ data: {}, error: null })),
-    { available: true, runtime: null },
-  );
+  assert.deepEqual(await readDishbeeRuntime(async () => ({ data: {}, error: null })), {
+    available: true,
+    runtime: null,
+  });
 });
 
 test("valid runtime evidence preserves active state and strips unexpected properties", async () => {
