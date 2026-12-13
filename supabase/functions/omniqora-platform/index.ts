@@ -30,7 +30,27 @@ function url(v:string){const u=new URL(v);if(u.protocol!=="https:")throw new Err
 async function actor(r:Request){const {client,user}=await requireUser(r);const {data,error}=await client.rpc("get_my_context");if(error)throw error;const x=(data??{}) as Record<string,unknown>;const organizationId=typeof x.organization_id==="string"?x.organization_id:null,role=typeof x.role==="string"?x.role:"";if(!organizationId)throw new Error("workspace_required");return{client,user,organizationId,role,membershipStatus:x.membership_status,serviceStatus:x.service_status};}
 async function snapshot(c:any){if(!c.control_plane_url||!c.encrypted_control_plane_key)throw new Error("control_plane_not_bound");const key=await decryptSecret(c.encrypted_control_plane_key);const res=await fetch(url(c.control_plane_url),{method:"POST",headers:{authorization:`Bearer ${key}`,"content-type":"application/json"},body:JSON.stringify({productKey:"haccora",externalTenantId:c.organization_id})});if(!res.ok)throw new Error(`control_plane_${res.status}`);const s=await res.json() as Record<string,any>;if(s.productKey!=="haccora"||s.internalTenantId!==c.omniqora_tenant_id||s.externalTenantId!==c.organization_id||s.tenant?.country_code!==COUNTRY_CODE)throw new Error("control_plane_scope_mismatch");return{s,key};}
 const entitled=(s:any,k:string)=>s.entitlements?.[k]?.enabled===true;
-async function refresh(db:any,org:string){const q=await db.from("omniqora_connections").select("*").eq("organization_id",org).maybeSingle();if(q.error||!q.data)throw new Error("omniqora_not_connected");try{const {s,key}=await snapshot(q.data);await db.from("omniqora_connections").update({entitlement_snapshot:s,snapshot_generated_at:s.generatedAt??new Date().toISOString(),status:"connected",last_error:null,last_synced_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("organization_id",org);return{connection:{...q.data,status:"connected"},s,key};}catch(e){await db.from("omniqora_connections").update({status:"degraded",last_error:e instanceof Error?e.message.slice(0,500):"snapshot_failed",updated_at:new Date().toISOString()}).eq("organization_id",org);throw e;}}
+class OmniqoraNotConnected extends Error {}
+async function refresh(db:any,org:string){
+ const q=await db.from("omniqora_connections").select("*").eq("organization_id",org).maybeSingle();
+ if(q.error)throw new Error("omniqora_connection_unavailable");
+ if(!q.data||q.data.status==="disabled")throw new OmniqoraNotConnected("omniqora_not_connected");
+ if(q.data.country_code!==COUNTRY_CODE)throw new Error("omniqora_connection_scope_mismatch");
+ // Compare-and-set against the original scoped record. A concurrent disable or rebind
+ // must not be overwritten by a late provider response.
+ const guardedUpdate=(values:Record<string,unknown>)=>db.from("omniqora_connections")
+  .update(values).eq("organization_id",org).eq("status",q.data.status).eq("updated_at",q.data.updated_at);
+ let s:any,key:string;
+ try{
+  ({s,key}=await snapshot(q.data));
+ }catch{
+  await guardedUpdate({status:"degraded",last_error:"snapshot_failed",updated_at:new Date().toISOString()});
+  throw new Error("omniqora_snapshot_unavailable");
+ }
+ const saved=await guardedUpdate({entitlement_snapshot:s,snapshot_generated_at:s.generatedAt??new Date().toISOString(),status:"connected",last_error:null,last_synced_at:new Date().toISOString(),updated_at:new Date().toISOString()}).select("organization_id").maybeSingle();
+ if(saved.error||saved.data?.organization_id!==org)throw new Error("omniqora_snapshot_persistence_unverified");
+ return{connection:{...q.data,status:"connected"},s,key};
+}
 async function evidence(db:any,org:string,scope:"actor_visible_organization"|"connected_organization",now=new Date()){
  const today=ukCalendarDate(now),day=ukInspectionPeriod(today,today),week=ukInspectionPeriod(ukCalendarDate(now,-6),today),thirty=ukCalendarDate(now,30);
  const count=async(t:string,f?:(q:any)=>any)=>{
@@ -141,8 +161,17 @@ Deno.serve(async r=>{const early=preflight(r)??requirePost(r);if(early)return ea
  if(i.action==="validate_projection"){if(!secret(r,"x-omniqora-sync-secret","OMNIQORA_SYNC_SECRET"))return json(r,{error:"forbidden"},403);const cn=await db.from("omniqora_connections").select("organization_id,status").eq("omniqora_tenant_id",i.omniqoraTenantId).maybeSingle();if(!cn.data||cn.data.status==="disabled")return json(r,{error:"workspace_not_connected"},404);return json(r,{ok:true,valid:true,persisted:false,reviewRequired:true,organizationId:cn.data.organization_id,sourceProduct:i.sourceProduct,sourceEventId:i.sourceEventId,entityType:i.entityType,externalId:i.externalId,operation:i.operation,revision:i.revision});}
  if(i.action==="sync_projection"){if(!secret(r,"x-omniqora-sync-secret","OMNIQORA_SYNC_SECRET"))return json(r,{error:"forbidden"},403);const cn=await db.from("omniqora_connections").select("organization_id,status").eq("omniqora_tenant_id",i.omniqoraTenantId).maybeSingle();if(!cn.data||cn.data.status==="disabled")return json(r,{error:"workspace_not_connected"},404);const p=await db.from("omniqora_projection_inbox").select("id,source_revision").eq("organization_id",cn.data.organization_id).eq("source_product",i.sourceProduct).eq("source_event_id",i.sourceEventId).maybeSingle();if(p.data&&p.data.source_revision>=i.revision)return json(r,{ok:true,projectionId:p.data.id,idempotent:true});const vals={organization_id:cn.data.organization_id,source_product:i.sourceProduct,source_event_id:i.sourceEventId,entity_type:i.entityType,external_id:i.externalId,operation:i.operation,source_revision:i.revision,payload:i.payload,status:"received",updated_at:new Date().toISOString()};const q=p.data?db.from("omniqora_projection_inbox").update(vals).eq("id",p.data.id):db.from("omniqora_projection_inbox").insert(vals);const saved=await q.select("id").single();if(saved.error)throw saved.error;return json(r,{ok:true,projectionId:saved.data.id,reviewRequired:true},p.data?200:201);}
  if(i.action==="compliance_summary"){if(!secret(r,"x-omniqora-sync-secret","OMNIQORA_SYNC_SECRET"))return json(r,{error:"forbidden"},403);const cn=await db.from("omniqora_connections").select("organization_id,status").eq("omniqora_tenant_id",i.omniqoraTenantId).maybeSingle();if(!cn.data||cn.data.status==="disabled")return json(r,{error:"workspace_not_connected"},404);return json(r,{ok:true,organizationId:cn.data.organization_id,summary:await evidence(db,cn.data.organization_id,"connected_organization")});}
- const a=await actor(r);if(i.action==="status"){try{const x=await refresh(db,a.organizationId);return json(r,{ok:true,connected:true,countryCode:COUNTRY_CODE,mode:x.connection.mode,generatedAt:x.s.generatedAt,entitlements:x.s.entitlements??{}});}catch{return json(r,{ok:true,connected:false,countryCode:COUNTRY_CODE,entitlements:{}});}}
+ const a=await actor(r);
  if(!["owner","manager","chef"].includes(a.role)||a.membershipStatus!=="active"||a.serviceStatus!=="active")return json(r,{error:"forbidden"},403);
+ if(i.action==="status"){
+   try{
+     const x=await refresh(db,a.organizationId);
+     return json(r,{ok:true,connected:true,countryCode:COUNTRY_CODE,mode:x.connection.mode,generatedAt:x.s.generatedAt,entitlements:x.s.entitlements??{}});
+   }catch(e){
+     if(e instanceof OmniqoraNotConnected)return json(r,{ok:true,connected:false,countryCode:COUNTRY_CODE,entitlements:{}});
+     return json(r,{error:"omniqora_status_unavailable"},503);
+   }
+ }
  if(i.action==="ai_recent"){
    // The authorization map is service-only. Scope every read to the live actor and organisation.
    // Return metadata only; do not call the model provider or expose saved questions or outputs.
