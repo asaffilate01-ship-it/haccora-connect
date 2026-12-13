@@ -1,8 +1,7 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/haccora-client";
-
 import {
   confirmedWorkspace,
   decodeWorkspaceChoices,
@@ -19,6 +18,11 @@ export function WorkspaceSwitcher() {
   const [reloadRequired, setReloadRequired] = useState(false);
   const lock = useRef(false);
   const request = useRef(0);
+  useEffect(() => {
+    return () => {
+      request.current += 1;
+    };
+  }, []);
   if (!user || user.platformRole || user.serviceStatus !== "active" || user.role === "inspector") {
     return null;
   }
@@ -49,6 +53,7 @@ export function WorkspaceSwitcher() {
       return;
     }
     lock.current = true;
+    const current = ++request.current;
     setBusy(true);
     setError("");
     let selectionAttempted = false;
@@ -61,6 +66,7 @@ export function WorkspaceSwitcher() {
       );
       if (!target || target.role !== choice.role) throw new Error("Workspace access changed");
       await checkActor();
+      if (current !== request.current) return;
       selectionAttempted = true;
       const { data, error } = await (supabase as any).rpc("select_my_workspace", {
         p_organization: target.organization_id,
@@ -111,7 +117,11 @@ export function WorkspaceSwitcher() {
         }}
       >
         <DialogContent
-          className="max-h-[85vh] overflow-y-auto"
+          className={
+            busy || reloadRequired
+              ? "max-h-[85vh] overflow-y-auto [&>button]:hidden"
+              : "max-h-[85vh] overflow-y-auto"
+          }
           onEscapeKeyDown={(event) => {
             if (busy || reloadRequired) event.preventDefault();
           }}
