@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { confirmedWorkspace, decodeWorkspaceChoices } from "../mobile/lib/workspace-selection.ts";
+
+const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
+const choice = {
+  organization_id: "d1000000-0000-4000-8000-000001000001",
+  organization_name: "Example business",
+  location_id: "d1000000-0000-4000-8000-000001000100",
+  location_name: "Kitchen A",
+  role: "manager",
+};
+
+test("web and native use the same verified role and premises response contract", () => {
+  const [target] = decodeWorkspaceChoices([choice]);
+  assert.deepEqual(target, choice);
+  const context = { ...choice, membership_status: "active", service_status: "active" };
+  assert.equal(confirmedWorkspace(context, target), true);
+  for (const mismatch of [
+    { ...context, organization_id: "other" },
+    { ...context, location_id: "other" },
+    { ...context, role: "owner" },
+    { ...context, membership_status: "revoked" },
+    { ...context, service_status: "frozen" },
+  ]) {
+    assert.equal(confirmedWorkspace(mismatch, target), false);
+  }
+  assert.throws(() => decodeWorkspaceChoices([choice, choice]));
+});
+
+test("web switcher rechecks account, available choices and persisted workspace", async () => {
+  const source = await read("src/components/WorkspaceSwitcher.tsx");
+  const choose = source.slice(source.indexOf("const choose ="), source.indexOf("  return ("));
+  const selection = choose.indexOf('rpc("select_my_workspace"');
+  const context = choose.indexOf('rpc("get_my_context"');
+  assert.ok(selection > 0 && context > selection);
+  assert.ok(choose.indexOf('rpc("get_my_workspace_choices"') < selection);
+  assert.ok(choose.indexOf("await checkActor()") < selection);
+  assert.ok(choose.indexOf("confirmedWorkspace(context.data, target)") > context);
+  assert.match(choose, /target.role !== choice.role/);
+  assert.match(source, /user.platformRole/);
+});
+
+test("an ambiguous switch cannot dismiss recovery or submit another switch", async () => {
+  const source = await read("src/components/WorkspaceSwitcher.tsx");
+  assert.match(source, /selectionAttempted = true/);
+  assert.match(source, /setReloadRequired\(true\)/);
+  assert.match(source, /if \(!busy && !reloadRequired\)/);
+  assert.match(source, /if \(busy \|\| reloadRequired\) event.preventDefault\(\)/);
+  assert.match(source, /disabled=\{busy \|\| reloadRequired \|\| active\}/);
+  assert.match(source, /Reload workspace/);
+  assert.match(source, /window.location.assign\("\/app"\)/);
+});
