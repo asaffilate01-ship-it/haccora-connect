@@ -59,7 +59,8 @@ export type DishbeeRuntime = {
   locations: Array<{ dishbeeLocationId: string; haccoraLocationId: string; active: boolean }>;
 };
 
-type RuntimeEvidence = { available: false; runtime: null } | { available: true; runtime: DishbeeRuntime | null };
+type RuntimeEvidence =
+  { available: false; runtime: null } | { available: true; runtime: DishbeeRuntime | null };
 
 const unavailable: RuntimeEvidence = { available: false, runtime: null };
 const record = (value: unknown): value is Record<string, unknown> =>
