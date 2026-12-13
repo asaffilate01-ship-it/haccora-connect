@@ -39,7 +39,10 @@ test("unavailable Dishbee is isolated and cannot rotate or reactivate mappings",
   assert.match(source, /readDishbeeRuntime\(\(\) =>/);
   assert.match(source, /setDishbeeUnavailable\(!dishbeeResult.available\)/);
   assert.match(source, /loading \|\| loadError \|\| dishbeeUnavailable \|\| dishbeeBusy/);
-  assert.match(source, /disabled=\{dishbeeUnavailable \|\| dishbeeBusy \|\| user\?\.role !== "owner"\}/);
+  assert.match(
+    source,
+    /disabled=\{dishbeeUnavailable \|\| dishbeeBusy \|\| user\?\.role !== "owner"\}/,
+  );
   assert.match(source, /\.filter\(\(row\) => row.active\)/);
   assert.match(source, /Retry connection status/);
   assert.doesNotMatch(source, /dishbeeResult\.error/);
