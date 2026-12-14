@@ -1,6 +1,7 @@
 # UK competitive implementation notes — 14 December 2026
 
 Sources reviewed:
+
 - https://www.fooddocs.com/food-safety-solutions — role-relevant task lists,
   equipment/room grouping, production batch monitoring and cross-site reporting.
 - https://www.trailapp.com/ — task-first opening/service/closing, attributed
@@ -49,3 +50,11 @@ is introduced.
 
 No dependency has been installed or competitor design/assets copied. These are
 research-led decisions and candidate evaluations, not assertions of live parity.
+
+## Additional competitive research
+
+- [ComplyChef AI](https://www.complychefai.co.uk/) advertises cross-document intelligence, invoice-to-allergen detection and rota-to-training matching. These are vendor claims, not independently validated product performance. Prioritise reviewed supplier specification changes and qualification exception lists through Haccora's existing modules.
+- [Hubl](https://hublapp.co.uk/best-food-safety-apps-uk/) presents a conversational food-safety workflow. Evaluate shorter task capture flows and local voice drafting, while retaining human verification and no inferred readings.
+- [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) now documents its v2 server/client packages. Evaluate the stable protocol and migration guidance before selecting dependencies. Tool annotations are hints, not authorisation; server-side scope, token audience and per-call policy remain mandatory.
+
+No claims of feature parity or new integration activation are made by this review.
