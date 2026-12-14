@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { AssetWorkspacePanel } from "@/components/AssetWorkspacePanel";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -508,6 +509,31 @@ function AssetDetailPage() {
           </div>
         </div>
       </section>
+
+      {user &&
+        user.serviceStatus === "active" &&
+        user.role !== "inspector" &&
+        !asset.retired_at &&
+        asset.organization_id === user.organizationId &&
+        asset.location_id === user.locationId &&
+        user.locationId && (
+          <AssetWorkspacePanel
+            key={`${user.id}:${asset.id}:${user.locationId}`}
+            assetId={asset.id}
+            scopeKey={`${user.id}:${user.organizationId}:${user.locationId}`}
+            category={asset.category}
+            scanId={activeScan?.scan_session_id ?? null}
+            onRecorded={() => {
+              try {
+                window.sessionStorage.removeItem(`haccora-asset-scan:${asset.qr_token}`);
+              } catch {
+                // The server has already recorded the daily check.
+              }
+              setActiveScan(null);
+              void load();
+            }}
+          />
+        )}
 
       {editOpen && canManage && (
         <section className="no-print surface grid gap-3 p-4 md:grid-cols-3">
