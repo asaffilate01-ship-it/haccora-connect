@@ -1,9 +1,6 @@
 import { useState } from "react";
 import { assetExpiryLabel, type AssetWorkspace } from "@/lib/asset-workspace";
-import {
-  countableAssetLinks,
-  countObservationLabel,
-} from "@/lib/asset-inventory-observation";
+import { countableAssetLinks, countObservationLabel } from "@/lib/asset-inventory-observation";
 import { useAssetInventoryObservations } from "@/lib/use-asset-inventory-observations";
 
 export function AssetInventoryPanel({
@@ -87,8 +84,8 @@ export function AssetInventoryPanel({
               <option value="">Choose a product or batch</option>
               {links.map((row) => (
                 <option key={row.id} value={row.id}>
-                  {row.name} — {row.kind === "expected" ? "target" : "batch"}{" "}
-                  {row.batch ?? ""} {row.expires_on ?? ""}
+                  {row.name} — {row.kind === "expected" ? "target" : "batch"} {row.batch ?? ""}{" "}
+                  {row.expires_on ?? ""}
                 </option>
               ))}
             </select>
