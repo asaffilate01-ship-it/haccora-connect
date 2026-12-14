@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { decodeAssetWorkspace, isAssetWorkspaceId, type AssetWorkspace } from "@/lib/asset-workspace";
+import {
+  decodeAssetWorkspace,
+  isAssetWorkspaceId,
+  type AssetWorkspace,
+} from "@/lib/asset-workspace";
 import { supabase } from "@/integrations/supabase/haccora-client";
 
 export function useAssetWorkspace(assetId: string, scopeKey: string) {
