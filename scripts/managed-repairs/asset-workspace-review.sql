@@ -262,7 +262,7 @@ end $$;
 create function public.create_asset_cleaning_method(
   p_asset uuid,p_area text,p_instruction text,p_frequency text,p_chemical text default null,
   p_contact_minutes integer default null
-) returns uuid language plpgsql volatile security invoker set search_path=public,pg_temp as $
+) returns uuid language plpgsql volatile security invoker set search_path=public,pg_temp as $$
 declare v_task uuid; v_link uuid;
 begin
   if public.asset_workspace_access(p_asset,true) is distinct from true then
@@ -280,14 +280,14 @@ begin
     p_frequency,nullif(btrim(p_chemical),''),p_contact_minutes,auth.uid()) returning id into v_task;
   v_link := public.link_asset_workspace_item(p_asset,'cleaning',v_task,null);
   return v_link;
-end $;
+end $$;
 revoke all on function public.create_asset_cleaning_method(uuid,text,text,text,text,integer) from public,anon;
 grant execute on function public.create_asset_cleaning_method(uuid,text,text,text,text,integer) to authenticated;
 
 -- Record a source expiry lot and assign it atomically; never alter site stock totals.
 create function public.create_asset_contents(
   p_asset uuid,p_name text,p_qty numeric,p_unit text,p_expires_on date,p_batch text default null
-) returns uuid language plpgsql volatile security invoker set search_path=public,pg_temp as $
+) returns uuid language plpgsql volatile security invoker set search_path=public,pg_temp as $$
 declare v_item uuid; v_link uuid; v_name text;
 begin
   if public.asset_workspace_access(p_asset,true) is distinct from true then
@@ -306,7 +306,7 @@ begin
     nullif(btrim(p_batch),''),p_qty,btrim(p_unit),p_expires_on,'active') returning id into v_item;
   v_link := public.link_asset_workspace_item(p_asset,'contents',v_item,null);
   return v_link;
-end $;
+end $$;
 revoke all on function public.create_asset_contents(uuid,text,numeric,text,date,text) from public,anon;
 grant execute on function public.create_asset_contents(uuid,text,numeric,text,date,text) to authenticated;
 
