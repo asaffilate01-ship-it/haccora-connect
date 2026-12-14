@@ -15,7 +15,7 @@ create table public.asset_inventory_observations (
   batch text,
   expires_on date,
   reference_qty numeric,
-  counted_qty numeric not null check (counted_qty between 0 and 1000000000),
+  counted_qty numeric not null check (counted_qty between 0 and 1000000000 and counted_qty=round(counted_qty,3)),
   variance numeric generated always as (counted_qty-reference_qty) stored,
   notes text not null default '' check (char_length(notes)<=2000),
   request_id uuid not null,
@@ -104,7 +104,8 @@ begin
   if new.unit is null or char_length(btrim(new.unit))=0 then
     raise exception 'source unit requires review' using errcode='22023';
   end if;
-  if new.counted_qty is null or not (new.counted_qty between 0 and 1000000000) then
+  if new.counted_qty is null or not (new.counted_qty between 0 and 1000000000)
+     or round(new.counted_qty,3)<>new.counted_qty then
     raise exception 'invalid physical count' using errcode='22023';
   end if;
   if new.counted_qty is distinct from new.reference_qty and char_length(new.notes)<10 then
@@ -128,7 +129,7 @@ begin
     raise exception 'asset count unavailable' using errcode='42501';
   end if;
   if p_request is null or p_assignment is null or p_count is null
-     or not (p_count between 0 and 1000000000)
+     or not (p_count between 0 and 1000000000) or round(p_count,3)<>p_count
      or char_length(coalesce(p_notes,''))>2000 then
     raise exception 'invalid physical observation' using errcode='22023';
   end if;
