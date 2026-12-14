@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "scripts/managed-repairs/asset-workspace-*.sql"
+      - "scripts/managed-repairs/asset-inventory-observations-*.sql"
       - ".github/workflows/asset-workspace-review.yml"
       - "supabase/migrations/**"
       - "scripts/prepare-ci-local-database.mjs"
@@ -39,6 +40,11 @@ jobs:
             echo "set haccora.disposable_repair_test = 'yes';"
             cat scripts/managed-repairs/asset-workspace-acceptance.sql
           } > "$HACCORA_CI_DB_DIR/supabase/tests/database/asset-workspace-acceptance.test.sql"
+          docker exec -i "$HACCORA_CI_DB_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/managed-repairs/asset-inventory-observations-review.sql
+          {
+            echo "set haccora.disposable_repair_test = 'yes';"
+            cat scripts/managed-repairs/asset-inventory-observations-acceptance.sql
+          } > "$HACCORA_CI_DB_DIR/supabase/tests/database/asset-inventory-observations-acceptance.test.sql"
       - name: Run original and new tenant and QR acceptance
         run: |
           cd "$HACCORA_CI_DB_DIR"
