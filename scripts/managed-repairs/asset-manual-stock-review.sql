@@ -57,4 +57,12 @@ begin
 end $manual$;
 revoke all on function public.create_asset_manual_stock(uuid,text,text,text,numeric,numeric,date,text,text,uuid) from public,anon;
 grant execute on function public.create_asset_manual_stock(uuid,text,text,text,numeric,numeric,date,text,text,uuid) to authenticated;
+-- Expose a positive setup capability, so partially deployed clients do not offer a broken form.
+create function public.get_asset_manual_stock_capability(p_asset uuid)
+returns boolean language sql stable security invoker set search_path=public,pg_temp as $cap$
+  select public.asset_workspace_access(p_asset,true) is true
+    and public.stock_site_access(public.current_organization_id(),public.current_location_id(),true) is true;
+$cap$;
+revoke all on function public.get_asset_manual_stock_capability(uuid) from public,anon;
+grant execute on function public.get_asset_manual_stock_capability(uuid) to authenticated;
 commit;
