@@ -391,7 +391,7 @@ begin
   from public.dishbee_runtime_connections c
   where c.organization_id=p_organization;
 
-  return coalesce(v_result,'{}'::jsonb);
+  return coalesce(v_result,'{}'::jsonb) || jsonb_build_object('setupAvailable',false);
 end $$;
 
 revoke all on function public.get_my_dishbee_runtime(uuid) from public,anon;
