@@ -26,6 +26,7 @@ import {
   parseAiReviewEntry,
   parseAiReviewHistory,
   resolveReviewDraft,
+  decodeReportedReviewSteps,
   reviewQuestionValid,
   type AiReviewEntry,
   type AiReviewKind,
@@ -227,12 +228,11 @@ function WorkspaceAssistant({
         ) {
           throw new Error("Invalid run status");
         }
+        const steps = decodeReportedReviewSteps(payload.steps);
         failedReads.current = 0;
         setRun({
           ...payload,
-          steps: payload.steps?.filter(
-            (step) => step && Number.isFinite(step.step_no) && typeof step.step_type === "string",
-          ),
+          steps,
           proposals: payload.proposals?.filter(
             (item) =>
               item &&
