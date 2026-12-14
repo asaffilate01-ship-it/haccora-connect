@@ -1,5 +1,11 @@
 -- Disposable database acceptance only. Never run against live customer records.
 begin;
+do $
+begin
+  if current_setting('haccora.disposable_repair_test',true) is distinct from 'yes' then
+    raise exception 'Disposable asset acceptance opt-in required';
+  end if;
+end $;
 select no_plan();
 
 insert into auth.users(id,email,aud,role) values
