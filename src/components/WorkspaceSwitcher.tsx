@@ -7,7 +7,7 @@ import {
   decodeWorkspaceChoices,
   sameWorkspace,
   type WorkspaceChoice,
-} from "../../mobile/lib/workspace-selection";
+} from "@/lib/workspace-selection";
 
 export function WorkspaceSwitcher() {
   const { user } = useAuth();
