@@ -37,6 +37,20 @@ export function ManualAssetStockForm({ workspace, scopeKey, busy, save }: Props)
       </p>
     );
   }
+  const fields: Array<[keyof typeof form, string, "text" | "decimal" | "date", number]> = [
+    ["name", "Product name", "text", 160],
+    ["unit", "Unit (kg, packs, litres)", "text", 20],
+    ["category", "Category (optional)", "text", 120],
+    ["target", "Expected quantity", "decimal", 20],
+  ];
+  if (workspace.canRecord) {
+    fields.push(
+      ["actual", "Actual quantity (optional)", "decimal", 20],
+      ["expiry", "Recorded expiry (optional)", "date", 10],
+      ["batch", "Batch / lot (dated batch only)", "text", 160],
+      ["note", "Observation / missing date note", "text", 2000],
+    );
+  }
   return (
     <div className="space-y-3 rounded-xl border p-4">
       <button
@@ -55,20 +69,7 @@ export function ManualAssetStockForm({ workspace, scopeKey, busy, save }: Props)
             product already registered. This records an asset assignment, not a stock receipt.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
-            {([
-              ["name", "Product name", "text", 160],
-              ["unit", "Unit (kg, packs, litres)", "text", 20],
-              ["category", "Category (optional)", "text", 120],
-              ["target", "Expected quantity", "decimal", 20],
-              ...(workspace.canRecord
-                ? [
-                    ["actual", "Actual quantity (optional)", "decimal", 20],
-                    ["expiry", "Recorded expiry (optional)", "date", 10],
-                    ["batch", "Batch / lot (dated batch only)", "text", 160],
-                    ["note", "Observation / missing date note", "text", 2000],
-                  ]
-                : []),
-            ] as const).map(([key, label, type, limit]) => (
+            {fields.map(([key, label, type, limit]) => (
               <label key={key} className="block text-sm">
                 {label}
                 <input
@@ -77,7 +78,7 @@ export function ManualAssetStockForm({ workspace, scopeKey, busy, save }: Props)
                   inputMode={type === "decimal" ? "decimal" : undefined}
                   maxLength={limit}
                   disabled={busy}
-                  value={form[key as keyof typeof form]}
+                  value={form[key]}
                   onChange={(event) => setForm({ ...form, [key]: event.target.value })}
                 />
               </label>
