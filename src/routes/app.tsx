@@ -516,16 +516,24 @@ function AppShell() {
     <div className="app-shell min-h-screen bg-secondary/40 flex flex-col">
       {/* Active tenant and location context */}
       <div className="sticky top-0 z-40 bg-black text-white text-xs md:text-sm">
-        <div className="px-4 md:px-6 h-9 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center rounded-full bg-[color:var(--color-alert-red)] px-2 py-0.5 text-[10px] font-black uppercase tracking-widest shrink-0">
-              {"Active workspace"}
-            </span>
-            <span className="truncate text-white/80 hidden sm:inline">
-              {user.organizationName ?? user.location} · {user.location} · {t(`role.${user.role}`)}
-            </span>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2 md:px-6">
+          <div className="min-w-0 flex-1 basis-full sm:basis-0" aria-label="Active workspace">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-white/70">
+                Active workspace
+              </span>
+              <span className="text-[10px] font-semibold text-white/80">
+                {t(`role.${user.role}`)}
+              </span>
+            </div>
+            <div className="break-words font-semibold leading-snug text-white">
+              {user.organizationName ?? "Company not available"}
+            </div>
+            <div className="break-words text-xs leading-snug text-white/80">
+              {user.locationId ? user.location : "Premises not selected"}
+            </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:shrink-0">
             <WorkspaceSwitcher
               key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`}
             />
@@ -542,7 +550,7 @@ function AppShell() {
                   .then(() => navigate({ to: "/" }))
                   .catch(() => toast.error("Could not sign out. Try again."))
               }
-              className="inline-flex items-center gap-1 rounded-full bg-white text-black px-3 py-1 text-[11px] font-bold hover:bg-white/90 transition"
+              className="inline-flex min-h-11 items-center gap-1 rounded-full bg-white px-3 text-[11px] font-bold text-black transition hover:bg-white/90 md:min-h-9"
             >
               <LogOut size={12} /> {"Sign out"}
             </button>
