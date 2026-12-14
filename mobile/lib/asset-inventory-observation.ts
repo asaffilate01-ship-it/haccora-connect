@@ -1,4 +1,8 @@
-import { isAssetWorkspaceId, type AssetLink } from "./asset-workspace";
+import type { AssetLink } from "./asset-workspace";
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isAssetWorkspaceId = (value: unknown): value is string =>
+  typeof value === "string" && uuid.test(value);
 
 export type AssetObservation = {
   id: string;
