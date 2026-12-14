@@ -102,7 +102,10 @@ export function AssetWorkspacePanel({ assetId, scopeKey, category, scanId, onRec
       ((isCold || reading.trim()) && validReading === null) ||
       (outcome === "fail" && action.trim().length < 2)
     ) {
-      Alert.alert("Check incomplete", "Scan the asset and record actual findings and corrective action.");
+      Alert.alert(
+        "Check incomplete",
+        "Scan the asset and record actual findings and corrective action.",
+      );
       return;
     }
     const saved = await mutate(
@@ -143,8 +146,17 @@ export function AssetWorkspacePanel({ assetId, scopeKey, category, scanId, onRec
       );
     } else if (mode === "contents") {
       const quantity = assetQuantity(qty);
-      if (name.trim().length < 2 || quantity === null || quantity <= 0 || !unit.trim() || !expires) {
-        Alert.alert("Contents incomplete", "Enter product, quantity, unit and recorded expiry date.");
+      if (
+        name.trim().length < 2 ||
+        quantity === null ||
+        quantity <= 0 ||
+        !unit.trim() ||
+        !expires
+      ) {
+        Alert.alert(
+          "Contents incomplete",
+          "Enter product, quantity, unit and recorded expiry date.",
+        );
         return;
       }
       saved = await mutate(
@@ -165,7 +177,10 @@ export function AssetWorkspacePanel({ assetId, scopeKey, category, scanId, onRec
         instruction.trim().length < 3 ||
         (contact.trim() && (minutes === null || !Number.isInteger(minutes)))
       ) {
-        Alert.alert("Method incomplete", "Enter the approved instruction and valid contact minutes.");
+        Alert.alert(
+          "Method incomplete",
+          "Enter the approved instruction and valid contact minutes.",
+        );
         return;
       }
       saved = await mutate(
@@ -200,8 +215,16 @@ export function AssetWorkspacePanel({ assetId, scopeKey, category, scanId, onRec
     <View style={styles.panel}>
       <Text style={styles.heading}>Opening, closing &amp; contents</Text>
       <Button label="Refresh evidence" disabled={busy || loading} onPress={() => void load()} />
-      {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-      {notice ? <Text accessibilityLiveRegion="polite" style={styles.meta}>{notice}</Text> : null}
+      {error ? (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {error}
+        </Text>
+      ) : null}
+      {notice ? (
+        <Text accessibilityLiveRegion="polite" style={styles.meta}>
+          {notice}
+        </Text>
+      ) : null}
       {loading && <Text style={styles.meta}>Loading asset evidence…</Text>}
       {data && (
         <>
@@ -210,49 +233,135 @@ export function AssetWorkspacePanel({ assetId, scopeKey, category, scanId, onRec
             const check = data.checks.find((row) => row.phase === item);
             return (
               <View key={item} style={styles.record}>
-                <Text style={styles.label}>{item === "opening" ? "Start of day" : "End of day"}</Text>
-                <Text>{check ? (check.outcome === "pass" ? "Pass recorded" : "Issue recorded") : "No confirmed check today"}</Text>
-                {check && <Text style={styles.meta}>{check.recorded_by_name} · {new Date(check.recorded_at).toLocaleString("en-GB", { timeZone: "Europe/London" })}{check.measured_value === null ? "" : " · " + check.measured_value + " °C"}</Text>}
+                <Text style={styles.label}>
+                  {item === "opening" ? "Start of day" : "End of day"}
+                </Text>
+                <Text>
+                  {check
+                    ? check.outcome === "pass"
+                      ? "Pass recorded"
+                      : "Issue recorded"
+                    : "No confirmed check today"}
+                </Text>
+                {check && (
+                  <Text style={styles.meta}>
+                    {check.recorded_by_name} ·{" "}
+                    {new Date(check.recorded_at).toLocaleString("en-GB", {
+                      timeZone: "Europe/London",
+                    })}
+                    {check.measured_value === null ? "" : " · " + check.measured_value + " °C"}
+                  </Text>
+                )}
               </View>
             );
           })}
           {data.canRecord && (
             <View style={styles.section}>
               <Text style={styles.label}>Record a daily check</Text>
-              <Text style={styles.meta}>A scan identifies this equipment. Enter actual findings and follow approved site limits.</Text>
-              {!scanId && <Button label="Scan this asset first" onPress={() => router.push("/scan-asset")} />}
+              <Text style={styles.meta}>
+                A scan identifies this equipment. Enter actual findings and follow approved site
+                limits.
+              </Text>
+              {!scanId && (
+                <Button label="Scan this asset first" onPress={() => router.push("/scan-asset")} />
+              )}
               <View style={styles.actions}>
-                <Button label="Start of day" selected={phase === "opening"} onPress={() => setPhase("opening")} />
-                <Button label="End of day" selected={phase === "closing"} onPress={() => setPhase("closing")} />
-                <Button label="Pass" selected={outcome === "pass"} onPress={() => setOutcome("pass")} />
-                <Button label="Issue / fail" selected={outcome === "fail"} onPress={() => setOutcome("fail")} />
+                <Button
+                  label="Start of day"
+                  selected={phase === "opening"}
+                  onPress={() => setPhase("opening")}
+                />
+                <Button
+                  label="End of day"
+                  selected={phase === "closing"}
+                  onPress={() => setPhase("closing")}
+                />
+                <Button
+                  label="Pass"
+                  selected={outcome === "pass"}
+                  onPress={() => setOutcome("pass")}
+                />
+                <Button
+                  label="Issue / fail"
+                  selected={outcome === "fail"}
+                  onPress={() => setOutcome("fail")}
+                />
               </View>
-              <Field label={isCold ? "Temperature °C (required)" : "Temperature °C (optional)"} value={reading} onChange={setReading} numeric />
+              <Field
+                label={isCold ? "Temperature °C (required)" : "Temperature °C (optional)"}
+                value={reading}
+                onChange={setReading}
+                numeric
+              />
               <Field label="Observed condition" value={notes} onChange={setNotes} limit={4000} />
-              {outcome === "fail" && <Field label="Corrective action" value={action} onChange={setAction} limit={4000} />}
-              <Button label="Save verified check" disabled={busy || !scanId} onPress={() => void recordCheck()} />
+              {outcome === "fail" && (
+                <Field label="Corrective action" value={action} onChange={setAction} limit={4000} />
+              )}
+              <Button
+                label="Save verified check"
+                disabled={busy || !scanId}
+                onPress={() => void recordCheck()}
+              />
             </View>
           )}
           {kinds.map((item) => (
             <View key={item} style={styles.section}>
               <Text style={styles.label}>{assetLinkLabels[item]}</Text>
-              {item === "expected" && <Text style={styles.meta}>Assigned targets, not actual stock counts.</Text>}
-              {item === "contents" && <Text style={styles.meta}>Recorded batches, not a physical stock count. Verify dates and contents in person.</Text>}
-              {data.links.filter((row) => row.kind === item).length === 0 && <Text style={styles.meta}>No linked records.</Text>}
-              {data.links.filter((row) => row.kind === item).map((row) => (
-                <View key={row.id} style={styles.record}>
-                  <Text style={styles.label}>{row.name}{!row.active && " · Inactive source"}</Text>
-                  {row.quantity !== null && <Text>{row.quantity} {row.unit ?? ""}</Text>}
-                  {row.kind === "contents" && <Text style={styles.meta}>{assetExpiryLabel(row.expires_on, data.day)}{row.batch && " · Batch " + row.batch}{row.quantity === null && " · Quantity not recorded"}</Text>}
-                  {row.instruction && <Text style={styles.meta}>{row.instruction}</Text>}
-                  {data.canManage && <Button label="Unlink" disabled={busy} onPress={() => Alert.alert(
-                    "Remove assignment?", "The source record will be retained.", [
-                      { text: "Cancel", style: "cancel" },
-                      { text: "Unlink", style: "destructive", onPress: () => void mutate("unlink_asset_workspace_item", { p_link: row.id }, "Assignment removed.") },
-                    ],
-                  )} />}
-                </View>
-              ))}
+              {item === "expected" && (
+                <Text style={styles.meta}>Assigned targets, not actual stock counts.</Text>
+              )}
+              {item === "contents" && (
+                <Text style={styles.meta}>
+                  Recorded batches, not a physical stock count. Verify dates and contents in person.
+                </Text>
+              )}
+              {data.links.filter((row) => row.kind === item).length === 0 && (
+                <Text style={styles.meta}>No linked records.</Text>
+              )}
+              {data.links
+                .filter((row) => row.kind === item)
+                .map((row) => (
+                  <View key={row.id} style={styles.record}>
+                    <Text style={styles.label}>
+                      {row.name}
+                      {!row.active && " · Inactive source"}
+                    </Text>
+                    {row.quantity !== null && (
+                      <Text>
+                        {row.quantity} {row.unit ?? ""}
+                      </Text>
+                    )}
+                    {row.kind === "contents" && (
+                      <Text style={styles.meta}>
+                        {assetExpiryLabel(row.expires_on, data.day)}
+                        {row.batch && " · Batch " + row.batch}
+                        {row.quantity === null && " · Quantity not recorded"}
+                      </Text>
+                    )}
+                    {row.instruction && <Text style={styles.meta}>{row.instruction}</Text>}
+                    {data.canManage && (
+                      <Button
+                        label="Unlink"
+                        disabled={busy}
+                        onPress={() =>
+                          Alert.alert("Remove assignment?", "The source record will be retained.", [
+                            { text: "Cancel", style: "cancel" },
+                            {
+                              text: "Unlink",
+                              style: "destructive",
+                              onPress: () =>
+                                void mutate(
+                                  "unlink_asset_workspace_item",
+                                  { p_link: row.id },
+                                  "Assignment removed.",
+                                ),
+                            },
+                          ])
+                        }
+                      />
+                    )}
+                  </View>
+                ))}
             </View>
           ))}
           <AssetInventoryPanel workspace={data} scopeKey={scopeKey} />
@@ -261,36 +370,114 @@ export function AssetWorkspacePanel({ assetId, scopeKey, category, scanId, onRec
               <Text style={styles.label}>Add products or cleaning items</Text>
               <View style={styles.actions}>
                 {(["link", "contents", "cleaning"] as const).map((item) => (
-                  <Button key={item} label={item === "link" ? "Link existing" : item === "contents" ? "New expiry batch" : "New cleaning method"} selected={mode === item} onPress={() => { setMode(item); setQty(""); setName(""); }} />
+                  <Button
+                    key={item}
+                    label={
+                      item === "link"
+                        ? "Link existing"
+                        : item === "contents"
+                          ? "New expiry batch"
+                          : "New cleaning method"
+                    }
+                    selected={mode === item}
+                    onPress={() => {
+                      setMode(item);
+                      setQty("");
+                      setName("");
+                    }}
+                  />
                 ))}
               </View>
               {mode === "link" ? (
                 <>
                   <View style={styles.actions}>
-                    {kinds.map((item) => <Button key={item} label={assetLinkLabels[item]} selected={kind === item} onPress={() => { setKind(item); setSource(""); setSearch(""); }} />)}
+                    {kinds.map((item) => (
+                      <Button
+                        key={item}
+                        label={assetLinkLabels[item]}
+                        selected={kind === item}
+                        onPress={() => {
+                          setKind(item);
+                          setSource("");
+                          setSearch("");
+                        }}
+                      />
+                    ))}
                   </View>
                   <Field label="Find a register item" value={search} onChange={setSearch} />
-                  <Text style={styles.meta}>Showing {Math.min(choices.length, 30)} of {choices.length} matching items. Search to narrow the list.</Text>
-                  {choices.slice(0, 30).map((item) => <Button key={item.id} label={item.name + (item.unit ? " · " + item.unit : "") + (item.expires_on ? " · " + item.expires_on : "")} selected={source === item.id} onPress={() => setSource(item.id)} />)}
-                  {kind === "expected" && <Field label="Expected quantity" value={qty} onChange={setQty} numeric />}
+                  <Text style={styles.meta}>
+                    Showing {Math.min(choices.length, 30)} of {choices.length} matching items.
+                    Search to narrow the list.
+                  </Text>
+                  {choices.slice(0, 30).map((item) => (
+                    <Button
+                      key={item.id}
+                      label={
+                        item.name +
+                        (item.unit ? " · " + item.unit : "") +
+                        (item.expires_on ? " · " + item.expires_on : "")
+                      }
+                      selected={source === item.id}
+                      onPress={() => setSource(item.id)}
+                    />
+                  ))}
+                  {kind === "expected" && (
+                    <Field label="Expected quantity" value={qty} onChange={setQty} numeric />
+                  )}
                 </>
               ) : (
                 <>
-                  <Field label={mode === "contents" ? "Product" : "Cleaning item"} value={name} onChange={setName} />
-                  {mode === "contents" ? <>
-                    <Field label="Recorded quantity" value={qty} onChange={setQty} numeric />
-                    <Field label="Unit" value={unit} onChange={setUnit} limit={20} />
-                    <Field label="Recorded expiry (YYYY-MM-DD)" value={expires} onChange={setExpires} limit={10} />
-                    <Field label="Batch / lot" value={batch} onChange={setBatch} />
-                  </> : <>
-                    <Field label="Approved instruction" value={instruction} onChange={setInstruction} limit={2000} />
-                    <View style={styles.actions}>{["each_shift", "daily", "weekly", "monthly", "as_needed"].map((item) => <Button key={item} label={item.replaceAll("_", " ")} selected={frequency === item} onPress={() => setFrequency(item)} />)}</View>
-                    <Field label="Approved chemical" value={chemical} onChange={setChemical} />
-                    <Field label="Contact minutes" value={contact} onChange={setContact} numeric />
-                  </>}
+                  <Field
+                    label={mode === "contents" ? "Product" : "Cleaning item"}
+                    value={name}
+                    onChange={setName}
+                  />
+                  {mode === "contents" ? (
+                    <>
+                      <Field label="Recorded quantity" value={qty} onChange={setQty} numeric />
+                      <Field label="Unit" value={unit} onChange={setUnit} limit={20} />
+                      <Field
+                        label="Recorded expiry (YYYY-MM-DD)"
+                        value={expires}
+                        onChange={setExpires}
+                        limit={10}
+                      />
+                      <Field label="Batch / lot" value={batch} onChange={setBatch} />
+                    </>
+                  ) : (
+                    <>
+                      <Field
+                        label="Approved instruction"
+                        value={instruction}
+                        onChange={setInstruction}
+                        limit={2000}
+                      />
+                      <View style={styles.actions}>
+                        {["each_shift", "daily", "weekly", "monthly", "as_needed"].map((item) => (
+                          <Button
+                            key={item}
+                            label={item.replaceAll("_", " ")}
+                            selected={frequency === item}
+                            onPress={() => setFrequency(item)}
+                          />
+                        ))}
+                      </View>
+                      <Field label="Approved chemical" value={chemical} onChange={setChemical} />
+                      <Field
+                        label="Contact minutes"
+                        value={contact}
+                        onChange={setContact}
+                        numeric
+                      />
+                    </>
+                  )}
                 </>
               )}
-              <Button label="Save assignment" disabled={busy} onPress={() => void saveAssignment()} />
+              <Button
+                label="Save assignment"
+                disabled={busy}
+                onPress={() => void saveAssignment()}
+              />
               <View style={styles.actions}>
                 <Button label="Stock register" onPress={() => router.push("/stock")} />
                 <Button label="Cleaning schedule" onPress={() => router.push("/cleaning")} />
@@ -304,7 +491,14 @@ export function AssetWorkspacePanel({ assetId, scopeKey, category, scanId, onRec
 }
 
 const styles = StyleSheet.create({
-  panel: { backgroundColor: "#fff", borderColor: "#ddd", borderRadius: 13, borderWidth: 1, gap: 12, padding: 14 },
+  panel: {
+    backgroundColor: "#fff",
+    borderColor: "#ddd",
+    borderRadius: 13,
+    borderWidth: 1,
+    gap: 12,
+    padding: 14,
+  },
   section: { borderTopWidth: 1, borderTopColor: "#ddd", paddingTop: 12, gap: 8 },
   record: { padding: 10, borderRadius: 9, backgroundColor: "#f5f5f2", gap: 4 },
   heading: { fontSize: 18, fontWeight: "800" },
@@ -312,9 +506,23 @@ const styles = StyleSheet.create({
   meta: { fontSize: 12, color: "#555", lineHeight: 18 },
   error: { color: "#b42318", fontSize: 13 },
   field: { gap: 4 },
-  input: { minHeight: 48, borderColor: "#ccc", borderWidth: 1, borderRadius: 9, padding: 10, fontSize: 14 },
+  input: {
+    minHeight: 48,
+    borderColor: "#ccc",
+    borderWidth: 1,
+    borderRadius: 9,
+    padding: 10,
+    fontSize: 14,
+  },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  button: { minHeight: 48, borderColor: "#bbb", borderWidth: 1, borderRadius: 9, padding: 10, justifyContent: "center" },
+  button: {
+    minHeight: 48,
+    borderColor: "#bbb",
+    borderWidth: 1,
+    borderRadius: 9,
+    padding: 10,
+    justifyContent: "center",
+  },
   buttonText: { fontWeight: "700", color: "#222", fontSize: 13 },
   selected: { backgroundColor: "#fce8eb", borderColor: "#c8102e" },
   disabled: { opacity: 0.45 },
