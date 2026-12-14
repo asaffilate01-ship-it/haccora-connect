@@ -16,9 +16,10 @@ import { pathToFileURL } from "node:url";
 
 export const dishbeeBaseline = "20261004013000";
 export const cleaningBoundaryVersion = "20261202233000";
+export const stockLedgerVersion = "20261203151000";
 
 export function selectMigrationFiles(files, mode) {
-  if (!["full", "dishbee", "cleaning"].includes(mode)) throw new Error("Invalid CI database mode");
+  if (!["full", "dishbee", "cleaning", "stock"].includes(mode)) throw new Error("Invalid CI database mode");
   const ordered = files.filter((file) => /^\d{14}_.+\.sql$/.test(file)).sort();
   if (
     ordered.length === 0 ||
@@ -27,11 +28,12 @@ export function selectMigrationFiles(files, mode) {
     throw new Error("Invalid migration inventory");
   }
   if (mode === "full") return ordered;
-  if (mode === "cleaning") {
-    if (!ordered.some((file) => file.startsWith(cleaningBoundaryVersion + "_"))) {
-      throw new Error("Cleaning boundary migration missing");
+  if (mode === "cleaning" || mode === "stock") {
+    const boundary = mode === "cleaning" ? cleaningBoundaryVersion : stockLedgerVersion;
+    if (!ordered.some((file) => file.startsWith(boundary + "_"))) {
+      throw new Error("Historical boundary migration missing");
     }
-    return ordered.filter((file) => file.slice(0, 14) < cleaningBoundaryVersion);
+    return ordered.filter((file) => file.slice(0, 14) < boundary);
   }
   if (!ordered.some((file) => file.startsWith(dishbeeBaseline + "_"))) {
     throw new Error("Historical baseline missing");
@@ -71,8 +73,8 @@ async function main() {
     throw new Error("This preparer is restricted to disposable Linux GitHub Actions jobs");
   }
   const mode = process.argv[2];
-  if (process.argv.length !== 3 || !["full", "dishbee", "cleaning"].includes(mode)) {
-    throw new Error("Expected full, dishbee or cleaning CI database mode");
+  if (process.argv.length !== 3 || !["full", "dishbee", "cleaning", "stock"].includes(mode)) {
+    throw new Error("Expected full, dishbee, cleaning or stock CI database mode");
   }
   const source = path.resolve("supabase");
   const files = selectMigrationFiles(await readdir(path.join(source, "migrations")), mode);
@@ -93,13 +95,12 @@ async function main() {
     } catch (error) {
       if (error?.code !== "ENOENT") throw error;
     }
-  } else if (mode === "cleaning") {
+  } else if (mode === "cleaning" || mode === "stock") {
     const tests = path.join(target, "tests", "database");
     await mkdir(tests, { recursive: true });
-    await copyFile(
-      path.join(source, "tests/database/cleaning_kitchen_permissions.test.sql"),
-      path.join(tests, "cleaning_kitchen_permissions.test.sql"),
-    );
+    const fixture =
+      mode === "cleaning" ? "cleaning_kitchen_permissions.test.sql" : "stock_adjustment_ledger.test.sql";
+    await copyFile(path.join(source, "tests/database", fixture), path.join(tests, fixture));
   } else {
     const tests = path.join(target, "tests", "database");
     await mkdir(tests, { recursive: true });
