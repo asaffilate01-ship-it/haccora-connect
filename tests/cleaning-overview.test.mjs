@@ -15,6 +15,7 @@ const code = ts.transpileModule(source, {
 const {
   cleaningEvidenceOverview,
   cleaningEvidenceStatus,
+  cleaningMethodsForReview,
   cleaningReviewLabel,
   latestCleaningCompletions,
   matchesCleaningReview,
@@ -94,4 +95,42 @@ test("empty and invalid active method lists do not invent successful evidence", 
   assert.equal(cleaningEvidenceOverview([], latest).total, 0);
   assert.throws(() => cleaningEvidenceOverview(methods("a", "a"), latest));
   assert.throws(() => cleaningEvidenceOverview(methods(" "), latest));
+});
+
+test("task-first order puts current exceptions and pending evidence before positive results", () => {
+  const tasks = ["clean", "pending", "missing", "issue", "review", "recleaned"].map((id) => ({
+    id,
+    area: id,
+    instruction: "Clean prep surface",
+    chemical: "Approved detergent",
+    frequency: "each_shift",
+  }));
+  const statuses = new Map([
+    ["clean", "satisfactory"],
+    ["pending", "pending"],
+    ["missing", "missing"],
+    ["issue", "issue_reported"],
+    ["review", "review"],
+    ["recleaned", "recleaned"],
+  ]);
+  const select = (filter, query = "") =>
+    cleaningMethodsForReview(tasks, statuses, filter, query).map((row) => row.id);
+  assert.deepEqual(select("all"), ["issue", "review", "pending", "missing", "recleaned", "clean"]);
+  assert.deepEqual(select("attention"), ["issue", "review", "pending"]);
+  assert.deepEqual(select("missing"), ["missing"]);
+  assert.deepEqual(select("attention", "  detergent EACH shift "), ["issue", "review", "pending"]);
+  assert.deepEqual(select("all", "no match"), []);
+  assert.equal(tasks[0].id, "clean");
+  statuses.delete("clean");
+  assert.equal(select("all").includes("clean"), false);
+});
+
+test("web and native provide local task search and preserve review filters", async () => {
+  for (const path of ["src/routes/app.cleaning.tsx", "mobile/app/cleaning.tsx"]) {
+    const screen = await readFile(new URL("../" + path, import.meta.url), "utf8");
+    assert.match(screen, /cleaningMethodsForReview\(tasks, overview.statuses, filter, search\)/);
+    assert.match(screen, /Find cleaning method/);
+    assert.match(screen, /Clear search/);
+    assert.match(screen, /cleaningReviewFilters.map/);
+  }
 });

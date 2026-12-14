@@ -20,7 +20,7 @@ import {
   cleaningEvidenceOverview,
   cleaningReviewFilters,
   cleaningReviewLabel,
-  matchesCleaningReview,
+  cleaningMethodsForReview,
   type CleaningReviewFilter,
   latestCleaningCompletions,
   validCleaningNote,
@@ -55,6 +55,7 @@ function SiteCleaning() {
   const userId = session?.user.id;
   const [busy, setBusy] = useState<string | null>(null);
   const [filter, setFilter] = useState<CleaningReviewFilter>("all");
+  const [search, setSearch] = useState("");
   const lock = useRef(false);
   const load = useCallback(
     async (isCurrent: () => boolean) => {
@@ -107,9 +108,7 @@ function SiteCleaning() {
   const pending = (id: string) => data?.queued.has(id) ?? false;
   const current = status === "ready" && data.day === operationalDate(new Date(), "Europe/London");
   const overview = cleaningEvidenceOverview(tasks, latest, new Set(data?.queued.keys()));
-  const visibleTasks = tasks.filter((task) =>
-    matchesCleaningReview(overview.statuses.get(task.id) ?? "missing", filter),
-  );
+  const visibleTasks = cleaningMethodsForReview(tasks, overview.statuses, filter, search);
   useEffect(() => {
     if (!data) return;
     const checkDay = () => {
@@ -213,6 +212,24 @@ function SiteCleaning() {
               </View>
             ))}
           </View>
+          <TextInput
+            accessibilityLabel="Find cleaning method"
+            maxLength={100}
+            style={styles.input}
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search area, method or chemical"
+          />
+          {search.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              style={styles.filter}
+              onPress={() => setSearch("")}
+            >
+              <Text style={styles.filterText}>Clear search</Text>
+            </Pressable>
+          )}
+          <Text style={styles.meta}>Reported issues and unverified records appear first.</Text>
           <View style={styles.actions}>
             {cleaningReviewFilters.map((item) => (
               <Pressable
@@ -312,7 +329,7 @@ function SiteCleaning() {
           );
         })}
       {current && tasks.length > 0 && visibleTasks.length === 0 && (
-        <Text style={styles.intro}>No methods match this review filter.</Text>
+        <Text style={styles.intro}>No methods match your search and review filter.</Text>
       )}
       {current && tasks.length === 0 && (
         <View style={styles.empty}>
