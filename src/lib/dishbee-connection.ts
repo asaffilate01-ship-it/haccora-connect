@@ -60,9 +60,10 @@ export type DishbeeRuntime = {
 };
 
 type RuntimeEvidence =
-  { available: false; runtime: null } | { available: true; runtime: DishbeeRuntime | null };
+  | { available: false; runtime: null; setupAvailable: null }
+  | { available: true; runtime: DishbeeRuntime | null; setupAvailable: boolean | null };
 
-const unavailable: RuntimeEvidence = { available: false, runtime: null };
+const unavailable: RuntimeEvidence = { available: false, runtime: null, setupAvailable: null };
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -72,8 +73,14 @@ export async function readDishbeeRuntime(
   try {
     const { data, error } = await fetchRuntime();
     if (error || !record(data)) return unavailable;
-    // The owner-scoped RPC explicitly returns an empty object for no connection.
-    if (Object.keys(data).length === 0) return { available: true, runtime: null };
+    // Older status responses establish evidence, but not permission to activate.
+    if (data.setupAvailable !== undefined && typeof data.setupAvailable !== "boolean") {
+      return unavailable;
+    }
+    const setupAvailable = typeof data.setupAvailable === "boolean" ? data.setupAvailable : null;
+    if (Object.keys(data).every((key) => key === "setupAvailable")) {
+      return { available: true, runtime: null, setupAvailable };
+    }
     const { connectionId, dishbeeTenantId, status, lastEventAt, lastError, locations } = data;
     if (
       typeof connectionId !== "string" ||
@@ -113,6 +120,7 @@ export async function readDishbeeRuntime(
     }
     return {
       available: true,
+      setupAvailable,
       runtime: {
         connectionId,
         dishbeeTenantId,

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
+  cleaningBoundaryVersion,
   dishbeeBaseline,
   localConfig,
   selectMigrationFiles,
@@ -33,15 +34,24 @@ test("disposable configuration rejects hosted identities and colliding ports", (
   assert.throws(() => localConfig(project, 65536, 15433));
 });
 
-test("both CI database jobs use disposable paths and preserve full migration and tenant checks", async () => {
+test("all CI database jobs use disposable paths and preserve full migration and tenant checks", async () => {
   const workflow = await readFile(
     new URL("../.github/workflows/database.yml", import.meta.url),
     "utf8",
   );
   assert.match(workflow, /prepare-ci-local-database\.mjs full/);
   assert.match(workflow, /prepare-ci-local-database\.mjs dishbee/);
+  assert.match(workflow, /prepare-ci-local-database\.mjs cleaning/);
   assert.match(workflow, /docker exec -i "\$HACCORA_CI_DB_CONTAINER" psql -X -v ON_ERROR_STOP=1/);
   assert.match(workflow, /Dishbee candidate blocked: existing relation/);
-  assert.equal((workflow.match(/supabase test db/g) ?? []).length, 2);
+  assert.match(workflow, /Cleaning candidate blocked: existing site helper/);
+  assert.equal((workflow.match(/supabase test db/g) ?? []).length, 3);
   assert.doesNotMatch(workflow, /--linked|--db-url|supabase link/);
+});
+
+test("cleaning repair fixture excludes the boundary migration and all its successors", () => {
+  const boundary = cleaningBoundaryVersion + "_cleaning_kitchen_permissions.sql";
+  const source = [...files, boundary];
+  assert.deepEqual(selectMigrationFiles(source, "cleaning"), [...files].sort().slice(0, 4));
+  assert.throws(() => selectMigrationFiles(files, "cleaning"));
 });

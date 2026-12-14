@@ -10,7 +10,7 @@ import {
   cleaningEvidenceOverview,
   cleaningReviewFilters,
   cleaningReviewLabel,
-  matchesCleaningReview,
+  cleaningMethodsForReview,
   type CleaningReviewFilter,
   latestCleaningCompletions,
   validCleaningNote,
@@ -59,6 +59,7 @@ function SiteCleaning() {
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<CleaningReviewFilter>("all");
+  const [search, setSearch] = useState("");
   const [form, setForm] = useState({
     area: "",
     instruction: "",
@@ -138,9 +139,7 @@ function SiteCleaning() {
   }, []);
   const latest = useMemo(() => latestCleaningCompletions(completions), [completions]);
   const overview = useMemo(() => cleaningEvidenceOverview(tasks, latest), [tasks, latest]);
-  const visibleTasks = tasks.filter((task) =>
-    matchesCleaningReview(overview.statuses.get(task.id) ?? "missing", filter),
-  );
+  const visibleTasks = cleaningMethodsForReview(tasks, overview.statuses, filter, search);
 
   const write = async (id: string, task: () => Promise<void>) => {
     if (!ready || writeLock.current || !canRecord) return;
@@ -380,6 +379,31 @@ function SiteCleaning() {
               </div>
             ))}
           </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="min-w-0 flex-1 text-xs font-semibold">
+              Find cleaning method
+              <input
+                type="search"
+                maxLength={100}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search area, method or chemical"
+                className="mt-1 min-h-11 w-full rounded-lg border bg-background px-3 text-sm"
+              />
+            </label>
+            {search.length > 0 && (
+              <button
+                type="button"
+                className="btn-secondary min-h-11"
+                onClick={() => setSearch("")}
+              >
+                Clear search
+              </button>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Reported issues and unverified records appear first.
+          </p>
           <div className="flex flex-wrap gap-2" aria-label="Filter cleaning evidence">
             {cleaningReviewFilters.map((item) => (
               <button
@@ -496,7 +520,7 @@ function SiteCleaning() {
           })}
           {tasks.length > 0 && visibleTasks.length === 0 && (
             <p className="surface p-4 text-sm md:col-span-2">
-              No methods match this review filter.
+              No methods match your search and review filter.
             </p>
           )}
           {tasks.length === 0 && (

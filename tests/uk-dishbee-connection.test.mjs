@@ -61,7 +61,7 @@ function runtimeFixture() {
 }
 
 test("a missing or failed runtime RPC does not become a confirmed empty connection", async () => {
-  const unavailable = { available: false, runtime: null };
+  const unavailable = { available: false, runtime: null, setupAvailable: null };
   assert.deepEqual(
     await readDishbeeRuntime(async () => ({ data: null, error: { code: "PGRST202" } })),
     unavailable,
@@ -75,6 +75,7 @@ test("a missing or failed runtime RPC does not become a confirmed empty connecti
   assert.deepEqual(await readDishbeeRuntime(async () => ({ data: {}, error: null })), {
     available: true,
     runtime: null,
+    setupAvailable: null,
   });
 });
 
@@ -85,7 +86,7 @@ test("valid runtime evidence preserves active state and strips unexpected proper
     data: { ...data, token_hash: "never rendered" },
     error: null,
   }));
-  assert.deepEqual(result, { available: true, runtime: data });
+  assert.deepEqual(result, { available: true, runtime: data, setupAvailable: null });
   assert.equal(dishbeeDeliveryLabel({ status: "paused" }), "Connection paused");
 });
 
@@ -107,6 +108,26 @@ test("malformed runtime evidence fails closed before any setup or rotation", asy
     assert.deepEqual(await readDishbeeRuntime(async () => ({ data, error: null })), {
       available: false,
       runtime: null,
+      setupAvailable: null,
     });
   }
+});
+
+test("read-only and unverified status cannot imply setup capability", async () => {
+  for (const [data, expected] of [
+    [{}, null],
+    [{ setupAvailable: false }, false],
+    [{ setupAvailable: true }, true],
+    [{ ...runtimeFixture(), setupAvailable: false }, false],
+  ]) {
+    const result = await readDishbeeRuntime(async () => ({ data, error: null }));
+    assert.equal(result.available, true);
+    assert.equal(result.setupAvailable, expected);
+  }
+  const invalid = await readDishbeeRuntime(async () => ({
+    data: { setupAvailable: "true" },
+    error: null,
+  }));
+  assert.equal(invalid.available, false);
+  assert.equal(invalid.setupAvailable, null);
 });

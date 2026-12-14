@@ -119,3 +119,46 @@ export function cleaningReviewLabel(status: EvidenceStatus): string {
   if (status === "pending") return "Queued — server confirmation pending";
   return cleaningResultLabel(status);
 }
+
+type SearchableCleaningMethod = {
+  id: string;
+  area: string;
+  instruction: string;
+  chemical: string | null;
+  frequency: string;
+};
+
+/** Navigation order only: never infer that a task is due or an issue is resolved. */
+const reviewOrder: Record<EvidenceStatus, number> = {
+  issue_reported: 0,
+  review: 1,
+  pending: 2,
+  missing: 3,
+  recleaned: 4,
+  satisfactory: 5,
+};
+
+export function cleaningMethodsForReview<T extends SearchableCleaningMethod>(
+  tasks: readonly T[],
+  statuses: ReadonlyMap<string, EvidenceStatus>,
+  filter: CleaningReviewFilter,
+  query: string,
+): T[] {
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return tasks
+    .filter((task) => {
+      const status = statuses.get(task.id);
+      if (status === undefined || !matchesCleaningReview(status, filter)) return false;
+      const text = [task.area, task.instruction, task.chemical ?? "", task.frequency]
+        .join(" ")
+        .replaceAll("_", " ")
+        .toLowerCase();
+      return terms.every((term) => text.includes(term));
+    })
+    .sort(
+      (a, b) =>
+        reviewOrder[statuses.get(a.id)!] - reviewOrder[statuses.get(b.id)!] ||
+        a.area.localeCompare(b.area, "en-GB") ||
+        a.id.localeCompare(b.id),
+    );
+}
