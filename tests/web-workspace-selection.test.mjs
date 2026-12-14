@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { confirmedWorkspace, decodeWorkspaceChoices } from "../mobile/lib/workspace-selection.ts";
+import { confirmedWorkspace, decodeWorkspaceChoices } from "../src/lib/workspace-selection.ts";
 
 const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
 const choice = {
@@ -55,4 +55,15 @@ test("an ambiguous switch cannot dismiss recovery or submit another switch", asy
   assert.match(source, /disabled=\{busy \|\| reloadRequired \|\| active\}/);
   assert.match(source, /Reload workspace/);
   assert.match(source, /window.location.assign\("\/app"\)/);
+});
+
+test("web and native workspace contracts remain identical without importing Expo into web", async () => {
+  const [web, native, switcher] = await Promise.all([
+    read("src/lib/workspace-selection.ts"),
+    read("mobile/lib/workspace-selection.ts"),
+    read("src/components/WorkspaceSwitcher.tsx"),
+  ]);
+  assert.equal(web, native);
+  assert.match(switcher, /@\/lib\/workspace-selection/);
+  assert.doesNotMatch(switcher, /\.\.\/.*mobile\//);
 });
