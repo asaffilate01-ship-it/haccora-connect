@@ -20,10 +20,7 @@ test("review step decoder preserves final evidence and strips debug payloads", (
     answer: "Review draft",
     references: ["haccora:checks"],
   });
-  assert.equal(
-    decodeReportedReviewSteps([{ ...final, step_type: "tool" }])[0].response,
-    undefined,
-  );
+  assert.equal(decodeReportedReviewSteps([{ ...final, step_type: "tool" }])[0].response, undefined);
 });
 
 test("ambiguous or malformed provider provenance cannot become trusted draft evidence", () => {
