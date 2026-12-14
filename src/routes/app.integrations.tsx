@@ -426,7 +426,9 @@ function IntegrationWorkspace() {
         {!dishbeeUnavailable && dishbeeSetupAvailable !== true && (
           <div role="status" className="m-5 space-y-2 rounded-xl border border-border p-4">
             <p className="text-sm font-semibold">
-              {dishbeeSetupAvailable === false ? "Read-only connection status" : "Setup not verified"}
+              {dishbeeSetupAvailable === false
+                ? "Read-only connection status"
+                : "Setup not verified"}
             </p>
             <p className="text-sm text-muted-foreground">
               Connection evidence is available, but setup and token rotation require a separately
