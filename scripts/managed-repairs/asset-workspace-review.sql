@@ -15,7 +15,7 @@ create table public.asset_operational_links (
   created_by uuid not null default auth.uid() references auth.users(id) on delete restrict,
   created_at timestamptz not null default clock_timestamp(),
   check (num_nonnulls(stock_item_id,expiry_item_id,cleaning_task_id)=1),
-  check ((stock_item_id is not null and expected_qty between 0 and 1000000000)
+  check ((stock_item_id is not null and expected_qty is not null and expected_qty between 0 and 1000000000)
       or (stock_item_id is null and expected_qty is null)),
   unique(asset_id,stock_item_id),
   unique(expiry_item_id),
@@ -82,7 +82,7 @@ begin
   if public.asset_workspace_access(p_asset,true) is distinct from true then
     raise exception 'asset setup unavailable' using errcode='42501';
   end if;
-  if p_kind not in ('expected','contents','cleaning') or p_source is null
+  if p_kind is null or p_kind not in ('expected','contents','cleaning') or p_source is null
     or (p_kind='expected' and (p_qty is null or not (p_qty between 0 and 1000000000)))
     or (p_kind<>'expected' and p_qty is not null) then
     raise exception 'invalid asset assignment' using errcode='22023';
@@ -136,6 +136,12 @@ with check (public.asset_workspace_access(asset_id,false)
       and s.scanned_at between e.recorded_at-interval '30 minutes' and e.recorded_at
       and operating_day=(e.recorded_at at time zone 'Europe/London')::date
       and e.event_type='inspection' and e.outcome in ('pass','fail')
+      and char_length(btrim(coalesce(e.notes,''))) between 2 and 4000
+      and (e.outcome='pass' or char_length(btrim(coalesce(e.corrective_action,''))) between 2 and 4000)
+      and (e.measured_value is null or (e.measured_value between -100 and 200 and e.measured_unit='°C'))
+      and (e.measured_value is not null or not exists (
+        select 1 from public.assets a where a.id=e.asset_id and lower(coalesce(a.category,'')) in
+          ('fridge','freezer','chiller','cold_room','walk_in_fridge','walk_in_freezer')))
       and e.title=case phase when 'opening' then 'Opening equipment check' else 'Closing equipment check' end
   ));
 
@@ -157,22 +163,24 @@ begin
   select coalesce(jsonb_agg(to_jsonb(q) order by q.kind,q.name,q.id),'[]'::jsonb) into v_links
   from (
     select l.id,'expected'::text as kind,s.name,s.unit,l.expected_qty as quantity,
-      null::date as expires_on,null::text as batch,null::text as instruction
+      null::date as expires_on,null::text as batch,null::text as instruction,true as active
     from public.asset_operational_links l join public.stock_items s on s.id=l.stock_item_id
       and s.organization_id=v_org and s.location_id=v_site
     where l.asset_id=p_asset
     union all
-    select l.id,'contents',e.name,e.unit,e.qty,e.expires_on,e.batch,null
+    select l.id,'contents',e.name,e.unit,e.qty,e.expires_on,e.batch,null,e.status='active'
     from public.asset_operational_links l join public.expiry_items e on e.id=l.expiry_item_id
-      and e.organization_id=v_org and e.location_id=v_site and e.status='active'
+      and e.organization_id=v_org and e.location_id=v_site
     where l.asset_id=p_asset
     union all
-    select l.id,'cleaning',t.area,null,null,null,null,t.instruction
+    select l.id,'cleaning',t.area,null,null,null,null,t.instruction,t.active
     from public.asset_operational_links l join public.cleaning_tasks t on t.id=l.cleaning_task_id
-      and t.organization_id=v_org and t.location_id=v_site and t.active
+      and t.organization_id=v_org and t.location_id=v_site
     where l.asset_id=p_asset
   ) q;
-  if jsonb_array_length(v_links)>500 then raise exception 'asset evidence exceeds review limit'; end if;
+  if jsonb_array_length(v_links)>500 or jsonb_array_length(v_links)<>(
+    select count(*) from public.asset_operational_links where asset_id=p_asset
+  ) then raise exception 'asset evidence incomplete or exceeds review limit'; end if;
   if v_manage then
     select coalesce(jsonb_agg(to_jsonb(q) order by q.kind,q.name,q.id),'[]'::jsonb) into v_choices
     from (
@@ -216,7 +224,7 @@ begin
     or public.has_org_permission(v_org,'assets.record') is distinct from true then
     raise exception 'asset check unavailable' using errcode='42501';
   end if;
-  if p_phase not in ('opening','closing') or p_outcome not in ('pass','fail')
+  if p_phase is null or p_outcome is null or p_phase not in ('opening','closing') or p_outcome not in ('pass','fail')
     or char_length(btrim(coalesce(p_notes,''))) not between 2 and 4000
     or (p_outcome='fail' and char_length(btrim(coalesce(p_action,''))) not between 2 and 4000)
     or (p_reading is not null and not (p_reading between -100 and 200)) then
