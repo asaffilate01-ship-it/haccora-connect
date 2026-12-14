@@ -59,14 +59,14 @@ test("quantity and temperature require actual finite input, expiry is not inferr
   assert.equal(coldStorage("freezer"), true);
   assert.equal(coldStorage("shelf"), false);
   assert.equal(assetExpiryLabel(null, "2026-12-14"), "Expiry not recorded");
-  assert.equal(
-    assetExpiryLabel("2026-12-13", "2026-12-14"),
-    "Past recorded expiry — review",
-  );
+  assert.equal(assetExpiryLabel("2026-12-13", "2026-12-14"), "Past recorded expiry — review");
 });
 
 test("web and native use the same decoder and mount the real asset workspace", async () => {
-  assert.equal(await read("src/lib/asset-workspace.ts"), await read("mobile/lib/asset-workspace.ts"));
+  assert.equal(
+    await read("src/lib/asset-workspace.ts"),
+    await read("mobile/lib/asset-workspace.ts"),
+  );
   const web = await read("src/routes/app.assets.$assetId.tsx");
   const native = await read("mobile/app/assets/[assetId].tsx");
   assert.match(web, /<AssetWorkspacePanel/);
