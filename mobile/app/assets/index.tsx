@@ -44,8 +44,22 @@ export default function Assets() {
   );
 }
 
-const categories = ["fridge", "freezer", "chiller", "cold_room", "dry_storage", "shelf",
-  "oven", "dishwasher", "extractor", "mixer", "probe", "prep_station", "sink", "other"];
+const categories = [
+  "fridge",
+  "freezer",
+  "chiller",
+  "cold_room",
+  "dry_storage",
+  "shelf",
+  "oven",
+  "dishwasher",
+  "extractor",
+  "mixer",
+  "probe",
+  "prep_station",
+  "sink",
+  "other",
+];
 
 function SiteAssets({
   organizationId,
@@ -76,7 +90,11 @@ function SiteAssets({
     setError("");
     setRows([]);
     try {
-      const { data, error: readError, count } = await supabase
+      const {
+        data,
+        error: readError,
+        count,
+      } = await supabase
         .from("assets")
         .select(
           "id,asset_code,qr_token,name,category,location,serial,status,next_service_at,retired_at",
@@ -91,7 +109,8 @@ function SiteAssets({
       }
       if (current === request.current) setRows(data as Asset[]);
     } catch {
-      if (current === request.current) setError("Equipment evidence is unavailable. Refresh to retry.");
+      if (current === request.current)
+        setError("Equipment evidence is unavailable. Refresh to retry.");
     } finally {
       if (current === request.current) setRefreshing(false);
     }
@@ -105,7 +124,11 @@ function SiteAssets({
 
   const addAsset = async () => {
     if (!canManage || saving || refreshing || error || writeLock.current) return;
-    if (name.trim().length < 2 || name.trim().length > 160 || !/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(code)) {
+    if (
+      name.trim().length < 2 ||
+      name.trim().length > 160 ||
+      !/^[A-Z0-9][A-Z0-9-]{2,31}$/.test(code)
+    ) {
       setError("Enter an equipment name and valid unique asset code.");
       return;
     }
@@ -115,21 +138,35 @@ function SiteAssets({
     try {
       const live = await supabase.rpc("get_my_context");
       const ctx = live.data as Record<string, unknown> | null;
-      if (live.error || ctx?.organization_id !== organizationId || ctx?.location_id !== locationId ||
-        ctx?.service_status !== "active") throw new Error("Workspace changed");
-      const result = await supabase.from("assets").insert({
-        organization_id: organizationId,
-        location_id: locationId,
-        created_by: userId,
-        asset_code: code,
-        name: name.trim(),
-        category,
-        location: area.trim() || null,
-        status: "ok",
-      }).select("id,qr_token,asset_code,organization_id,location_id").single();
-      if (result.error || result.data?.asset_code !== code ||
-        result.data.organization_id !== organizationId || result.data.location_id !== locationId ||
-        typeof result.data.qr_token !== "string") throw new Error("Asset not confirmed");
+      if (
+        live.error ||
+        ctx?.organization_id !== organizationId ||
+        ctx?.location_id !== locationId ||
+        ctx?.service_status !== "active"
+      )
+        throw new Error("Workspace changed");
+      const result = await supabase
+        .from("assets")
+        .insert({
+          organization_id: organizationId,
+          location_id: locationId,
+          created_by: userId,
+          asset_code: code,
+          name: name.trim(),
+          category,
+          location: area.trim() || null,
+          status: "ok",
+        })
+        .select("id,qr_token,asset_code,organization_id,location_id")
+        .single();
+      if (
+        result.error ||
+        result.data?.asset_code !== code ||
+        result.data.organization_id !== organizationId ||
+        result.data.location_id !== locationId ||
+        typeof result.data.qr_token !== "string"
+      )
+        throw new Error("Asset not confirmed");
       if (current !== request.current) return;
       setAdding(false);
       setName("");
@@ -140,7 +177,9 @@ function SiteAssets({
     } catch {
       if (current === request.current) {
         await load();
-        setError("Asset creation was not confirmed. Check the existing list and code before retrying.");
+        setError(
+          "Asset creation was not confirmed. Check the existing list and code before retrying.",
+        );
       }
     } finally {
       writeLock.current = false;
@@ -174,28 +213,68 @@ function SiteAssets({
           <Text style={styles.scanText}>Scan QR</Text>
         </Pressable>
       </View>
-      {error ? <Text accessibilityRole="alert" style={styles.attention}>{error}</Text> : null}
+      {error ? (
+        <Text accessibilityRole="alert" style={styles.attention}>
+          {error}
+        </Text>
+      ) : null}
       {canManage && (
-        <Pressable style={styles.scan} disabled={saving || refreshing} onPress={() => setAdding(!adding)}>
+        <Pressable
+          style={styles.scan}
+          disabled={saving || refreshing}
+          onPress={() => setAdding(!adding)}
+        >
           <Text style={styles.scanText}>{adding ? "Close asset form" : "+ Add asset"}</Text>
         </Pressable>
       )}
       {adding && canManage && (
         <View style={styles.cardForm}>
           <Text style={styles.name}>New equipment or storage area</Text>
-          <Text style={styles.meta}>This asset belongs to the active premises. Its QR is generated by the server.</Text>
-          <TextInput style={styles.search} accessibilityLabel="Asset name" placeholder="Fridge A, freezer B, prep bench" value={name} onChangeText={setName} maxLength={160} />
-          <TextInput style={styles.search} accessibilityLabel="Asset code" value={code} onChangeText={(value) => setCode(value.toUpperCase())} maxLength={32} autoCapitalize="characters" />
-          <TextInput style={styles.search} accessibilityLabel="Area" placeholder="Main kitchen, storage room" value={area} onChangeText={setArea} maxLength={160} />
+          <Text style={styles.meta}>
+            This asset belongs to the active premises. Its QR is generated by the server.
+          </Text>
+          <TextInput
+            style={styles.search}
+            accessibilityLabel="Asset name"
+            placeholder="Fridge A, freezer B, prep bench"
+            value={name}
+            onChangeText={setName}
+            maxLength={160}
+          />
+          <TextInput
+            style={styles.search}
+            accessibilityLabel="Asset code"
+            value={code}
+            onChangeText={(value) => setCode(value.toUpperCase())}
+            maxLength={32}
+            autoCapitalize="characters"
+          />
+          <TextInput
+            style={styles.search}
+            accessibilityLabel="Area"
+            placeholder="Main kitchen, storage room"
+            value={area}
+            onChangeText={setArea}
+            maxLength={160}
+          />
           <View style={styles.categories}>
             {categories.map((item) => (
-              <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: category === item }}
-                onPress={() => setCategory(item)} style={[styles.category, category === item && styles.categorySelected]}>
+              <Pressable
+                key={item}
+                accessibilityRole="button"
+                accessibilityState={{ selected: category === item }}
+                onPress={() => setCategory(item)}
+                style={[styles.category, category === item && styles.categorySelected]}
+              >
                 <Text style={styles.code}>{item.replaceAll("_", " ")}</Text>
               </Pressable>
             ))}
           </View>
-          <Pressable style={styles.scan} disabled={saving || refreshing || !!error} onPress={() => void addAsset()}>
+          <Pressable
+            style={styles.scan}
+            disabled={saving || refreshing || !!error}
+            onPress={() => void addAsset()}
+          >
             <Text style={styles.scanText}>{saving ? "Saving…" : "Save and open asset"}</Text>
           </Pressable>
         </View>
@@ -245,7 +324,14 @@ function SiteAssets({
 
 const styles = StyleSheet.create({
   page: { gap: 11, padding: 18, paddingBottom: 90 },
-  cardForm: { backgroundColor: "#fff", borderRadius: 13, borderWidth: 1, borderColor: "#ddd", padding: 14, gap: 10 },
+  cardForm: {
+    backgroundColor: "#fff",
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: "#ddd",
+    padding: 14,
+    gap: 10,
+  },
   categories: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   category: { padding: 10, minHeight: 44, borderRadius: 9, borderColor: "#ccc", borderWidth: 1 },
   categorySelected: { borderColor: "#c8102e", backgroundColor: "#fce8eb" },
