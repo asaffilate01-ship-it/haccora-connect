@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AssetInventoryPanel } from "@/components/asset-inventory-panel";
 import { router } from "expo-router";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import {
@@ -254,6 +255,7 @@ export function AssetWorkspacePanel({ assetId, scopeKey, category, scanId, onRec
               ))}
             </View>
           ))}
+          <AssetInventoryPanel workspace={data} scopeKey={scopeKey} />
           {data.canManage && (
             <View style={styles.section}>
               <Text style={styles.label}>Add products or cleaning items</Text>
