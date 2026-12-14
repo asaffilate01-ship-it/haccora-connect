@@ -105,6 +105,52 @@ type DraftStep = {
   source_refs?: string[];
 };
 
+export type ReportedReviewStep = DraftStep & { has_unrecognised_refs: boolean };
+
+/** Reject ambiguous provider metadata rather than dropping steps and misattributing citations. */
+export function decodeReportedReviewSteps(value: unknown): ReportedReviewStep[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 100) throw new Error("Review steps unavailable");
+  const seen = new Set<number>();
+  return value.map((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      throw new Error("Invalid review step");
+    }
+    const row = item as Record<string, unknown>;
+    if (
+      typeof row.step_no !== "number" ||
+      !Number.isSafeInteger(row.step_no) ||
+      row.step_no < 0 ||
+      seen.has(row.step_no) ||
+      typeof row.step_type !== "string" ||
+      !row.step_type.trim() ||
+      row.step_type.length > 100 ||
+      typeof row.status !== "string" ||
+      row.status.length > 100 ||
+      (row.has_unrecognised_refs !== undefined && typeof row.has_unrecognised_refs !== "boolean")
+    ) {
+      throw new Error("Invalid review step");
+    }
+    seen.add(row.step_no);
+    const refs = row.source_refs === undefined ? [] : row.source_refs;
+    if (
+      !Array.isArray(refs) ||
+      refs.length > 100 ||
+      refs.some((ref) => typeof ref !== "string" || ref.length > 200)
+    ) {
+      throw new Error("Invalid review references");
+    }
+    return {
+      step_no: row.step_no,
+      step_type: row.step_type,
+      status: row.status,
+      source_refs: [...new Set(refs as string[])],
+      has_unrecognised_refs: row.has_unrecognised_refs === true,
+      response: row.step_type === "final" ? readableReviewAnswer(row.response) : undefined,
+    };
+  });
+}
+
 /** Only the final step that produced the displayed text can supply its register references. */
 export function resolveReviewDraft(result: unknown, steps: DraftStep[]) {
   const published = readableReviewAnswer(result).trim();
