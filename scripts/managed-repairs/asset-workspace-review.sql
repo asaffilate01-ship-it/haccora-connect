@@ -22,6 +22,8 @@ create table public.asset_operational_links (
   unique(cleaning_task_id)
 );
 alter table public.asset_operational_links enable row level security;
+create trigger asset_operational_links_audit after insert or delete on public.asset_operational_links
+for each row execute function public.capture_audit_event();
 revoke all on public.asset_operational_links from public,anon,authenticated;
 grant select,insert,delete on public.asset_operational_links to authenticated;
 grant all on public.asset_operational_links to service_role;
@@ -117,6 +119,8 @@ create table public.asset_day_checks (
   created_by uuid not null default auth.uid() references auth.users(id) on delete restrict
 );
 alter table public.asset_day_checks enable row level security;
+create trigger asset_day_checks_audit after insert on public.asset_day_checks
+for each row execute function public.capture_audit_event();
 revoke all on public.asset_day_checks from public,anon,authenticated;
 grant select,insert on public.asset_day_checks to authenticated;
 grant all on public.asset_day_checks to service_role;
