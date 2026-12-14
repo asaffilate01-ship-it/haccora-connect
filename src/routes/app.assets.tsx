@@ -156,8 +156,8 @@ function AssetsPage() {
           <div className="eyebrow">Equipment control</div>
           <h1 className="mt-1 text-2xl md:text-3xl">Assets & maintenance</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Give every item a printable QR identity. Scan it to see details, service history and add
-            timestamped evidence.
+            Give equipment and storage areas a printable QR identity. Open the protected asset
+            record to review its checks, assignments and timestamped evidence.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -221,6 +221,12 @@ function AssetsPage() {
             >
               <option value="fridge">Fridge</option>
               <option value="freezer">Freezer</option>
+              <option value="chiller">Chiller</option>
+              <option value="cold_room">Cold room</option>
+              <option value="dry_storage">Dry storage</option>
+              <option value="shelf">Shelf or storage bin</option>
+              <option value="prep_station">Preparation station</option>
+              <option value="sink">Sink or wash station</option>
               <option value="probe">Temperature probe</option>
               <option value="oven">Oven</option>
               <option value="dishwasher">Dishwasher</option>
