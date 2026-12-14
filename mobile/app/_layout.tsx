@@ -1,10 +1,52 @@
-import { Stack } from "expo-router";
+import { Stack, usePathname } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { SessionProvider } from "@/lib/session";
+import { SessionProvider, useSession } from "@/lib/session";
 import { AppLockProvider } from "@/lib/app-lock";
-import { View } from "react-native";
+import { Text, View } from "react-native";
 import { BottomNav } from "@/components/bottom-nav";
 import { colours } from "@/lib/theme";
+
+function WorkspaceHeaderTitle({ title }: { title: string }) {
+  const pathname = usePathname();
+  const context = useSession();
+  const publicRoute = [
+    "/",
+    "/login",
+    "/forgot-password",
+    "/reset-password",
+    "/onboarding",
+    "/platform-access",
+    "/account-status",
+  ].includes(pathname);
+  const showContext =
+    !publicRoute &&
+    !context.loading &&
+    context.workspaceReady &&
+    !context.platformRole &&
+    context.serviceStatus === "active";
+  const company = context.organizationName ?? "Company not available";
+  const premises = context.locationName ?? "Premises not selected";
+  return (
+    <View style={{ flexShrink: 1, minWidth: 0 }}>
+      <Text
+        accessibilityRole="header"
+        numberOfLines={1}
+        style={{ color: colours.ink, fontSize: 15, fontWeight: "800" }}
+      >
+        {title}
+      </Text>
+      {showContext && (
+        <Text
+          accessibilityLabel={`Active workspace: ${company}, ${premises}`}
+          numberOfLines={1}
+          style={{ color: colours.muted, fontSize: 11 }}
+        >
+          {company} · {premises}
+        </Text>
+      )}
+    </View>
+  );
+}
 
 export default function RootLayout() {
   return (
@@ -19,7 +61,7 @@ export default function RootLayout() {
               headerShadowVisible: false,
               headerStyle: { backgroundColor: colours.canvas },
               headerTintColor: colours.ink,
-              headerTitleStyle: { fontSize: 15, fontWeight: "800" },
+              headerTitle: ({ children }) => <WorkspaceHeaderTitle title={children} />,
             }}
           >
             <Stack.Screen name="index" options={{ headerShown: false }} />
