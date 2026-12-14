@@ -280,6 +280,32 @@ end $;
 revoke all on function public.create_asset_cleaning_method(uuid,text,text,text,text,integer) from public,anon;
 grant execute on function public.create_asset_cleaning_method(uuid,text,text,text,text,integer) to authenticated;
 
+-- Record a source expiry lot and assign it atomically; never alter site stock totals.
+create function public.create_asset_contents(
+  p_asset uuid,p_name text,p_qty numeric,p_unit text,p_expires_on date,p_batch text default null
+) returns uuid language plpgsql volatile security invoker set search_path=public,pg_temp as $
+declare v_item uuid; v_link uuid; v_name text;
+begin
+  if public.asset_workspace_access(p_asset,true) is distinct from true then
+    raise exception 'asset setup unavailable' using errcode='42501';
+  end if;
+  if char_length(btrim(coalesce(p_name,''))) not between 2 and 160
+    or p_qty is null or not (p_qty between 0.001 and 1000000000)
+    or char_length(btrim(coalesce(p_unit,''))) not between 1 and 20
+    or p_expires_on is null or p_expires_on not between date '1900-01-01' and date '2100-12-31'
+    or char_length(coalesce(p_batch,''))>160 then
+    raise exception 'invalid asset contents' using errcode='22023';
+  end if;
+  select name into v_name from public.assets where id=p_asset;
+  insert into public.expiry_items(user_id,organization_id,location_id,name,location,batch,qty,unit,expires_on,status)
+  values(auth.uid(),public.current_organization_id(),public.current_location_id(),btrim(p_name),v_name,
+    nullif(btrim(p_batch),''),p_qty,btrim(p_unit),p_expires_on,'active') returning id into v_item;
+  v_link := public.link_asset_workspace_item(p_asset,'contents',v_item,null);
+  return v_link;
+end $;
+revoke all on function public.create_asset_contents(uuid,text,numeric,text,date,text) from public,anon;
+grant execute on function public.create_asset_contents(uuid,text,numeric,text,date,text) to authenticated;
+
 revoke all on function public.get_asset_workspace(uuid),
   public.link_asset_workspace_item(uuid,text,uuid,numeric),
   public.unlink_asset_workspace_item(uuid,uuid),
