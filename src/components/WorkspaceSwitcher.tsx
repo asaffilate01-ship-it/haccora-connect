@@ -146,7 +146,11 @@ export function WorkspaceSwitcher() {
                   Reload workspace
                 </button>
               ) : (
-                <button type="button" className="btn-secondary min-h-11" onClick={() => void load()}>
+                <button
+                  type="button"
+                  className="btn-secondary min-h-11"
+                  onClick={() => void load()}
+                >
                   Retry
                 </button>
               )}
