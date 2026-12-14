@@ -41,7 +41,8 @@ export function useAssetWorkspace(assetId: string, scopeKey: string) {
       | "link_asset_workspace_item"
       | "unlink_asset_workspace_item"
       | "record_asset_day_check"
-      | "create_asset_cleaning_method",
+      | "create_asset_cleaning_method"
+      | "create_asset_contents",
     args: Record<string, unknown>,
     success: string,
   ) => {
