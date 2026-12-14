@@ -228,10 +228,11 @@ function WorkspaceAssistant({
         ) {
           throw new Error("Invalid run status");
         }
+        const steps = decodeReportedReviewSteps(payload.steps);
         failedReads.current = 0;
         setRun({
           ...payload,
-          steps: decodeReportedReviewSteps(payload.steps),
+          steps,
           proposals: payload.proposals?.filter(
             (item) =>
               item &&
