@@ -77,6 +77,7 @@ function IntegrationWorkspace() {
   const [dokuveraConnections, setDokuveraConnections] = useState<DokuveraConnection[]>([]);
   const [dishbeeRuntime, setDishbeeRuntime] = useState<DishbeeRuntime | null>(null);
   const [dishbeeUnavailable, setDishbeeUnavailable] = useState(true);
+  const [dishbeeSetupAvailable, setDishbeeSetupAvailable] = useState<boolean | null>(null);
   const [dishbeeTenantId, setDishbeeTenantId] = useState("");
   const [dishbeeMappings, setDishbeeMappings] = useState<Record<string, string>>({});
   const [dishbeeSecret, setDishbeeSecret] = useState<string | null>(null);
@@ -100,6 +101,7 @@ function IntegrationWorkspace() {
     setLoading(true);
     setLoadError(false);
     setDishbeeUnavailable(true);
+    setDishbeeSetupAvailable(null);
     try {
       if (!organizationId) throw new Error("Workspace required");
       const [endpointResult, deliveryResult, locationResult, dokuveraResult, dishbeeResult] =
@@ -149,6 +151,7 @@ function IntegrationWorkspace() {
       );
       const runtime = dishbeeResult.runtime;
       setDishbeeUnavailable(!dishbeeResult.available);
+      setDishbeeSetupAvailable(dishbeeResult.setupAvailable);
       setDishbeeRuntime(runtime);
       setDishbeeTenantId(runtime?.dishbeeTenantId ?? "");
       setDishbeeMappings(
@@ -166,6 +169,7 @@ function IntegrationWorkspace() {
         setDokuveraConnections([]);
         setDishbeeRuntime(null);
         setDishbeeUnavailable(true);
+        setDishbeeSetupAvailable(null);
         setDishbeeTenantId("");
         setDishbeeMappings({});
         setLoadError(true);
@@ -269,8 +273,9 @@ function IntegrationWorkspace() {
     if (loading || loadError || dishbeeUnavailable || dishbeeBusy || dishbeeAction.current) {
       return;
     }
-    if (!user?.organizationId || user.role !== "owner") {
-      toast.error("Only the organisation owner can connect Dishbee.");
+    if (dishbeeSetupAvailable !== true) return;
+    if (!user?.organizationId || user.role !== "owner" || user.serviceStatus !== "active") {
+      toast.error("Only an active organisation owner can connect Dishbee.");
       return;
     }
     if (
@@ -297,6 +302,18 @@ function IntegrationWorkspace() {
     dishbeeAction.current = true;
     setDishbeeBusy(true);
     try {
+      const latest = await readDishbeeRuntime(() =>
+        (supabase as any).rpc("get_my_dishbee_runtime", { p_organization: user.organizationId }),
+      );
+      if (
+        !latest.available ||
+        latest.setupAvailable !== true ||
+        latest.runtime?.connectionId !== dishbeeRuntime?.connectionId
+      ) {
+        toast.error("Dishbee setup permission or connection changed. Review the latest status.");
+        await load();
+        return;
+      }
       const bytes = crypto.getRandomValues(new Uint8Array(32));
       const rawToken =
         "hcr_" +
@@ -332,6 +349,13 @@ function IntegrationWorkspace() {
       setDishbeeBusy(false);
     }
   };
+  const dishbeeSetupDisabled =
+    dishbeeUnavailable ||
+    dishbeeSetupAvailable !== true ||
+    dishbeeBusy ||
+    user?.role !== "owner" ||
+    user.serviceStatus !== "active";
+
   if (loading || loadError) {
     return (
       <div className="space-y-4 p-5 md:p-10">
@@ -399,12 +423,26 @@ function IntegrationWorkspace() {
             </button>
           </div>
         )}
+        {!dishbeeUnavailable && dishbeeSetupAvailable !== true && (
+          <div role="status" className="m-5 space-y-2 rounded-xl border border-border p-4">
+            <p className="text-sm font-semibold">
+              {dishbeeSetupAvailable === false ? "Read-only connection status" : "Setup not verified"}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Connection evidence is available, but setup and token rotation require a separately
+              verified activation capability.
+            </p>
+            <button type="button" className="btn-secondary min-h-11" onClick={() => void load()}>
+              Check status again
+            </button>
+          </div>
+        )}
         <div className="grid gap-6 p-5 xl:grid-cols-[minmax(0,1fr)_minmax(19rem,0.8fr)]">
           <div className="space-y-4">
             <label className="text-xs font-bold text-muted-foreground">
               Dishbee tenant UUID
               <input
-                disabled={dishbeeUnavailable || dishbeeBusy || user?.role !== "owner"}
+                disabled={dishbeeSetupDisabled}
                 value={dishbeeTenantId}
                 onChange={(event) => setDishbeeTenantId(event.target.value)}
                 placeholder="00000000-0000-0000-0000-000000000000"
@@ -423,7 +461,7 @@ function IntegrationWorkspace() {
                   >
                     <span className="font-bold">{location.name}</span>
                     <input
-                      disabled={dishbeeUnavailable || dishbeeBusy || user?.role !== "owner"}
+                      disabled={dishbeeSetupDisabled}
                       value={dishbeeMappings[location.id] ?? ""}
                       onChange={(event) =>
                         setDishbeeMappings((current) => ({
@@ -439,7 +477,7 @@ function IntegrationWorkspace() {
               </div>
             </div>
             <button
-              disabled={dishbeeUnavailable || dishbeeBusy || user?.role !== "owner"}
+              disabled={dishbeeSetupDisabled}
               onClick={() => void configureDishbeeRuntime()}
               className="min-h-11 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"
             >
@@ -448,9 +486,11 @@ function IntegrationWorkspace() {
               ) : (
                 <PlugZap className="mr-2 inline" size={16} />
               )}
-              {dishbeeRuntime?.status === "live"
-                ? "Rotate token & update mapping"
-                : "Connect Dishbee"}
+              {dishbeeSetupAvailable !== true
+                ? "Setup unavailable"
+                : dishbeeRuntime?.status === "live"
+                  ? "Rotate token & update mapping"
+                  : "Connect Dishbee"}
             </button>
             <p className="text-xs text-muted-foreground">
               Haccora stores only the SHA-256 hash of the token. The raw token is shown once and
