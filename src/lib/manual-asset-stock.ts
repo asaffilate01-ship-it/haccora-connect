@@ -23,8 +23,15 @@ export function manualStockPayload(form: ManualAssetStock, canRecord: boolean, r
   const expiry = form.expiry.trim();
   const batch = form.batch.trim();
   const note = form.note.trim();
-  if (name.length < 2 || name.length > 160 || !unit || unit.length > 20 ||
-    category.length > 120 || target === null || (hasActual && actual === null)) {
+  if (
+    name.length < 2 ||
+    name.length > 160 ||
+    !unit ||
+    unit.length > 20 ||
+    category.length > 120 ||
+    target === null ||
+    (hasActual && actual === null)
+  ) {
     throw new Error("Enter a product name, unit and valid expected quantity.");
   }
   if (hasActual && !canRecord) throw new Error("Actual stock recording is not authorised.");
@@ -42,7 +49,9 @@ export function manualStockPayload(form: ManualAssetStock, canRecord: boolean, r
       throw new Error("A dated batch needs an actual positive quantity and a valid recorded date.");
     }
   } else if (batch || (hasActual && note.length < 10)) {
-    throw new Error("For an undated count, explain the missing or non-applicable expiry (10 characters).");
+    throw new Error(
+      "For an undated count, explain the missing or non-applicable expiry (10 characters).",
+    );
   }
   if (batch.length > 160 || note.length > 2000) throw new Error("Batch or note is too long.");
   return {

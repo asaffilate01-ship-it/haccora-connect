@@ -85,10 +85,14 @@ export function ManualAssetStockForm({ workspace, scopeKey, busy, save }: Props)
             ))}
           </div>
           <p className="text-xs text-muted-foreground">
-            Leave actual quantity blank if unknown. Without a date, an entered count requires a
-            note and does not create a dated batch. The kitchen stock balance is not changed.
+            Leave actual quantity blank if unknown. Without a date, an entered count requires a note
+            and does not create a dated batch. The kitchen stock balance is not changed.
           </p>
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
           <button
             className="btn-alert-solid min-h-11"
             disabled={busy}

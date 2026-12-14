@@ -2,10 +2,7 @@ import { useState } from "react";
 import * as Crypto from "expo-crypto";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { assetExpiryLabel, type AssetWorkspace } from "@/lib/asset-workspace";
-import {
-  countableAssetLinks,
-  countObservationLabel,
-} from "@/lib/asset-inventory-observation";
+import { countableAssetLinks, countObservationLabel } from "@/lib/asset-inventory-observation";
 import { useAssetInventoryObservations } from "@/lib/use-asset-inventory-observations";
 
 function Button({
@@ -65,11 +62,7 @@ export function AssetInventoryPanel({
     <View style={styles.section}>
       <Text style={styles.heading}>Physical stock observations</Text>
       <Text style={styles.meta}>Count a product target or a batch, not a stock movement.</Text>
-      <Button
-        label="Refresh counts"
-        disabled={busy || loading}
-        onPress={() => void load()}
-      />
+      <Button label="Refresh counts" disabled={busy || loading} onPress={() => void load()} />
       {error ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {error}

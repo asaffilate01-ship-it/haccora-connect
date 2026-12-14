@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { assetQuantity, isAssetWorkspaceId, type AssetLink } from "@/lib/asset-workspace";
-import {
-  decodeAssetObservations,
-  type AssetObservations,
-} from "@/lib/asset-inventory-observation";
+import { decodeAssetObservations, type AssetObservations } from "@/lib/asset-inventory-observation";
 import { supabase } from "@/lib/supabase";
 
 export function useAssetInventoryObservations(assetId: string, scopeKey: string) {
@@ -95,7 +92,9 @@ export function useAssetInventoryObservations(assetId: string, scopeKey: string)
     } catch {
       if (current === request.current) {
         await load();
-        setError("Count not confirmed. Review refreshed evidence; an identical retry reuses its request.");
+        setError(
+          "Count not confirmed. Review refreshed evidence; an identical retry reuses its request.",
+        );
       }
       return false;
     } finally {

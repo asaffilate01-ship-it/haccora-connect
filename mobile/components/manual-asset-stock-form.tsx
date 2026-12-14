@@ -1,4 +1,6 @@
 import { useState } from "react";
+import * as Crypto from "expo-crypto";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { emptyManualAssetStock, manualStockPayload } from "@/lib/manual-asset-stock";
 import { useManualStockCapability } from "@/lib/use-manual-stock-capability";
 import type { AssetWorkspace } from "@/lib/asset-workspace";
@@ -9,8 +11,6 @@ type Props = {
   busy: boolean;
   save: (payload: Record<string, unknown>) => Promise<boolean>;
 };
-import * as Crypto from "expo-crypto";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 export function ManualAssetStockForm({ workspace, scopeKey, busy, save }: Props) {
   const capability = useManualStockCapability(workspace.assetId, scopeKey, workspace.canManage);
@@ -62,7 +62,9 @@ export function ManualAssetStockForm({ workspace, scopeKey, busy, save }: Props)
         style={styles.button}
         onPress={() => setOpen((value) => !value)}
       >
-        <Text style={styles.title}>{open ? "Close new stock form" : "+ Add stock item manually"}</Text>
+        <Text style={styles.title}>
+          {open ? "Close new stock form" : "+ Add stock item manually"}
+        </Text>
       </Pressable>
       {open && (
         <>
@@ -87,7 +89,11 @@ export function ManualAssetStockForm({ workspace, scopeKey, busy, save }: Props)
           <Text style={styles.meta}>
             Leave unknown actual quantity blank. An undated count needs a note; no date is inferred.
           </Text>
-          {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+          {error ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {error}
+            </Text>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             disabled={busy}

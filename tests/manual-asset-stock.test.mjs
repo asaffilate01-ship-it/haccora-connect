@@ -32,11 +32,7 @@ test("manual entry keeps expected quantity, actual quantity and recorded date di
   assert.equal(actual.p_actual, 8);
   assert.equal(actual.p_expiry, "2026-12-18");
   assert.equal(actual.p_batch, "LOT-1");
-  const undated = manualStockPayload(
-    { ...form, actual: "0", note: "Date not verified" },
-    true,
-    id,
-  );
+  const undated = manualStockPayload({ ...form, actual: "0", note: "Date not verified" }, true, id);
   assert.equal(undated.p_actual, 0);
   assert.equal(undated.p_expiry, null);
 });
