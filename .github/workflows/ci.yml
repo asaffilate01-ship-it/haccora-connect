@@ -46,11 +46,11 @@ jobs:
       - run: npm run lint:check
       - run: npm run format:check
         id: formatting
-      - name: Report formatter corrections for asset workflow files
+      - name: Report remaining formatter-only corrections for changed asset files
         if: failure() && steps.formatting.outcome == 'failure'
         run: |
-          npx --no-install prettier --write src/components/AssetWorkspacePanel.tsx src/lib/asset-workspace.ts src/lib/use-asset-workspace.ts mobile/components/asset-workspace-panel.tsx mobile/lib/asset-workspace.ts mobile/lib/use-asset-workspace.ts mobile/app/assets/index.tsx 'mobile/app/assets/[assetId].tsx' tests/asset-workspace.test.mjs docs/UK-QR-ASSET-WORKSPACE.md
-          git diff -- src/components/AssetWorkspacePanel.tsx src/lib/asset-workspace.ts src/lib/use-asset-workspace.ts mobile/components/asset-workspace-panel.tsx mobile/lib/asset-workspace.ts mobile/lib/use-asset-workspace.ts mobile/app/assets/index.tsx 'mobile/app/assets/[assetId].tsx' tests/asset-workspace.test.mjs docs/UK-QR-ASSET-WORKSPACE.md
+          npx --no-install prettier --write src/components/AssetInventoryPanel.tsx src/lib/asset-inventory-observation.ts src/lib/use-asset-inventory-observations.ts mobile/components/asset-inventory-panel.tsx mobile/lib/asset-inventory-observation.ts mobile/lib/use-asset-inventory-observations.ts tests/asset-inventory-observations.test.mjs docs/UK-ASSET-PHYSICAL-OBSERVATIONS.md
+          git diff -- src/components/AssetInventoryPanel.tsx src/lib/asset-inventory-observation.ts src/lib/use-asset-inventory-observations.ts mobile/components/asset-inventory-panel.tsx mobile/lib/asset-inventory-observation.ts mobile/lib/use-asset-inventory-observations.ts tests/asset-inventory-observations.test.mjs docs/UK-ASSET-PHYSICAL-OBSERVATIONS.md
       - run: npm run build
       - run: npm run audit:production
         env:
