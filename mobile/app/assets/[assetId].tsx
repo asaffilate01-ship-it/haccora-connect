@@ -1,4 +1,5 @@
 import { Redirect, useLocalSearchParams } from "expo-router";
+import { AssetWorkspacePanel } from "@/components/asset-workspace-panel";
 import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
@@ -70,7 +71,8 @@ type Schedule = {
 
 export default function AssetDetail() {
   const { assetId, scanId } = useLocalSearchParams<{ assetId: string; scanId?: string }>();
-  const { session, loading, role, actionPermissions } = useSession();
+  const { session, loading, role, actionPermissions, organizationId, locationId, serviceStatus } =
+    useSession();
   const [asset, setAsset] = useState<Asset | null>(null);
   const [events, setEvents] = useState<Event[]>([]);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
@@ -255,6 +257,25 @@ export default function AssetDetail() {
           </Text>
         </View>
       )}
+      {serviceStatus === "active" &&
+        role !== "inspector" &&
+        !asset.retired_at &&
+        asset.organization_id === organizationId &&
+        asset.location_id === locationId &&
+        locationId && (
+          <AssetWorkspacePanel
+            key={`${session.user.id}:${asset.id}:${locationId}`}
+            assetId={asset.id}
+            scopeKey={`${session.user.id}:${organizationId}:${locationId}`}
+            category={asset.category}
+            scanId={scanConsumed ? null : (activeScan?.id ?? null)}
+            onRecorded={() => {
+              setActiveScan(null);
+              setScanConsumed(true);
+              void load();
+            }}
+          />
+        )}
       <View style={styles.history}>
         <Text style={styles.formTitle}>Due QR checks</Text>
         <Text style={styles.audit}>Tap a check to load its instructions and expected reading.</Text>
