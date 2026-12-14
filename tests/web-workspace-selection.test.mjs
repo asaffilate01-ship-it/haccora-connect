@@ -31,11 +31,15 @@ test("web and native use the same verified role and premises response contract",
 
 test("web switcher rechecks account, available choices and persisted workspace", async () => {
   const source = await read("src/components/WorkspaceSwitcher.tsx");
-  const choose = source.slice(source.indexOf("const choose ="), source.indexOf("  return ("));
+  const start = source.indexOf("const choose =");
+  const end = source.indexOf("\n  return (", start);
+  assert.ok(start >= 0 && end > start);
+  const choose = source.slice(start, end);
   const selection = choose.indexOf('rpc("select_my_workspace"');
   const context = choose.indexOf('rpc("get_my_context"');
   assert.ok(selection > 0 && context > selection);
-  assert.ok(choose.indexOf('rpc("get_my_workspace_choices"') < selection);
+  const available = choose.indexOf('rpc("get_my_workspace_choices"');
+  assert.ok(available > 0 && available < selection);
   assert.ok(choose.indexOf("await checkActor()") < selection);
   assert.ok(choose.indexOf("confirmedWorkspace(context.data, target)") > context);
   assert.match(choose, /target.role !== choice.role/);
