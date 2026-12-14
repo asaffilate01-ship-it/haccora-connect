@@ -207,7 +207,8 @@ begin
     order by c.phase,e.recorded_at desc,c.id desc
   ) q;
   return jsonb_build_object('assetId',p_asset,'day',v_day,'canManage',v_manage,
-    'links',v_links,'choices',v_choices,'checks',v_checks);
+    'links',v_links,'choices',v_choices,'checks',v_checks,
+    'canRecord',public.has_org_permission(v_org,'assets.record') is true);
 end $$;
 
 create function public.record_asset_day_check(
@@ -252,6 +253,32 @@ begin
   returning id into v_id;
   return v_id;
 end $$;
+
+-- Create a genuine cleaning schedule method and its assignment together.
+create function public.create_asset_cleaning_method(
+  p_asset uuid,p_area text,p_instruction text,p_frequency text,p_chemical text default null,
+  p_contact_minutes integer default null
+) returns uuid language plpgsql volatile security invoker set search_path=public,pg_temp as $
+declare v_task uuid; v_link uuid;
+begin
+  if public.asset_workspace_access(p_asset,true) is distinct from true then
+    raise exception 'asset setup unavailable' using errcode='42501';
+  end if;
+  if char_length(btrim(coalesce(p_area,''))) not between 2 and 160
+    or char_length(btrim(coalesce(p_instruction,''))) not between 3 and 2000
+    or p_frequency is null or p_frequency not in ('each_shift','daily','weekly','monthly','as_needed')
+    or char_length(coalesce(p_chemical,''))>160
+    or (p_contact_minutes is not null and p_contact_minutes not between 0 and 1440) then
+    raise exception 'invalid cleaning method' using errcode='22023';
+  end if;
+  insert into public.cleaning_tasks(organization_id,location_id,area,instruction,frequency,chemical,contact_minutes,created_by)
+  values(public.current_organization_id(),public.current_location_id(),btrim(p_area),btrim(p_instruction),
+    p_frequency,nullif(btrim(p_chemical),''),p_contact_minutes,auth.uid()) returning id into v_task;
+  v_link := public.link_asset_workspace_item(p_asset,'cleaning',v_task,null);
+  return v_link;
+end $;
+revoke all on function public.create_asset_cleaning_method(uuid,text,text,text,text,integer) from public,anon;
+grant execute on function public.create_asset_cleaning_method(uuid,text,text,text,text,integer) to authenticated;
 
 revoke all on function public.get_asset_workspace(uuid),
   public.link_asset_workspace_item(uuid,text,uuid,numeric),
