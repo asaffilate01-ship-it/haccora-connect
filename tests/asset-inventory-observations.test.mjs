@@ -40,7 +40,10 @@ test("physical observations are scoped and preserve reference variance", () => {
   }
   const unknown = { ...sample, reference_qty: null, variance: null };
   const decoded = decodeAssetObservations({ ...fixture, observations: [unknown] }, assetId);
-  assert.equal(countObservationLabel(decoded.observations[0]), "Reference quantity unknown — review");
+  assert.equal(
+    countObservationLabel(decoded.observations[0]),
+    "Reference quantity unknown — review",
+  );
   assert.deepEqual(
     decodeAssetObservations({ ...fixture, observations: [] }, assetId).observations,
     [],
