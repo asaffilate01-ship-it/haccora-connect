@@ -7,3 +7,9 @@ A movement with recorded balances must reconcile its signed delta in hundredths.
 When an item is selected, the current item and latest visible movement across all periods are read separately. The result compares recorded balances only; a match is not evidence of complete movement history, a physical stock count or a signed stocktake. Differences, changed units, missing movements and legacy snapshots are separate outcomes. Refresh and investigate before making corrections.
 
 The register uses the existing stock movement policies and columns introduced by migration 20261203151000. The receipt details refer to the transaction from migration 20261203224000. No new schema, write permission or production deployment is included. Missing schema or read errors produce an unavailable state, not zero movements. Hosted migration deployment and authenticated browser acceptance remain separate release gates.
+
+## Visible movement continuity
+
+With one stock item and all movement types selected, the register also compares each adjacent visible movement on the current page. It uses exact recorded hundredths and units, without conversion. It separates matching balance pairs, differences, and non-comparable pairs (legacy snapshots, different units or ambiguous timestamps). The newer row identifies the older visible movement where review is needed.
+
+This is bounded page-level evidence, not a complete ledger audit, reconciliation across page boundaries, waste attribution or proof of a physical discrepancy. Filtered types are excluded because intermediate movements may be missing. No movements or stock balances are changed.

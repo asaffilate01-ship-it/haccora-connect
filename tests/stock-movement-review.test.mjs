@@ -7,9 +7,13 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const code = ts.transpileModule(read("../src/lib/stock-movement-review.ts"), {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { verifyMovement, verifyMovementPage, receiptSources, compareRecordedBalance } = await import(
-  "data:text/javascript;base64," + Buffer.from(code).toString("base64")
-);
+const {
+  verifyMovement,
+  verifyMovementPage,
+  receiptSources,
+  compareRecordedBalance,
+  reviewVisibleMovementContinuity,
+} = await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
 
 const scope = { organizationId: "company-a", locationId: "kitchen-a" };
 const window = { start: "2026-12-01T00:00:00Z", end: "2026-12-05T00:00:00Z" };
@@ -161,4 +165,55 @@ test("register is read-only, kitchen-scoped and uses UK boundaries independently
   assert.match(view, /counts reflect visible evidence only/i);
   assert.doesNotMatch(view, /\.insert\(|\.update\(|\.delete\(|\.rpc\(/);
   assert.match(page, /<StockMovementRegister/);
+});
+
+test("visible adjacent movement continuity compares exact balances and keeps legacy distinct", () => {
+  const itemScope = { ...scope, itemId: movement.stock_item_id };
+  const newer = { ...adjustment, recorded_at: "2026-12-04T10:00:00Z" };
+  assert.deepEqual(reviewVisibleMovementContinuity([newer, movement], itemScope), [
+    { newerId: newer.id, olderId: movement.id, result: "match" },
+  ]);
+  assert.equal(
+    reviewVisibleMovementContinuity(
+      [{ ...newer, balance_before: 8, balance_after: 6.75 }, movement],
+      itemScope,
+    )[0].result,
+    "difference",
+  );
+  assert.equal(reviewVisibleMovementContinuity([newer, legacy], itemScope)[0].result, "legacy");
+  assert.equal(
+    reviewVisibleMovementContinuity([{ ...newer, unit_snapshot: "g" }, movement], itemScope)[0]
+      .result,
+    "unit-changed",
+  );
+  assert.deepEqual(reviewVisibleMovementContinuity([movement], itemScope), []);
+});
+
+test("uncertain time order and wrong-scope rows cannot imply continuity", () => {
+  const itemScope = { ...scope, itemId: movement.stock_item_id };
+  const tied = { ...adjustment, recorded_at: movement.recorded_at };
+  assert.equal(
+    reviewVisibleMovementContinuity([tied, movement], itemScope)[0].result,
+    "time-ambiguous",
+  );
+  assert.throws(() => reviewVisibleMovementContinuity([movement, movement], itemScope));
+  assert.throws(() => reviewVisibleMovementContinuity([movement], scope));
+  assert.throws(() =>
+    reviewVisibleMovementContinuity([{ ...movement, location_id: "wrong" }], itemScope),
+  );
+  assert.throws(() =>
+    reviewVisibleMovementContinuity(
+      [movement, { ...adjustment, recorded_at: "2026-12-04T11:00:00Z" }],
+      itemScope,
+    ),
+  );
+});
+
+test("movement continuity is rendered only for an unfiltered selected stock item", () => {
+  const view = read("../src/components/StockMovementRegister.tsx");
+  assert.match(view, /itemId && filter === "all"/);
+  assert.match(view, /reviewVisibleMovementContinuity\(rows, scope\)/);
+  assert.match(view, /Differences to investigate/);
+  assert.match(view, /this\s+page only/);
+  assert.doesNotMatch(view, /\.(insert|update|delete)\(/);
 });
