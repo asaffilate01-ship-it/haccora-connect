@@ -15,6 +15,7 @@ import { enqueue } from "@/lib/offline-queue";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 import { assetEvidenceLocation, assetEvidenceTime } from "@/lib/asset-evidence-display";
+import { measurementForEvent, previewMeasurement } from "@/lib/equipment-measurement";
 
 type Asset = {
   id: string;
@@ -149,7 +150,7 @@ export default function AssetDetail() {
   if (!asset) return null;
   const canRecord = role !== "inspector" && actionPermissions.includes("assets.record");
   const selectedSchedule = schedules.find((item) => item.id === scheduleId);
-  const currentReading = measuredValue.trim() ? Number(measuredValue) : null;
+  const currentReading = previewMeasurement(measuredValue);
   const readingOutsideRange =
     selectedSchedule &&
     currentReading !== null &&
@@ -160,18 +161,17 @@ export default function AssetDetail() {
   const save = async () => {
     if (title.trim().length < 2)
       return Alert.alert("Add a title", "Briefly describe what was checked or done.");
-    const reading = measuredValue.trim() ? Number(measuredValue) : null;
     const schedule = schedules.find((item) => item.id === scheduleId);
-    const expectsReading =
-      schedule && (schedule.minimum_value !== null || schedule.maximum_value !== null);
-    if (expectsReading && !Number.isFinite(reading))
-      return Alert.alert("Reading required", "Enter the reading expected by this check.");
-    const outsideRange =
-      schedule &&
-      reading !== null &&
-      ((schedule.minimum_value !== null && reading < schedule.minimum_value) ||
-        (schedule.maximum_value !== null && reading > schedule.maximum_value));
-    const finalOutcome = outsideRange ? "fail" : outcome;
+    let measurement: ReturnType<typeof measurementForEvent>;
+    try {
+      measurement = measurementForEvent(measuredValue, measuredUnit, schedule, Boolean(scheduleId));
+    } catch (error) {
+      return Alert.alert(
+        "Reading not saved",
+        error instanceof Error ? error.message : "Invalid measurement.",
+      );
+    }
+    const finalOutcome = measurement.outsideRange ? "fail" : outcome;
     if (["fail", "open"].includes(finalOutcome) && correctiveAction.trim().length < 2)
       return Alert.alert(
         "Corrective action required",
@@ -187,8 +187,8 @@ export default function AssetDetail() {
         title: title.trim(),
         notes: notes.trim() || null,
         schedule_id: scheduleId,
-        measured_value: Number.isFinite(reading) ? reading : null,
-        measured_unit: measuredUnit.trim() || null,
+        measured_value: measurement.reading,
+        measured_unit: measurement.unit,
         corrective_action: correctiveAction.trim() || null,
         recorded_by: session.user.id,
         scan_session_id: activeScan?.id ?? null,
@@ -290,6 +290,10 @@ export default function AssetDetail() {
                 setType(schedule.event_type);
                 setTitle(schedule.name);
                 setMeasuredUnit(schedule.measured_unit || "");
+                setMeasuredValue("");
+                setNotes("");
+                setCorrectiveAction("");
+                setOutcome("pass");
               }}
             >
               <View style={styles.flex}>
@@ -330,6 +334,7 @@ export default function AssetDetail() {
                 <Pressable
                   key={item}
                   style={[styles.choice, type === item && styles.choiceOn]}
+                  disabled={Boolean(scheduleId)}
                   onPress={() => setType(item)}
                 >
                   <Text style={[styles.choiceText, type === item && styles.choiceTextOn]}>
@@ -369,6 +374,7 @@ export default function AssetDetail() {
             <TextInput
               style={[styles.input, styles.unitInput]}
               value={measuredUnit}
+              editable={!selectedSchedule?.measured_unit}
               onChangeText={setMeasuredUnit}
               placeholder="Unit (°C)"
             />

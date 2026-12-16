@@ -1,0 +1,52 @@
+name: Equipment measurement review acceptance
+
+on:
+  pull_request:
+    paths:
+      - "scripts/managed-repairs/equipment-measurement-*.sql"
+      - ".github/workflows/equipment-measurement-review.yml"
+      - "supabase/migrations/**"
+      - "scripts/prepare-ci-local-database.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  disposable-equipment-measurement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 2.111.0
+      - name: Prepare isolated local database
+        run: node scripts/prepare-ci-local-database.mjs full
+      - name: Replay repository migrations
+        run: |
+          cd "$HACCORA_CI_DB_DIR"
+          supabase db start
+      - name: Apply equipment measurement review candidate inside disposable container
+        run: |
+          set -euo pipefail
+          [[ "$HACCORA_CI_DB_CONTAINER" =~ ^supabase_db_haccora_ci_[a-f0-9]{24}$ ]]
+          docker exec -i "$HACCORA_CI_DB_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/managed-repairs/equipment-measurement-review.sql
+          {
+            echo "set haccora.disposable_repair_test = 'yes';"
+            cat scripts/managed-repairs/equipment-measurement-acceptance.sql
+          } > "$HACCORA_CI_DB_DIR/supabase/tests/database/equipment-measurement-acceptance.test.sql"
+      - name: Run database acceptance
+        run: |
+          cd "$HACCORA_CI_DB_DIR"
+          supabase test db
+      - name: Stop isolated services
+        if: always()
+        run: |
+          if [[ -n "${HACCORA_CI_DB_DIR:-}" && -d "$HACCORA_CI_DB_DIR/supabase" ]]; then
+            cd "$HACCORA_CI_DB_DIR"
+            supabase stop --no-backup
+          fi
