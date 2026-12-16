@@ -6,6 +6,7 @@ import {
   dishbeeBaseline,
   localConfig,
   selectMigrationFiles,
+  stockLedgerVersion,
 } from "../scripts/prepare-ci-local-database.mjs";
 
 const files = [
@@ -45,7 +46,9 @@ test("all CI database jobs use disposable paths and preserve full migration and 
   assert.match(workflow, /docker exec -i "\$HACCORA_CI_DB_CONTAINER" psql -X -v ON_ERROR_STOP=1/);
   assert.match(workflow, /Dishbee candidate blocked: existing relation/);
   assert.match(workflow, /Cleaning candidate blocked: existing site helper/);
-  assert.equal((workflow.match(/supabase test db/g) ?? []).length, 3);
+  assert.match(workflow, /prepare-ci-local-database\.mjs stock/);
+  assert.match(workflow, /Stock candidate blocked: existing helper or trigger routine/);
+  assert.equal((workflow.match(/supabase test db/g) ?? []).length, 4);
   assert.doesNotMatch(workflow, /--linked|--db-url|supabase link/);
 });
 
@@ -54,4 +57,11 @@ test("cleaning repair fixture excludes the boundary migration and all its succes
   const source = [...files, boundary];
   assert.deepEqual(selectMigrationFiles(source, "cleaning"), [...files].sort().slice(0, 4));
   assert.throws(() => selectMigrationFiles(files, "cleaning"));
+});
+
+test("stock repair replay excludes the stock ledger and all successors", () => {
+  const boundary = stockLedgerVersion + "_stock_adjustment_ledger.sql";
+  const source = [...files, boundary];
+  assert.deepEqual(selectMigrationFiles(source, "stock"), [...files].sort().slice(0, 4));
+  assert.throws(() => selectMigrationFiles(files, "stock"));
 });
