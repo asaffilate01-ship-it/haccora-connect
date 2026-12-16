@@ -19,7 +19,8 @@ export const cleaningBoundaryVersion = "20261202233000";
 export const stockLedgerVersion = "20261203151000";
 
 export function selectMigrationFiles(files, mode) {
-  if (!["full", "dishbee", "cleaning", "stock"].includes(mode)) throw new Error("Invalid CI database mode");
+  if (!["full", "dishbee", "cleaning", "stock"].includes(mode))
+    throw new Error("Invalid CI database mode");
   const ordered = files.filter((file) => /^\d{14}_.+\.sql$/.test(file)).sort();
   if (
     ordered.length === 0 ||
@@ -99,7 +100,9 @@ async function main() {
     const tests = path.join(target, "tests", "database");
     await mkdir(tests, { recursive: true });
     const fixture =
-      mode === "cleaning" ? "cleaning_kitchen_permissions.test.sql" : "stock_adjustment_ledger.test.sql";
+      mode === "cleaning"
+        ? "cleaning_kitchen_permissions.test.sql"
+        : "stock_adjustment_ledger.test.sql";
     await copyFile(path.join(source, "tests/database", fixture), path.join(tests, fixture));
   } else {
     const tests = path.join(target, "tests", "database");
