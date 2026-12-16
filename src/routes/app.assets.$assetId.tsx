@@ -21,6 +21,12 @@ import { useAuth } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { renderQrDataUrl } from "@/lib/qr";
 import { assetEvidenceLocation, assetEvidenceTime } from "@/lib/asset-evidence-display";
+import {
+  configuredRange,
+  dueDate,
+  measurementForEvent,
+  previewMeasurement,
+} from "@/lib/equipment-measurement";
 
 export const Route = createFileRoute("/app/assets/$assetId")({ component: AssetDetailPage });
 
@@ -208,23 +214,24 @@ function AssetDetailPage() {
       setError("Add a short event title before saving.");
       return;
     }
-    setBusy(true);
-    setError(null);
-    const measured = form.measured_value.trim() ? Number(form.measured_value) : null;
     const schedule = schedules.find((item) => item.id === form.schedule_id);
-    const expectsReading =
-      schedule && (schedule.minimum_value !== null || schedule.maximum_value !== null);
-    if (expectsReading && !Number.isFinite(measured)) {
-      setBusy(false);
-      setError("Enter the required reading for this scheduled check.");
+    let measurement: ReturnType<typeof measurementForEvent>;
+    let nextDue: string | null;
+    try {
+      measurement = measurementForEvent(
+        form.measured_value,
+        form.measured_unit,
+        schedule,
+        Boolean(form.schedule_id),
+      );
+      nextDue = dueDate(form.next_due_at, false);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Invalid measurement or date.");
       return;
     }
-    const outsideRange =
-      schedule &&
-      measured !== null &&
-      ((schedule.minimum_value !== null && measured < schedule.minimum_value) ||
-        (schedule.maximum_value !== null && measured > schedule.maximum_value));
-    const finalOutcome = outsideRange ? "fail" : form.outcome;
+    setBusy(true);
+    setError(null);
+    const finalOutcome = measurement.outsideRange ? "fail" : form.outcome;
     if (["fail", "open"].includes(finalOutcome) && form.corrective_action.trim().length < 2) {
       setBusy(false);
       setError("Record the corrective action before saving a failed or open result.");
@@ -238,9 +245,9 @@ function AssetDetailPage() {
       outcome: finalOutcome,
       title: form.title.trim(),
       notes: form.notes.trim() || null,
-      measured_value: Number.isFinite(measured) ? measured : null,
-      measured_unit: form.measured_unit.trim() || null,
-      next_due_at: form.next_due_at ? new Date(`${form.next_due_at}T12:00:00`).toISOString() : null,
+      measured_value: measurement.reading,
+      measured_unit: measurement.unit,
+      next_due_at: nextDue,
       corrective_action: form.corrective_action.trim() || null,
       schedule_id: form.schedule_id || null,
       recorded_by: user.id,
@@ -267,17 +274,32 @@ function AssetDetailPage() {
   const createSchedule = async () => {
     if (!asset?.organization_id || !user || scheduleForm.name.trim().length < 2) return;
     const frequency = Number(scheduleForm.frequency_days);
-    if (!Number.isInteger(frequency) || frequency < 1 || frequency > 3660) {
+    if (
+      !/^\d+$/.test(scheduleForm.frequency_days.trim()) ||
+      !Number.isInteger(frequency) ||
+      frequency < 1 ||
+      frequency > 3660
+    ) {
       setError("Frequency must be between 1 and 3,660 days.");
+      return;
+    }
+    let range: ReturnType<typeof configuredRange>;
+    let due: string;
+    try {
+      range = configuredRange(
+        scheduleForm.minimum_value,
+        scheduleForm.maximum_value,
+        scheduleForm.measured_unit,
+      );
+      const parsedDue = dueDate(scheduleForm.next_due_at, true);
+      if (!parsedDue) throw new Error("Enter a valid due date.");
+      due = parsedDue;
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Invalid check setup.");
       return;
     }
     setBusy(true);
     setError(null);
-    const parseOptional = (value: string) => {
-      if (!value.trim()) return null;
-      const number = Number(value);
-      return Number.isFinite(number) ? number : null;
-    };
     const { error: insertError } = await supabase.from("asset_check_schedules").insert({
       organization_id: asset.organization_id,
       location_id: asset.location_id,
@@ -286,10 +308,10 @@ function AssetDetailPage() {
       instructions: scheduleForm.instructions.trim() || null,
       event_type: scheduleForm.event_type,
       frequency_days: frequency,
-      measured_unit: scheduleForm.measured_unit.trim() || null,
-      minimum_value: parseOptional(scheduleForm.minimum_value),
-      maximum_value: parseOptional(scheduleForm.maximum_value),
-      next_due_at: new Date(`${scheduleForm.next_due_at}T12:00:00`).toISOString(),
+      measured_unit: range.unit,
+      minimum_value: range.minimum,
+      maximum_value: range.maximum,
+      next_due_at: due,
       created_by: user.id,
     });
     setBusy(false);
@@ -355,7 +377,7 @@ function AssetDetailPage() {
     [events],
   );
   const selectedSchedule = schedules.find((item) => item.id === form.schedule_id);
-  const currentReading = form.measured_value.trim() ? Number(form.measured_value) : null;
+  const currentReading = previewMeasurement(form.measured_value);
   const readingOutsideRange =
     selectedSchedule &&
     currentReading !== null &&
@@ -746,6 +768,7 @@ function AssetDetailPage() {
             <select
               className="field mt-1"
               value={form.event_type}
+              disabled={Boolean(form.schedule_id)}
               onChange={(event) => setForm({ ...form, event_type: event.target.value })}
             >
               <option value="inspection">Inspection/check</option>
@@ -786,8 +809,8 @@ function AssetDetailPage() {
             Reading
             <input
               className="field mt-1"
-              type="number"
-              step="0.1"
+              type="text"
+              inputMode="decimal"
               value={form.measured_value}
               onChange={(event) => setForm({ ...form, measured_value: event.target.value })}
               placeholder="Optional"
@@ -795,6 +818,7 @@ function AssetDetailPage() {
           </label>
           <Field
             label="Unit"
+            readOnly={Boolean(selectedSchedule?.measured_unit)}
             value={form.measured_unit}
             set={(value) => setForm({ ...form, measured_unit: value })}
             placeholder="°C, bar, ppm…"
@@ -951,11 +975,13 @@ function Field({
   value,
   set,
   placeholder,
+  readOnly = false,
 }: {
   label: string;
   value: string;
   set: (value: string) => void;
   placeholder?: string;
+  readOnly?: boolean;
 }) {
   return (
     <label className="text-xs font-medium">
@@ -965,6 +991,7 @@ function Field({
         value={value}
         onChange={(event) => set(event.target.value)}
         placeholder={placeholder}
+        readOnly={readOnly}
       />
     </label>
   );

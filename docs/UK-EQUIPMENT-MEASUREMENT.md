@@ -1,0 +1,5 @@
+# Equipment measurement validation (P1.3)
+
+The web and native forms reject malformed values instead of converting them to missing readings. They preserve zero and negative decimal readings, reject inverted or unitless configured ranges, and keep the configured unit locked when recording a scheduled check. Date inputs are validated as calendar dates and stored at noon UTC; this is a date label, not a shift scheduling clock. No standard temperature or measurement limit is assumed: site managers define approved bounds and units. Out-of-range evidence still requires corrective action.
+
+The managed SQL candidate adds validation for nonfinite readings and scheduled unit mismatches without changing past records, the existing attribution logic, QR evidence or automatic failure handling. Before any tracked production application, review legacy schedules missing units or with invalid limits; correct these explicitly rather than infer values. The separate disposable CI workflow tests only synthetic records. No production DDL is applied.
