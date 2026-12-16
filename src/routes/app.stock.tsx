@@ -4,6 +4,7 @@ import { canAccess, useAuth } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { StockHistory } from "@/components/StockHistory";
 import { StockMovementRegister } from "@/components/StockMovementRegister";
+import { confirmStockWriteCapability } from "@/lib/stock-write-capability";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import {
   STOCK_FETCH_SIZE,
@@ -83,15 +84,38 @@ function SiteStock({
   const [target, setTarget] = useState<StockRow | null>(null);
   const [targetValue, setTargetValue] = useState("");
   const [busy, setBusy] = useState(false);
+  const [writeReady, setWriteReady] = useState(false);
   const mounted = useRef(false);
   const requestId = useRef(0);
   const writeLock = useRef(false);
   const ready = !loading && !error;
   const scope = { organizationId, locationId };
 
+  const verifyWrite = useCallback(
+    () =>
+      confirmStockWriteCapability(
+        { organizationId, locationId },
+        () =>
+          supabase.rpc("stock_site_access", {
+            p_organization: organizationId,
+            p_location: locationId,
+            p_write: true,
+          }),
+        () =>
+          supabase
+            .from("stock_movements")
+            .select("organization_id,location_id,balance_before,balance_after,unit_snapshot")
+            .eq("organization_id", organizationId)
+            .eq("location_id", locationId)
+            .limit(1),
+      ),
+    [organizationId, locationId],
+  );
+
   const load = useCallback(async () => {
     const request = ++requestId.current;
     setLoading(true);
+    setWriteReady(false);
     setError("");
     setRows([]);
     try {
@@ -127,7 +151,9 @@ function SiteStock({
         );
       }
       if (all.length !== expected) throw new Error("Stock evidence is incomplete");
+      const writable = canEdit && (await verifyWrite());
       if (request === requestId.current) {
+        setWriteReady(writable);
         setRows(all);
         setPage(0);
       }
@@ -142,7 +168,7 @@ function SiteStock({
     } finally {
       if (request === requestId.current) setLoading(false);
     }
-  }, [organizationId, locationId]);
+  }, [organizationId, locationId, canEdit, verifyWrite]);
 
   useEffect(() => {
     mounted.current = true;
@@ -193,14 +219,35 @@ function SiteStock({
     writeLock.current = false;
   };
 
+  const requireWrite = async () => {
+    const allowed = await verifyWrite();
+    if (!mounted.current) return false;
+    if (!allowed) {
+      setWriteReady(false);
+      setNotice(
+        "Stock changes paused: audited stock permissions or ledger schema could not be confirmed.",
+      );
+    }
+    return allowed;
+  };
+
   const saveItem = async () => {
-    if (!canEdit || !ready || writeLock.current || !validForm || qty === null || par === null) {
+    if (
+      !canEdit ||
+      !ready ||
+      !writeReady ||
+      writeLock.current ||
+      !validForm ||
+      qty === null ||
+      par === null
+    ) {
       return;
     }
     writeLock.current = true;
     setBusy(true);
     setNotice("");
     try {
+      if (!(await requireWrite())) return;
       const id = pendingId ?? crypto.randomUUID();
       setPendingId(id);
       const values = {
@@ -267,6 +314,7 @@ function SiteStock({
     if (
       !canEdit ||
       !ready ||
+      !writeReady ||
       writeLock.current ||
       !target ||
       !targetUnchanged ||
@@ -283,6 +331,7 @@ function SiteStock({
     setBusy(true);
     setNotice("");
     try {
+      if (!(await requireWrite())) return;
       const result = await supabase
         .from("stock_items")
         .update({ par: targetPar })
@@ -320,7 +369,15 @@ function SiteStock({
   };
 
   const saveCount = async () => {
-    if (!canEdit || !ready || writeLock.current || !counting || !unchanged || counted === null) {
+    if (
+      !canEdit ||
+      !ready ||
+      !writeReady ||
+      writeLock.current ||
+      !counting ||
+      !unchanged ||
+      counted === null
+    ) {
       return;
     }
     if (counted === counting.qty) {
@@ -332,6 +389,7 @@ function SiteStock({
     setBusy(true);
     setNotice("");
     try {
+      if (!(await requireWrite())) return;
       const result = await supabase
         .from("stock_items")
         .update({ qty: counted })
@@ -388,7 +446,7 @@ function SiteStock({
           >
             Refresh
           </button>
-          {canEdit && (
+          {canEdit && writeReady && (
             <button
               className="btn-alert-solid inline-flex min-h-11 items-center gap-2 text-sm"
               disabled={!ready || busy || formOpen || counting !== null || target !== null}
@@ -419,6 +477,13 @@ function SiteStock({
         )}
       </div>
       {!canEdit && <p className="surface p-3 text-sm">Stock review is read-only for your role.</p>}
+      {canEdit && ready && !writeReady && (
+        <p role="status" className="surface p-3 text-sm">
+          Stock changes are paused: audited stock permissions or the movement ledger schema could
+          not be confirmed. Read-only review remains available. Ask an administrator to verify the
+          managed database and refresh.
+        </p>
+      )}
       {notice && (
         <p role="status" className="surface p-3 text-sm">
           {notice}
@@ -438,7 +503,7 @@ function SiteStock({
           </div>
         ))}
       </div>
-      {formOpen && canEdit && (
+      {formOpen && canEdit && writeReady && (
         <section className="surface space-y-4 p-5" aria-label="New stock item">
           <h2 className="font-display text-xl">New stock item</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -498,7 +563,7 @@ function SiteStock({
           </div>
         </section>
       )}
-      {counting && canEdit && (
+      {counting && canEdit && writeReady && (
         <section className="surface space-y-3 p-5" aria-label="Record physical count">
           <h2 className="font-display text-xl">Count {counting.name}</h2>
           <p className="text-sm">
@@ -547,7 +612,7 @@ function SiteStock({
           </div>
         </section>
       )}
-      {target && canEdit && (
+      {target && canEdit && writeReady && (
         <section className="surface space-y-3 p-5" aria-label="Edit replenishment target">
           <h2 className="font-display text-xl">Par target · {target.name}</h2>
           <p className="text-sm">
@@ -686,7 +751,7 @@ function SiteStock({
                   <div className="text-sm lg:col-span-2">
                     <div className="text-xs text-muted-foreground">Par target</div>
                     {row.par > 0 ? `${row.par} ${row.unit}` : "Not set"}
-                    {canEdit && (
+                    {canEdit && writeReady && (
                       <button
                         className="block min-h-11 text-xs font-semibold underline underline-offset-4"
                         disabled={busy || formOpen || counting !== null || target !== null}
@@ -716,7 +781,7 @@ function SiteStock({
                     >
                       History
                     </button>
-                    {canEdit && (
+                    {canEdit && writeReady && (
                       <button
                         className="btn-secondary min-h-11 px-3 text-sm"
                         disabled={busy || formOpen || counting !== null || target !== null}
