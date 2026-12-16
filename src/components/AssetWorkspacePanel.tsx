@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AssetStockBatches } from "@/components/AssetStockBatches";
 import { ManualAssetStockForm } from "@/components/ManualAssetStockForm";
 import { AssetInventoryPanel } from "@/components/AssetInventoryPanel";
 import { Link } from "@tanstack/react-router";
@@ -386,6 +387,13 @@ export function AssetWorkspacePanel({ assetId, scopeKey, category, scanId, onRec
             save={(payload) =>
               mutate("create_asset_manual_stock", payload, "Product assigned to this asset.")
             }
+          />
+          <AssetStockBatches
+            key={`${scopeKey}:${data.assetId}`}
+            workspace={data}
+            scopeKey={scopeKey}
+            busy={busy}
+            onSaved={() => void load()}
           />
           <AssetInventoryPanel workspace={data} scopeKey={scopeKey} />
           {data.canManage && (
