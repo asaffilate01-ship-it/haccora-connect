@@ -69,8 +69,8 @@ export function ManualAssetStockForm({ workspace, scopeKey, busy, save }: Props)
       {open && (
         <>
           <Text style={styles.meta}>
-            Create a new product for this asset. Link existing products instead. No stock receipt
-            or kitchen balance adjustment is made.
+            Create a new product for this asset. Link existing products instead. No stock receipt or
+            kitchen balance adjustment is made.
           </Text>
           {fields.map(([key, label, numeric, maxLength]) => (
             <View key={key} style={styles.field}>

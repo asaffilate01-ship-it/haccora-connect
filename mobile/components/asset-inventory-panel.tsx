@@ -84,7 +84,9 @@ export function AssetInventoryPanel({
             maxLength={100}
             onChangeText={setSearch}
           />
-          <Text style={styles.meta}>Showing {Math.min(links.length, 30)} of {links.length}</Text>
+          <Text style={styles.meta}>
+            Showing {Math.min(links.length, 30)} of {links.length}
+          </Text>
           {links.slice(0, 30).map((row) => (
             <Button
               key={row.id}
@@ -107,11 +109,15 @@ export function AssetInventoryPanel({
                 Recorded reference: {selected.quantity ?? "Unknown"} {selected.unit}
               </Text>
               {selected.kind === "contents" && (
-                <Text style={styles.meta}>{assetExpiryLabel(selected.expires_on, workspace.day)}</Text>
+                <Text style={styles.meta}>
+                  {assetExpiryLabel(selected.expires_on, workspace.day)}
+                </Text>
               )}
               {latest ? (
                 <>
-                  <Text style={styles.label}>Last observed: {latest.count} {latest.unit}</Text>
+                  <Text style={styles.label}>
+                    Last observed: {latest.count} {latest.unit}
+                  </Text>
                   <Text style={styles.meta}>{countObservationLabel(latest)}</Text>
                   <Text style={styles.meta}>
                     {new Date(latest.recordedAt).toLocaleString("en-GB", {
