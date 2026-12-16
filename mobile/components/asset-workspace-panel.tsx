@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AssetStockBatches } from "@/components/asset-stock-batches";
 import { ManualAssetStockForm } from "@/components/manual-asset-stock-form";
 import { AssetInventoryPanel } from "@/components/asset-inventory-panel";
 import { router } from "expo-router";
@@ -372,6 +373,13 @@ export function AssetWorkspacePanel({ assetId, scopeKey, category, scanId, onRec
             save={(payload) =>
               mutate("create_asset_manual_stock", payload, "Product assigned to this asset.")
             }
+          />
+          <AssetStockBatches
+            key={`${scopeKey}:${data.assetId}`}
+            workspace={data}
+            scopeKey={scopeKey}
+            busy={busy}
+            onSaved={() => void load()}
           />
           <AssetInventoryPanel workspace={data} scopeKey={scopeKey} />
           {data.canManage && (

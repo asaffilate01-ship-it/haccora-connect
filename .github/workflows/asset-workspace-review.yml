@@ -6,6 +6,7 @@ on:
       - "scripts/managed-repairs/asset-workspace-*.sql"
       - "scripts/managed-repairs/asset-inventory-observations-*.sql"
       - "scripts/managed-repairs/asset-manual-stock-*.sql"
+      - "scripts/managed-repairs/asset-stock-batches-*.sql"
       - ".github/workflows/asset-workspace-review.yml"
       - "supabase/migrations/**"
       - "scripts/prepare-ci-local-database.mjs"
@@ -51,6 +52,11 @@ jobs:
             echo "set haccora.disposable_repair_test = 'yes';"
             cat scripts/managed-repairs/asset-manual-stock-acceptance.sql
           } > "$HACCORA_CI_DB_DIR/supabase/tests/database/asset-manual-stock-acceptance.test.sql"
+          docker exec -i "$HACCORA_CI_DB_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/managed-repairs/asset-stock-batches-review.sql
+          {
+            echo "set haccora.disposable_repair_test = 'yes';"
+            cat scripts/managed-repairs/asset-stock-batches-acceptance.sql
+          } > "$HACCORA_CI_DB_DIR/supabase/tests/database/asset-stock-batches-acceptance.test.sql"
       - name: Run original and new tenant and QR acceptance
         run: |
           cd "$HACCORA_CI_DB_DIR"
