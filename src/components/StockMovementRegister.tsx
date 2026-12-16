@@ -8,9 +8,11 @@ import {
   MOVEMENT_PAGE_SIZE,
   MOVEMENT_TYPES,
   receiptSources,
+  reviewVisibleMovementContinuity,
   verifyMovement,
   verifyMovementPage,
   type MovementFilter,
+  type MovementContinuity,
   type ReceiptSource,
   type StockMovement,
 } from "@/lib/stock-movement-review";
@@ -47,6 +49,7 @@ type Review = {
   sourceUnavailable: boolean;
   comparison: Comparison | null;
   comparisonUnavailable: boolean;
+  continuity: MovementContinuity[] | null;
   from: string;
   to: string;
 };
@@ -124,6 +127,8 @@ export function StockMovementRegister({
         return;
       }
       const rows = verifyMovementPage(result.data, result.count, scope, window, filter, page);
+      const continuity =
+        itemId && filter === "all" ? reviewVisibleMovementContinuity(rows, scope) : null;
       let sources = new Map<string, ReceiptSource>();
       let sourceUnavailable = false;
       const receiptIds = [
@@ -210,6 +215,7 @@ export function StockMovementRegister({
         sourceUnavailable,
         comparison,
         comparisonUnavailable,
+        continuity,
         from,
         to,
       });
@@ -365,6 +371,51 @@ export function StockMovementRegister({
               )}
             </div>
           )}
+          {itemId && (
+            <div className="space-y-2 rounded-lg border border-border p-4 text-sm">
+              <p className="font-semibold">Movement-to-movement balance review</p>
+              {review.continuity === null ? (
+                <p className="text-xs text-muted-foreground">
+                  Select all movement types to compare adjacent visible records.
+                </p>
+              ) : review.continuity.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  No adjacent records on this page to compare.
+                </p>
+              ) : (
+                <>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    {[
+                      [
+                        "Matching pairs",
+                        review.continuity.filter((pair) => pair.result === "match").length,
+                      ],
+                      [
+                        "Differences to investigate",
+                        review.continuity.filter((pair) => pair.result === "difference").length,
+                      ],
+                      [
+                        "Not comparable",
+                        review.continuity.filter(
+                          (pair) => pair.result !== "match" && pair.result !== "difference",
+                        ).length,
+                      ],
+                    ].map(([label, count]) => (
+                      <div key={label} className="rounded-lg border border-border p-3">
+                        <p className="text-xs text-muted-foreground">{label}</p>
+                        <p className="font-display text-xl">{count}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Compares the older closing balance with the next visible opening balance on this
+                    page only. Missing history, legacy records, different units and uncertain time
+                    order are not evidence of loss or a completed stocktake.
+                  </p>
+                </>
+              )}
+            </div>
+          )}
           <div className="grid gap-2 sm:grid-cols-3">
             {[
               ["Matching visible movements", review.count],
@@ -400,6 +451,7 @@ export function StockMovementRegister({
               {review.rows.map((row) => {
                 const source = review.sources.get(row.id);
                 const legacy = row.balance_after === null;
+                const previousPair = review.continuity?.find((pair) => pair.newerId === row.id);
                 return (
                   <li key={row.id} className="space-y-2 py-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -424,6 +476,18 @@ export function StockMovementRegister({
                       <p className="text-sm">
                         Recorded balance: {row.balance_before} → {row.balance_after}{" "}
                         {row.unit_snapshot}
+                      </p>
+                    )}
+                    {previousPair && previousPair.result !== "match" && (
+                      <p className="break-all text-xs text-muted-foreground">
+                        {previousPair.result === "difference"
+                          ? "Opening balance differs from the next older visible closing balance."
+                          : previousPair.result === "legacy"
+                            ? "Legacy evidence prevents this comparison."
+                            : previousPair.result === "unit-changed"
+                              ? "Recorded units differ; no conversion assumed."
+                              : "Movement time order is ambiguous; no comparison made."}{" "}
+                        Older movement: {previousPair.olderId}
                       </p>
                     )}
                     {source ? (

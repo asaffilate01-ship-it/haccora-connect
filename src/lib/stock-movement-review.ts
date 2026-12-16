@@ -234,3 +234,51 @@ export function compareRecordedBalance(
   if (stock.unit !== latest.unit_snapshot) return "unit-changed";
   return cents(stock.qty) === cents(latest.balance_after) ? "match" : "difference";
 }
+
+export type MovementContinuity = {
+  newerId: string;
+  olderId: string;
+  result: "match" | "difference" | "legacy" | "unit-changed" | "time-ambiguous";
+};
+
+/** Compare adjacent, visible, unfiltered movements for just one selected stock item. */
+export function reviewVisibleMovementContinuity(
+  input: StockMovement[],
+  scope: MovementScope,
+): MovementContinuity[] {
+  if (!scope.itemId || !Array.isArray(input) || input.length > MOVEMENT_PAGE_SIZE) {
+    throw new Error("Select one item and one verified movement page");
+  }
+  const ids = new Set<string>();
+  const times = new Map<number, number>();
+  const rows = input.map((entry) => {
+    const row = verifyMovement(entry, scope);
+    if (ids.has(row.id)) throw new Error("Repeated movement");
+    ids.add(row.id);
+    const time = Date.parse(row.recorded_at);
+    times.set(time, (times.get(time) ?? 0) + 1);
+    return row;
+  });
+  return rows.slice(0, -1).map((newer, index) => {
+    const older = rows[index + 1];
+    const newerTime = Date.parse(newer.recorded_at);
+    const olderTime = Date.parse(older.recorded_at);
+    if (newerTime < olderTime) throw new Error("Unexpected movement order");
+    let result: MovementContinuity["result"];
+    if ((times.get(newerTime) ?? 0) > 1 || (times.get(olderTime) ?? 0) > 1) {
+      result = "time-ambiguous";
+    } else if (
+      newer.balance_before === null ||
+      older.balance_after === null ||
+      newer.unit_snapshot === null ||
+      older.unit_snapshot === null
+    ) {
+      result = "legacy";
+    } else if (newer.unit_snapshot !== older.unit_snapshot) {
+      result = "unit-changed";
+    } else {
+      result = cents(newer.balance_before) === cents(older.balance_after) ? "match" : "difference";
+    }
+    return { newerId: newer.id, olderId: older.id, result };
+  });
+}
