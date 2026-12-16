@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { ManualAssetStockForm } from "@/components/manual-asset-stock-form";
+import { AssetInventoryPanel } from "@/components/asset-inventory-panel";
 import { router } from "expo-router";
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import {
@@ -363,6 +365,15 @@ export function AssetWorkspacePanel({ assetId, scopeKey, category, scanId, onRec
                 ))}
             </View>
           ))}
+          <ManualAssetStockForm
+            workspace={data}
+            scopeKey={scopeKey}
+            busy={busy}
+            save={(payload) =>
+              mutate("create_asset_manual_stock", payload, "Product assigned to this asset.")
+            }
+          />
+          <AssetInventoryPanel workspace={data} scopeKey={scopeKey} />
           {data.canManage && (
             <View style={styles.section}>
               <Text style={styles.label}>Add products or cleaning items</Text>

@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { ManualAssetStockForm } from "@/components/ManualAssetStockForm";
+import { AssetInventoryPanel } from "@/components/AssetInventoryPanel";
 import { Link } from "@tanstack/react-router";
 import {
   assetExpiryLabel,
@@ -377,6 +379,15 @@ export function AssetWorkspacePanel({ assetId, scopeKey, category, scanId, onRec
                 ))}
             </div>
           ))}
+          <ManualAssetStockForm
+            workspace={data}
+            scopeKey={scopeKey}
+            busy={busy}
+            save={(payload) =>
+              mutate("create_asset_manual_stock", payload, "Product assigned to this asset.")
+            }
+          />
+          <AssetInventoryPanel workspace={data} scopeKey={scopeKey} />
           {data.canManage && (
             <div className="space-y-3 rounded-xl border p-4">
               <h3 className="font-semibold">Add products or cleaning items</h3>
