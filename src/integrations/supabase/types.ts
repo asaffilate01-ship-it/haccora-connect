@@ -5531,6 +5531,7 @@ export type Database = {
           id: string
           idempotency_key: string | null
           last_stock_receipt_id: string | null
+          last_stock_waste_id: string | null
           location_id: string | null
           name: string
           organization_id: string | null
@@ -5547,6 +5548,7 @@ export type Database = {
           id?: string
           idempotency_key?: string | null
           last_stock_receipt_id?: string | null
+          last_stock_waste_id?: string | null
           location_id?: string | null
           name: string
           organization_id?: string | null
@@ -5563,6 +5565,7 @@ export type Database = {
           id?: string
           idempotency_key?: string | null
           last_stock_receipt_id?: string | null
+          last_stock_waste_id?: string | null
           location_id?: string | null
           name?: string
           organization_id?: string | null
@@ -5573,6 +5576,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "stock_items_last_stock_waste_id_fkey"
+            columns: ["last_stock_waste_id"]
+            isOneToOne: false
+            referencedRelation: "waste_entries"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "stock_items_last_stock_receipt_id_fkey"
             columns: ["last_stock_receipt_id"]
@@ -6711,6 +6721,7 @@ export type Database = {
           cost_eur: number | null
           cost_gbp: number | null
           source_currency: string | null
+          stock_posting_eligible: boolean
           created_at: string
           id: string
           idempotency_key: string | null
@@ -6728,6 +6739,7 @@ export type Database = {
           cost_eur?: number | null
           cost_gbp?: number | null
           source_currency?: string | null
+          stock_posting_eligible?: boolean
           created_at?: string
           id?: string
           idempotency_key?: string | null
@@ -6745,6 +6757,7 @@ export type Database = {
           cost_eur?: number | null
           cost_gbp?: number | null
           source_currency?: string | null
+          stock_posting_eligible?: boolean
           created_at?: string
           id?: string
           idempotency_key?: string | null
@@ -7805,6 +7818,23 @@ export type Database = {
       purchase_order_site_permission: {
         Args: { p_action: string; p_location: string; p_organization: string }
         Returns: boolean
+      }
+      get_waste_stock_review: {
+        Args: { p_waste_id: string }
+        Returns: Json
+      }
+      post_waste_to_stock: {
+        Args: {
+          p_waste_id: string
+          p_stock_item_id: string
+          p_expected_balance: number
+          p_expected_updated_at: string
+          p_confirm_not_deducted: boolean
+          p_expected_waste_qty: number
+          p_expected_waste_name: string
+          p_expected_waste_unit: string
+        }
+        Returns: Json
       }
       post_goods_in_to_stock: {
         Args: {

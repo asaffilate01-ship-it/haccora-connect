@@ -1,3 +1,4 @@
+import { WasteStockPosting } from "@/components/WasteStockPosting";
 import * as Crypto from "expo-crypto";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -68,6 +69,7 @@ export default function Waste() {
       locationId={locationId}
       locationName={locationName}
       userId={session.user.id}
+      canPostStock={["owner", "manager", "chef"].includes(role)}
     />
   );
 }
@@ -77,8 +79,11 @@ function WasteWorkspace({
   locationId,
   locationName,
   userId,
-}: WasteScope & { locationName: string | null; userId: string }) {
+  canPostStock,
+}: WasteScope & { locationName: string | null; userId: string; canPostStock: boolean }) {
   const { width } = useWindowDimensions();
+  const [reviewId, setReviewId] = useState("");
+  const [page, setPage] = useState(0);
   const [form, setForm] = useState(emptyForm);
   const [pending, setPending] = useState<Write | null>(null);
   const [busy, setBusy] = useState(false);
@@ -317,11 +322,11 @@ function WasteWorkspace({
                 {amount.toLocaleString("en-GB", { maximumFractionDigits: 6 })} {unit}
               </Text>
             ))}
-            <Text style={styles.label}>Most recent 5 records</Text>
+            <Text style={styles.label}>Recent records</Text>
             {evidence.data.rows.length === 0 && (
               <Text style={styles.detail}>No visible records in this period.</Text>
             )}
-            {evidence.data.rows.slice(0, 5).map((row) => {
+            {evidence.data.rows.slice(page * 10, (page + 1) * 10).map((row) => {
               const cost = recordedGbp(row);
               return (
                 <View key={row.id} style={styles.record}>
@@ -332,15 +337,57 @@ function WasteWorkspace({
                   <Text style={styles.detail}>
                     {cost === null ? "Uncosted in GBP" : money(cost)}
                   </Text>
+                  {canPostStock &&
+                    (reviewId === row.id ? (
+                      <WasteStockPosting
+                        key={row.id}
+                        row={row}
+                        userId={userId}
+                        onClose={() => setReviewId("")}
+                      />
+                    ) : (
+                      <Pressable
+                        accessibilityRole="button"
+                        style={styles.button}
+                        onPress={() => setReviewId(row.id)}
+                      >
+                        <Text style={styles.buttonText}>Review stock deduction</Text>
+                      </Pressable>
+                    ))}
                 </View>
               );
             })}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.button}
+                disabled={page === 0}
+                onPress={() => {
+                  setReviewId("");
+                  setPage(Math.max(0, page - 1));
+                }}
+              >
+                <Text style={styles.buttonText}>Previous</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.button}
+                disabled={(page + 1) * 10 >= evidence.data.rows.length}
+                onPress={() => {
+                  setReviewId("");
+                  setPage(page + 1);
+                }}
+              >
+                <Text style={styles.buttonText}>Next</Text>
+              </Pressable>
+            </View>
           </>
         )}
       </View>
       <Text style={styles.detail}>
-        Recorded observations and staff-entered costs only. No inventory deduction or offline
-        submission is performed. Use the web register for longer periods and analysis.
+        Recorded observations and staff-entered costs only. Recording waste does not deduct
+        inventory. Authorised managers may separately review and post online. Use the web register
+        for longer periods and analysis.
       </Text>
     </ScrollView>
   );
