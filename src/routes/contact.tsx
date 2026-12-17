@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Mail, Phone, MapPin } from "lucide-react";
 import { MarketingShell } from "@/components/MarketingShell";
 import { ContactCard } from "@/components/marketing/ContactForm";
+import { enquiryContext } from "@/lib/solution-catalog";
 import { PUBLIC_CONFIG } from "@/lib/public-config";
 import { franchiseLocationCount } from "@/lib/franchise-pricing";
 import {
@@ -16,9 +17,10 @@ const DESCRIPTION =
 export const Route = createFileRoute("/contact")({
   validateSearch: (
     search: Record<string, unknown>,
-  ): { franchiseSites?: number; access?: TrainingAccessRequest } => ({
+  ): { franchiseSites?: number; access?: TrainingAccessRequest; interest?: string } => ({
     franchiseSites: franchiseLocationCount(search.franchiseSites) ?? undefined,
     access: parseTrainingAccessRequest(search.access),
+    interest: enquiryContext(search.interest),
   }),
   head: () => ({
     meta: [
@@ -44,7 +46,7 @@ export const Route = createFileRoute("/contact")({
 
 function ContactPage() {
   const { legal } = PUBLIC_CONFIG;
-  const { franchiseSites, access } = Route.useSearch();
+  const { franchiseSites, access, interest } = Route.useSearch();
   return (
     <MarketingShell>
       <section className="bg-[color:var(--color-cream)]">
@@ -104,9 +106,10 @@ function ContactPage() {
           </div>
 
           <ContactCard
-            key={access ?? "contact"}
+            key={JSON.stringify([access, interest, franchiseSites])}
             initialFranchiseSites={franchiseSites}
             initialAccess={access}
+            initialInterest={interest}
           />
         </div>
       </section>

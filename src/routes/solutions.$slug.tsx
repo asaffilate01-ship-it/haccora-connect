@@ -37,7 +37,7 @@ function SolutionPage() {
           <h1 className="mt-3 display-black text-4xl md:text-6xl">{solution.title}</h1>
           <p className="mt-5 max-w-3xl text-lg text-black/70">{solution.description}</p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link to="/contact" className="btn-red min-h-12">
+            <Link to="/contact" search={{ interest: solution.slug }} className="btn-red min-h-12">
               Discuss your premises <ArrowRight size={16} />
             </Link>
             <Link to="/features" className="btn-secondary min-h-12">
@@ -87,6 +87,31 @@ function SolutionPage() {
           </a>{" "}
           as appropriate.
         </p>
+      </section>
+      <section className="mx-auto max-w-5xl px-4 py-8 md:px-8">
+        <div className="rounded-xl border border-black/10 p-5 space-y-3">
+          <h2 className="display-black text-xl">Supply or integrate with Haccora</h2>
+          <p className="text-sm text-black/70">
+            Discuss supplier evidence, kitchen systems or a controlled integration pilot with our
+            team.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              to="/contact"
+              search={{ interest: "supplier-partner" }}
+              className="btn-secondary min-h-12"
+            >
+              Supplier enquiry
+            </Link>
+            <Link
+              to="/contact"
+              search={{ interest: "integration-partner" }}
+              className="btn-secondary min-h-12"
+            >
+              Integration enquiry
+            </Link>
+          </div>
+        </div>
       </section>
       <section className="mx-auto max-w-5xl px-4 pb-12 md:px-8">
         <h2 className="display-black text-2xl">Related operational guides</h2>

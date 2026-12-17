@@ -1,3 +1,4 @@
+import { MultiSiteEvidenceReview } from "@/components/MultiSiteEvidenceReview";
 import { createFileRoute } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
 import { Gavel, Download, FileCheck2, Lock, Loader2 } from "lucide-react";
@@ -234,6 +235,8 @@ function InspectionWorkspace() {
           </button>
         </div>
       )}
+
+      <MultiSiteEvidenceReview from={from} to={to} />
 
       <div className="grid lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 surface min-w-0 p-4 sm:p-6">

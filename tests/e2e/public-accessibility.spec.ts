@@ -205,3 +205,14 @@ test("solution guides expose canonical metadata and a real blank CSV", async ({ 
   const sitemap = await page.request.get("/sitemap.xml");
   expect(await sitemap.text()).toContain("https://haccora.co.uk/solutions/temperature-logs");
 });
+
+test("solution enquiries retain a clear topic and supplier partnership option", async ({
+  page,
+}) => {
+  await page.goto("/solutions/supplier-traceability");
+  await page.getByRole("link", { name: "Supplier enquiry" }).click();
+  await expect(page).toHaveURL(/interest=supplier-partner/);
+  await expect(page.getByText("Enquiring about:")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "How can we help?" })).toHaveValue("partnership");
+  await expect(page.getByRole("button", { name: "Get In Touch" })).toBeVisible();
+});

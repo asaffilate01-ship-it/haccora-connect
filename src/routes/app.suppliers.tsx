@@ -3,7 +3,7 @@ import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
 import { SupplierDocumentReview } from "@/components/SupplierDocumentReview";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useAuth } from "@/lib/auth";
+import { canAccess, useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { Truck, CheckCircle2, AlertTriangle, Plus, Loader2 } from "lucide-react";
 import { operationalDate } from "@/lib/operational-day";
@@ -12,26 +12,27 @@ import {
   supplierCertificateState,
   matchesSupplier,
   type SupplierFilter,
+  type SupplierDirectoryRow,
+  confirmSupplierDirectoryRow,
+  supplierReviewOrder,
+  supplierReviewSummary,
+  supplierReviewCsv,
+  supplierRequestDraft,
+  SUPPLIER_DIRECTORY_FIELDS,
 } from "@/lib/supplier-directory";
 
 export const Route = createFileRoute("/app/suppliers")({ component: SuppliersPage });
 
-interface Row {
-  id: string;
-  created_by: string;
-  name: string;
-  category: string | null;
-  contact: string | null;
-  email: string | null;
-  phone: string | null;
-  status: string;
-  cert_expires_on: string | null;
-  note: string | null;
-}
+type Row = SupplierDirectoryRow;
 
 function SuppliersPage() {
   const { user } = useAuth();
-  if (!user?.organizationId) return null;
+  if (
+    !user?.organizationId ||
+    user.serviceStatus !== "active" ||
+    !canAccess(user.role, "suppliers", user.inspectorScopes)
+  )
+    return <p className="p-5">An authorised active supplier workspace is required.</p>;
   return (
     <SupplierWorkspace key={`${user.id}:${user.organizationId}:${user.locationId}:${user.role}`} />
   );
@@ -50,6 +51,9 @@ function SupplierWorkspace() {
   const [reviewDate, setReviewDate] = useState({ today: "", horizon: "" });
   const requestId = useRef(0);
   const saving = useRef(false);
+  const [pending, setPending] = useState<Omit<Row, "note"> | null>(null);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -71,16 +75,16 @@ function SupplierWorkspace() {
     setPageNumber(0);
     try {
       if (!organizationId) throw new Error("Workspace required");
-      const data = await readEvidencePages<Row>(
+      const data = await readEvidencePages<unknown>(
         (from, to) =>
           supabase
             .from("suppliers")
-            .select("*", { count: "exact" })
+            .select(SUPPLIER_DIRECTORY_FIELDS, { count: "exact" })
             .eq("organization_id", organizationId)
             .order("name")
             .order("id")
             .range(from, to),
-        (row) => row.id,
+        (row) => confirmSupplierDirectoryRow(row, organizationId).id,
         isCurrent,
       );
       if (!isCurrent()) return;
@@ -89,7 +93,7 @@ function SupplierWorkspace() {
         today: operationalDate(now, "Europe/London"),
         horizon: operationalDate(now, "Europe/London", 30),
       });
-      setRows(data);
+      setRows(data.map((row) => confirmSupplierDirectoryRow(row, organizationId)));
     } catch {
       if (isCurrent()) setLoadError(true);
     } finally {
@@ -105,12 +109,13 @@ function SupplierWorkspace() {
 
   const add = async () => {
     if (!user || !organizationId || !canManage || loading || loadError || saving.current) return;
-    if (!form.name.trim()) return;
+    if (!pending && !form.name.trim()) return;
     saving.current = true;
     setBusy(true);
     setErr(null);
     try {
       if (
+        !pending &&
         form.cert_expires_on &&
         supplierCertificateState(form.cert_expires_on, reviewDate.today, reviewDate.horizon) ===
           "invalid"
@@ -118,23 +123,40 @@ function SupplierWorkspace() {
         setErr("Enter a valid certificate expiry date.");
         return;
       }
-      const { data, error } = await supabase
+      const values = pending ?? {
+        id: crypto.randomUUID(),
+        created_by: user.id,
+        organization_id: organizationId,
+        location_id: user.locationId,
+        name: form.name.trim(),
+        category: form.category.trim() || null,
+        contact: form.contact.trim() || null,
+        email: form.email.trim() || null,
+        phone: form.phone.trim() || null,
+        cert_expires_on: form.cert_expires_on || null,
+        status: "pending",
+      };
+      setPending(values);
+      const result = await supabase
         .from("suppliers")
-        .insert({
-          created_by: user.id,
-          organization_id: organizationId,
-          location_id: user.locationId,
-          name: form.name.trim(),
-          category: form.category.trim() || null,
-          contact: form.contact.trim() || null,
-          email: form.email.trim() || null,
-          phone: form.phone.trim() || null,
-          cert_expires_on: form.cert_expires_on || null,
-          status: "pending",
-        })
-        .select("id")
+        .insert(values)
+        .select(SUPPLIER_DIRECTORY_FIELDS)
         .single();
-      if (error || !data?.id) throw new Error("Supplier creation not confirmed");
+      // A timeout or duplicate key is ambiguous. Read only this exact scoped record.
+      const readback =
+        result.error || !result.data
+          ? await supabase
+              .from("suppliers")
+              .select(SUPPLIER_DIRECTORY_FIELDS)
+              .eq("organization_id", organizationId)
+              .eq("id", values.id)
+              .maybeSingle()
+          : result;
+      if (readback.error || !readback.data) throw new Error("Supplier creation not confirmed");
+      const saved = confirmSupplierDirectoryRow(readback.data, organizationId);
+      if (!Object.entries(values).every(([key, value]) => saved[key as keyof Row] === value))
+        throw new Error("Supplier creation not confirmed");
+      setPending(null);
       setForm({ name: "", category: "", contact: "", email: "", phone: "", cert_expires_on: "" });
       setOpen(false);
       await load();
@@ -147,8 +169,9 @@ function SupplierWorkspace() {
   };
 
   const ready = !loading && !loadError;
+  const summary = ready ? supplierReviewSummary(rows, reviewDate.today, reviewDate.horizon) : null;
   const matching = ready
-    ? rows.filter((row) =>
+    ? supplierReviewOrder(rows, reviewDate.today, reviewDate.horizon).filter((row) =>
         matchesSupplier(row, query, filter, reviewDate.today, reviewDate.horizon),
       )
     : [];
@@ -166,7 +189,7 @@ function SupplierWorkspace() {
         </div>
         {canManage && (
           <button
-            disabled={!ready || busy}
+            disabled={!ready || busy || !!pending}
             onClick={() => setOpen((o) => !o)}
             className="btn-alert-solid text-sm inline-flex items-center gap-2"
           >
@@ -181,58 +204,66 @@ function SupplierWorkspace() {
           {err}
         </p>
       )}
+      {pending && (
+        <p role="alert" className="surface p-4 text-sm">
+          Supplier save not confirmed (reference {pending.id}). Retry uses the same record ID and
+          original details; no second supplier is created.
+        </p>
+      )}
       {open && canManage && (
-        <div className="surface p-5 grid md:grid-cols-6 gap-3">
-          <input
-            aria-label="Supplier name"
-            value={form.name}
-            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-            placeholder={"Name"}
-            className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
-          />
-          <input
-            aria-label="Supplier category"
-            value={form.category}
-            onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-            placeholder={"Category"}
-            className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
-          />
-          <input
-            aria-label="Contact name"
-            value={form.contact}
-            onChange={(e) => setForm((f) => ({ ...f, contact: e.target.value }))}
-            placeholder={"Contact"}
-            className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
-          />
-          <input
-            aria-label="Contact email"
-            value={form.email}
-            onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-            placeholder="Email"
-            className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
-          />
-          <input
-            aria-label="Contact phone"
-            value={form.phone}
-            onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-            placeholder={"Phone"}
-            className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
-          />
-          <input
-            type="date"
-            aria-label="Recorded certificate expiry"
-            value={form.cert_expires_on}
-            onChange={(e) => setForm((f) => ({ ...f, cert_expires_on: e.target.value }))}
-            placeholder={"Cert."}
-            className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
-          />
+        <div className="surface p-5 space-y-3">
+          <fieldset disabled={busy || !!pending} className="grid md:grid-cols-6 gap-3">
+            <input
+              aria-label="Supplier name"
+              value={form.name}
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              placeholder={"Name"}
+              className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
+            />
+            <input
+              aria-label="Supplier category"
+              value={form.category}
+              onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
+              placeholder={"Category"}
+              className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
+            />
+            <input
+              aria-label="Contact name"
+              value={form.contact}
+              onChange={(e) => setForm((f) => ({ ...f, contact: e.target.value }))}
+              placeholder={"Contact"}
+              className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
+            />
+            <input
+              aria-label="Contact email"
+              value={form.email}
+              onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+              placeholder="Email"
+              className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
+            />
+            <input
+              aria-label="Contact phone"
+              value={form.phone}
+              onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+              placeholder={"Phone"}
+              className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
+            />
+            <input
+              type="date"
+              aria-label="Recorded certificate expiry"
+              value={form.cert_expires_on}
+              onChange={(e) => setForm((f) => ({ ...f, cert_expires_on: e.target.value }))}
+              placeholder={"Cert."}
+              className="md:col-span-2 rounded-lg border border-border bg-card px-3 py-2 text-sm"
+            />
+          </fieldset>
           <button
             onClick={() => void add()}
-            disabled={busy || !ready || !form.name.trim()}
+            disabled={busy || !ready || (!pending && !form.name.trim())}
             className="btn-alert-solid text-sm md:col-span-6 inline-flex items-center justify-center gap-2"
           >
             {busy ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
-            {"Save"}
+            {pending ? "Retry same supplier" : "Save"}
           </button>
           <p className="md:col-span-6 text-xs text-muted-foreground">
             New suppliers enter pending review; a recorded expiry date is not source verification.
@@ -240,6 +271,55 @@ function SupplierWorkspace() {
         </div>
       )}
 
+      {summary && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            ["Visible suppliers", summary.visible],
+            ["Pending review", summary.pending],
+            ["Certificate needs review", summary.certificateReview],
+          ].map(([label, count]) => (
+            <div className="surface p-4" key={label}>
+              <p className="text-sm text-muted-foreground">{label}</p>
+              <p className="text-2xl font-semibold">{count}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      {notice && (
+        <p role="status" className="text-sm">
+          {notice}
+        </p>
+      )}
+      {draft && canManage && (
+        <section className="surface space-y-3 p-4" aria-label="Supplier evidence request draft">
+          <h2 className="font-semibold">Review supplier request</h2>
+          <textarea
+            readOnly
+            aria-label="Supplier evidence request"
+            value={draft}
+            rows={9}
+            className="w-full rounded-lg border border-border bg-card p-3 text-sm"
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="btn-secondary min-h-11"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(draft);
+                  setNotice("Draft copied. Review before sending.");
+                } catch {
+                  setNotice("Copy unavailable. Select the draft text manually.");
+                }
+              }}
+            >
+              Copy draft
+            </button>
+            <button className="btn-secondary min-h-11" onClick={() => setDraft(null)}>
+              Close draft
+            </button>
+          </div>
+        </section>
+      )}
       <section aria-label="Find suppliers" className="surface space-y-3 p-4">
         <div className="flex flex-wrap items-end gap-3">
           <label className="min-w-0 flex-1 text-sm font-semibold">
@@ -280,6 +360,36 @@ function SupplierWorkspace() {
           >
             Refresh directory
           </button>
+          {canManage && (
+            <button
+              type="button"
+              disabled={!ready || !matching.length}
+              className="btn-secondary min-h-11"
+              onClick={() => {
+                if (!organizationId || !ready) return;
+                const url = URL.createObjectURL(
+                  new Blob(
+                    [
+                      supplierReviewCsv(
+                        matching,
+                        organizationId,
+                        reviewDate.today,
+                        reviewDate.horizon,
+                      ),
+                    ],
+                    { type: "text/csv;charset=utf-8" },
+                  ),
+                );
+                const anchor = document.createElement("a");
+                anchor.href = url;
+                anchor.download = "supplier-review-" + reviewDate.today + ".csv";
+                anchor.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+              }}
+            >
+              Download filtered review CSV
+            </button>
+          )}
         </div>
         {ready && (
           <p role="status" className="text-xs text-muted-foreground">
@@ -374,6 +484,18 @@ function SupplierWorkspace() {
                   </div>
                 </dl>
                 <p className="mt-4 text-xs text-muted-foreground break-all">Reference: {s.id}</p>
+                {canManage && (
+                  <button
+                    type="button"
+                    className="btn-secondary mt-3 min-h-11 w-full"
+                    onClick={() => {
+                      setDraft(supplierRequestDraft(s));
+                      setNotice("");
+                    }}
+                  >
+                    Prepare evidence request
+                  </button>
+                )}
               </div>
             );
           })}
