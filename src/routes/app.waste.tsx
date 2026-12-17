@@ -1,3 +1,4 @@
+import { WasteStockPosting } from "@/components/WasteStockPosting";
 import { GovernedReviewCard } from "@/components/GovernedReviewCard";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -38,6 +39,7 @@ type Write = NonNullable<ReturnType<typeof parseWasteForm>> & {
 type Workspace = WasteScope & {
   userId: string;
   canReviewStock: boolean;
+  canPostStock: boolean;
   canReviewExpiry: boolean;
 };
 
@@ -57,6 +59,7 @@ function WastePage() {
       organizationId={user.organizationId}
       locationId={user.locationId}
       userId={user.id}
+      canPostStock={["owner", "manager", "chef"].includes(user.role)}
       canReviewStock={canAccess(user.role, "stock", user.inspectorScopes)}
       canReviewExpiry={canAccess(user.role, "expiry", user.inspectorScopes)}
     />
@@ -68,8 +71,10 @@ function SiteWaste({
   locationId,
   userId,
   canReviewStock,
+  canPostStock,
   canReviewExpiry,
 }: Workspace) {
+  const [reviewId, setReviewId] = useState("");
   const [period, setPeriod] = useState(7);
   const [today, setToday] = useState(() => operationalDate(new Date(), "Europe/London"));
   const [rows, setRows] = useState<WasteRow[]>([]);
@@ -280,7 +285,7 @@ function SiteWaste({
       <p className="text-xs text-muted-foreground">
         Waste records are observations, not stock movements. Costs are entered by staff, not
         verified invoices. No stock deduction, currency conversion or food-cost estimate is
-        inferred.
+        inferred. An authorised manager can separately review and post a stock deduction.
       </p>
       {notice && (
         <p role="status" className="surface p-3 text-sm">
@@ -519,6 +524,20 @@ function SiteWaste({
                       timeZone: "Europe/London",
                     })}
                   </time>
+                  {canPostStock && (
+                    <div className="sm:col-span-2 lg:col-span-12">
+                      {reviewId === row.id ? (
+                        <WasteStockPosting key={row.id} row={row} onClose={() => setReviewId("")} />
+                      ) : (
+                        <button
+                          className="btn-secondary min-h-11 px-3 text-sm"
+                          onClick={() => setReviewId(row.id)}
+                        >
+                          Review stock deduction
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </li>
               );
             })}
