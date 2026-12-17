@@ -4,7 +4,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { enqueue } from "@/lib/offline-queue";
 import { useSession } from "@/lib/session";
 import { PendingChecks } from "@/components/PendingChecks";
-import { CHECK_KINDS, parseCheckDraft } from "../../shared/check-evidence";
+import { CHECK_KINDS, parseCheckDraft } from "@/lib/check-evidence";
 
 export default function Checks() {
   const workspace = useSession();

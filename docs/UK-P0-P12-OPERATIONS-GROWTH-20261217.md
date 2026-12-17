@@ -83,3 +83,5 @@ roadmap, not a claim that all product phases or live connections are complete.
 
 No production DDL, historic migration replay, provider activation, billing
 change or live event replay is included by this source revision.
+
+Native Metro imports evidence helpers from `mobile/lib`; the matching web helpers live in `shared`. The parity regression test prevents behavioural drift without expanding Metro's workspace boundary.

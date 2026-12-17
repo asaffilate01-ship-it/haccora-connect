@@ -276,7 +276,7 @@ function formHarness(file, enqueue) {
       };
     if (name === "@/lib/native-language") return { useNativeLanguage: () => ({ copy }) };
     if (name === "@/lib/evidence-input") return input;
-    if (name === "../../shared/check-evidence") return load("shared/check-evidence.ts");
+    if (name === "@/lib/check-evidence") return load("mobile/lib/check-evidence.ts");
     if (name === "@/components/PendingChecks") return { PendingChecks: "pending-checks" };
     if (name === "@/lib/offline-queue") return { enqueue };
     throw Error("Unexpected dependency " + name);

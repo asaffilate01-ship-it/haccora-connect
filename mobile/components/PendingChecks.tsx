@@ -9,7 +9,7 @@ import {
   mayCompleteCheck,
   verifyCheckRecord,
   type CheckRecord,
-} from "../../shared/check-evidence";
+} from "@/lib/check-evidence";
 
 const COLUMNS =
   "id,organization_id,location_id,user_id,title,kind,status,note,created_at,completed_at,idempotency_key";

@@ -131,3 +131,11 @@ test("both check writers scope mutations and look for an actual acknowledgement"
     assert.match(source, /matchesCheckSubmission\(/);
   }
 });
+test("Metro-local evidence helpers match their web counterparts byte for byte", async () => {
+  for (const name of ["check-evidence.ts", "batch-review.ts"]) {
+    assert.equal(
+      await readFile(new URL("../shared/" + name, import.meta.url), "utf8"),
+      await readFile(new URL("../mobile/lib/" + name, import.meta.url), "utf8"),
+    );
+  }
+});

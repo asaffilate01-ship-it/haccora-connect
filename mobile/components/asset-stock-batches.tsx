@@ -1,6 +1,6 @@
 import * as Crypto from "expo-crypto";
 import { useState } from "react";
-import { orderBatchReview, batchExpiryLabel, type BatchFilter } from "../../shared/batch-review";
+import { orderBatchReview, batchExpiryLabel, type BatchFilter } from "@/lib/batch-review";
 import { operationalDate } from "@/lib/operational-day";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import {
