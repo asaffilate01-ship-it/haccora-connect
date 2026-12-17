@@ -258,6 +258,7 @@ function formHarness(file, enqueue) {
         TextInput: "input",
         Text: "text",
         View: "view",
+        ScrollView: "scroll",
         StyleSheet: { create: (v) => v },
       };
     if (name === "expo-router") return { Redirect: "redirect" };
@@ -269,24 +270,30 @@ function formHarness(file, enqueue) {
           organizationId: "org-A",
           locationId: "site-A",
           role: "staff",
+          serviceStatus: "active",
           loading: false,
         }),
       };
     if (name === "@/lib/native-language") return { useNativeLanguage: () => ({ copy }) };
     if (name === "@/lib/evidence-input") return input;
+    if (name === "../../shared/check-evidence") return load("shared/check-evidence.ts");
+    if (name === "@/components/PendingChecks") return { PendingChecks: "pending-checks" };
     if (name === "@/lib/offline-queue") return { enqueue };
     throw Error("Unexpected dependency " + name);
   });
   const render = () => {
     cursor = 0;
     refCursor = 0;
-    return mod.default();
+    return file === "checks" ? mod.SiteChecks() : mod.default();
   };
   return {
     render,
     alerts,
     fields: () => nodes(render()).filter((n) => n.type === "input"),
-    button: () => nodes(render()).find((n) => n.type === "button"),
+    button: () =>
+      nodes(render())
+        .filter((n) => n.type === "button")
+        .at(-1),
   };
 }
 test("temperature form rejects blank reading/limits but queues an explicit zero", async () => {

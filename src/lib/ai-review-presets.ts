@@ -64,6 +64,30 @@ export const aiReviewEntries = {
     question:
       "Review the supplied training evidence counts and identify renewal or verification follow-up. If past expiry, missing dates or verification details are not supplied, mark them unknown and request a human register review.",
   },
+  suppliers: {
+    kind: "allergen_review",
+    label: "Supplier specification review",
+    question:
+      "Draft a human review checklist for supplier document versions, product specifications and ingredient changes. Only organisation evidence counts are supplied; supplier identity, document contents, expiry and allergen information are unknown. Do not approve a supplier or infer allergens.",
+  },
+  assets: {
+    kind: "corrective_action_review",
+    label: "Equipment evidence review",
+    question:
+      "Prepare a checklist for authorised staff reviewing equipment schedules, recorded readings and corrective actions. Only organisation evidence counts are supplied. Asset history, sensor status, readings, limits and maintenance dates are unknown. Do not infer equipment safety or close actions.",
+  },
+  purchasing: {
+    kind: "compliance_question",
+    label: "Purchasing and stock review",
+    question:
+      "Prepare a human review checklist for stock ledger reconciliation, goods received, approved suppliers and purchase orders. Only organisation evidence counts are supplied. Stock quantities, prices, purchase orders and demand are unknown. Do not calculate recommendations or create or approve any order.",
+  },
+  waste: {
+    kind: "compliance_question",
+    label: "Waste evidence review",
+    question:
+      "Prepare a human checklist for reviewing recorded waste quantities, reasons, units, known costs and approved stock movements. Only organisation evidence counts are supplied. Actual waste records and quantities are unknown. Do not estimate missing costs or deduct stock.",
+  },
   incident: {
     kind: "corrective_action_review",
     label: "Incident follow-up",

@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { orderBatchReview, batchExpiryLabel, type BatchFilter } from "../../shared/batch-review";
+import { operationalDate } from "@/lib/operational-day";
 import {
   emptyStockBatch,
   stockBatchPayload,
@@ -23,6 +25,11 @@ export function AssetStockBatches({
   const [pending, setPending] = useState<StockBatchPayload | null>(null);
   const [error, setError] = useState("");
   const [limit, setLimit] = useState(25);
+  const [filter, setFilter] = useState<BatchFilter>("assigned");
+  const [query, setQuery] = useState("");
+  const visible = orderBatchReview(review.data?.rows ?? [], filter, query);
+  const today = operationalDate(new Date(), "Europe/London");
+  const horizon = operationalDate(new Date(), "Europe/London", 7);
   const choices = workspace.links.filter(
     (row) => row.kind === "expected" && row.active && row.unit,
   );
@@ -71,10 +78,40 @@ export function AssetStockBatches({
       )}
       {review.data && (
         <>
-          {review.data.rows.length === 0 && (
-            <p className="text-sm">No product-linked batches recorded.</p>
-          )}
-          {review.data.rows.slice(0, limit).map((row) => (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="text-sm">
+              Find product or lot
+              <input
+                className="field mt-1"
+                type="search"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setLimit(25);
+                }}
+              />
+            </label>
+            <label className="text-sm">
+              Placement
+              <select
+                className="field mt-1"
+                value={filter}
+                onChange={(e) => {
+                  setFilter(e.target.value as BatchFilter);
+                  setLimit(25);
+                }}
+              >
+                <option value="assigned">Assigned</option>
+                <option value="historical">Historical</option>
+                <option value="all">All associations</option>
+              </select>
+            </label>
+          </div>
+          <p role="status" className="text-xs text-muted-foreground">
+            {visible.length} matching records · earliest recorded date first
+          </p>
+          {visible.length === 0 && <p className="text-sm">No matching product-linked batches.</p>}
+          {visible.slice(0, limit).map((row) => (
             <div key={row.id} className="border-t pt-2 text-sm">
               <p className="font-semibold">
                 {row.product_name} · {row.batch_code}
@@ -82,6 +119,7 @@ export function AssetStockBatches({
               <p>
                 {row.quantity} {row.unit_snapshot} · Expiry {row.expires_on}
               </p>
+              <p className="text-xs font-semibold">{batchExpiryLabel(row, today, horizon)}</p>
               <p className="text-xs text-muted-foreground">
                 {row.linked
                   ? "Assigned placement"
@@ -90,12 +128,12 @@ export function AssetStockBatches({
               </p>
             </div>
           ))}
-          {review.data.rows.length > limit && (
+          {visible.length > limit && (
             <button
               className="btn-secondary min-h-11"
               onClick={() => setLimit((value) => value + 25)}
             >
-              Show more ({Math.min(limit, review.data.rows.length)}/{review.data.rows.length})
+              Show more ({Math.min(limit, visible.length)}/{visible.length})
             </button>
           )}
           {review.data.canCreate &&

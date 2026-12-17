@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 import { posts } from "@/lib/blog";
+import { SOLUTIONS } from "@/lib/solution-catalog";
 
 const BASE_URL = "https://haccora.co.uk";
 
@@ -48,6 +49,11 @@ export const Route = createFileRoute("/sitemap.xml")({
           { path: "/legal/data-processing", changefreq: "monthly", priority: "0.3" },
           { path: "/legal/accessibility", changefreq: "monthly", priority: "0.3" },
           { path: "/legal/complaints", changefreq: "monthly", priority: "0.3" },
+          ...SOLUTIONS.map((solution) => ({
+            path: `/solutions/${solution.slug}`,
+            changefreq: "monthly",
+            priority: "0.7",
+          })),
           ...posts.map((post) => ({
             path: `/blog/${encodeURIComponent(post.slug)}`,
             changefreq: "monthly",

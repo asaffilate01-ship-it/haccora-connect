@@ -6,7 +6,7 @@ const source = await readFile(new URL("../src/routes/app.today.tsx", import.meta
 
 test("shift totals are scoped to the active organisation and premises", () => {
   const queries = source.split("supabase\n          .from(").slice(1);
-  assert.equal(queries.length, 6);
+  assert.equal(queries.length, 7);
   for (const query of queries) {
     assert.match(query, /\.eq\("organization_id", organizationId\)/);
     assert.match(query, /\.eq\("location_id", locationId\)/);
@@ -32,4 +32,9 @@ test("failed, stale and empty shift summaries do not display misleading completi
   assert.match(source, /available && completion !== null/);
   assert.match(source, /No visible exceptions in this summary/);
   assert.match(source, /Evidence unavailable/);
+});
+
+test("older pending checks remain visible outside the created-today cohort", () => {
+  assert.match(source, /\.eq\("status", "pending"\)\s*\.lt\("created_at", period\.start\)/);
+  assert.match(source, /counts\.olderOpen \|\| counts\.checksOpen/);
 });

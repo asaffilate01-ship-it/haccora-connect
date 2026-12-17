@@ -10,10 +10,14 @@ import {
 test("review entry identifiers select only fixed safe drafts", () => {
   assert.deepEqual(Object.keys(aiReviewEntries).sort(), [
     "allergens",
+    "assets",
     "haccp",
     "incident",
     "inspection",
+    "purchasing",
+    "suppliers",
     "training",
+    "waste",
   ]);
   for (const [key, draft] of Object.entries(aiReviewEntries)) {
     assert.equal(parseAiReviewEntry(key), key);
@@ -53,6 +57,9 @@ test("operational review cards use fixed drafts and preserve permission and evid
     ["readiness", "inspection"],
     ["haccp", "haccp"],
     ["ppds", "allergens"],
+    ["suppliers", "suppliers"],
+    ["purchasing", "purchasing"],
+    ["waste", "waste"],
   ]) {
     const source = await read(`src/routes/app.${route}.tsx`);
     assert.ok(source.includes(`<GovernedReviewCard entry="${entry}" />`));

@@ -1,4 +1,5 @@
 import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
+import { PartnerPilotReview } from "@/components/PartnerPilotReview";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -292,9 +293,10 @@ function IntegrationWorkspace() {
       return;
     }
     if (
-      dishbeeRuntime?.connectionId &&
       !confirm(
-        "Rotate the existing token? Dishbee must be updated immediately to restore delivery.",
+        dishbeeRuntime?.connectionId
+          ? "Rotate the existing token and replace live mappings? Verify the intended premises first. Dishbee must be updated immediately to restore delivery."
+          : "Configure this live receiver only for authorised premises? Connection setup does not verify event delivery. Confirm the intended Dishbee tenant and premises first.",
       )
     ) {
       return;
@@ -308,7 +310,7 @@ function IntegrationWorkspace() {
       if (
         !latest.available ||
         latest.setupAvailable !== true ||
-        latest.runtime?.connectionId !== dishbeeRuntime?.connectionId
+        JSON.stringify(latest.runtime) !== JSON.stringify(dishbeeRuntime)
       ) {
         toast.error("Dishbee setup permission or connection changed. Review the latest status.");
         await load();
@@ -382,6 +384,11 @@ function IntegrationWorkspace() {
           {"Connect verified capture evidence and send signed operational events."}
         </p>
       </div>
+      <PartnerPilotReview
+        locations={locations}
+        available={!dishbeeUnavailable}
+        runtime={dishbeeRuntime}
+      />
       <section className="surface overflow-hidden">
         <div className="border-b border-border bg-secondary/30 p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">

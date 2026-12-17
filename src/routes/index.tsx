@@ -33,6 +33,7 @@ import { PUBLIC_CONFIG, TRADING_STATEMENT } from "@/lib/public-config";
 import { openCookieSettings } from "@/lib/cookie-consent";
 import { ProductTourDialog } from "@/components/marketing/ProductTourDialog";
 import { IndustryGallery } from "@/components/marketing/IndustryVisuals";
+import { SolutionDirectory } from "@/components/marketing/SolutionDirectory";
 import heroKitchen from "@/assets/promo-hero-kitchen.jpg";
 import shotToday from "@/assets/screenshot-today.jpg";
 import shotTemperature from "@/assets/screenshot-temperature.jpg";
@@ -624,8 +625,9 @@ function PromoHome() {
                 Safer kitchens. Simpler food safety.
               </h1>
               <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/75 sm:mt-5 sm:text-base md:text-lg">
-                Complete daily checks, manage HACCP and allergens, and prepare inspection evidence
-                from one connected workspace. Built for teams working across UK food premises.
+                Manage daily checks, HACCP, allergens, equipment, supplier records and inspection
+                evidence from one connected workspace. Built for teams working across UK food
+                premises.
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Link to="/contact" className="btn-red w-full sm:w-auto">
@@ -998,6 +1000,7 @@ function PromoHome() {
             </div>
           </div>
         </section>
+        <SolutionDirectory />
       </main>
 
       <footer className="bg-black text-white/60">

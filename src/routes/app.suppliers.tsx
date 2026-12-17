@@ -1,3 +1,4 @@
+import { GovernedReviewCard } from "@/components/GovernedReviewCard";
 import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
 import { SupplierDocumentReview } from "@/components/SupplierDocumentReview";
 import { createFileRoute } from "@tanstack/react-router";
@@ -174,6 +175,7 @@ function SupplierWorkspace() {
         )}
       </div>
 
+      <GovernedReviewCard entry="suppliers" />
       {err && (
         <p role="alert" className="surface p-4 text-sm text-destructive">
           {err}
