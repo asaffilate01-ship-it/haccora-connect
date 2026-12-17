@@ -9,6 +9,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import { StockMovementReview } from "@/components/StockMovementReview";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 import { useFocusedEvidence } from "@/lib/use-focused-evidence";
@@ -67,6 +68,7 @@ function StockView({
   const [filter, setFilter] = useState<Filter>("attention");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
+  const [movementItem, setMovementItem] = useState<string | null>(null);
   const load = useCallback(
     async (isCurrent: () => boolean) => {
       const rows: StockRow[] = [];
@@ -248,6 +250,24 @@ function StockView({
                       ? ` · Short by ${shortfall} ${row.unit}`
                       : ""}
                   </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: movementItem === row.id }}
+                    onPress={() => setMovementItem(movementItem === row.id ? null : row.id)}
+                    style={styles.button}
+                  >
+                    <Text style={styles.buttonText}>
+                      {movementItem === row.id ? "Close movement review" : "Review movements"}
+                    </Text>
+                  </Pressable>
+                  {movementItem === row.id && (
+                    <StockMovementReview
+                      key={row.id}
+                      organizationId={organizationId}
+                      locationId={locationId}
+                      itemId={row.id}
+                    />
+                  )}
                   {row.par === 0 && (
                     <Text style={styles.detail}>Ask your manager to review the par target.</Text>
                   )}
@@ -276,8 +296,8 @@ function StockView({
         </>
       )}
       <Text style={styles.detail}>
-        This screen requires an online read. Use the web stock workspace for reviewed adjustments,
-        movements and receipt posting.
+        This screen requires an online read. Use the web stock workspace for reviewed adjustments
+        and receipt posting.
       </Text>
     </ScrollView>
   );

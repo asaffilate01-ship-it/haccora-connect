@@ -21,6 +21,7 @@ import {
   X,
   Tag,
   Trash2,
+  Truck,
   Users,
   type LucideIcon,
 } from "lucide-react-native";
@@ -53,6 +54,7 @@ const groups: readonly Group[] = [
     "Inventory",
     [
       ["Stock & replenishment", "/stock", ALL_TENANT_ROLES, Boxes],
+      ["Supplier review", "/suppliers", ["owner", "manager"], Truck],
       ["Waste records", "/waste", ALL_TENANT_ROLES, Trash2],
     ],
   ],

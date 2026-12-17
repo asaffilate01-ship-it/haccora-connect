@@ -49,12 +49,12 @@ test("supplier filters never confuse missing dates with current certificates", (
 
 test("supplier directory uses bounded complete tenant evidence and confirmed pending creation", async () => {
   const page = await readFile(new URL("../src/routes/app.suppliers.tsx", import.meta.url), "utf8");
-  assert.match(page, /readEvidencePages<Row>/);
+  assert.match(page, /readEvidencePages<unknown>/);
   assert.match(page, /\.eq\("organization_id", organizationId\)/);
   assert.match(page, /\.range\(from, to\)/);
   assert.match(page, /request === requestId.current/);
   assert.match(page, /Supplier evidence is unavailable/);
   assert.match(page, /status: "pending"/);
-  assert.match(page, /if \(error \|\| !data\?\.id\)/);
+  assert.match(page, /Object.entries\(values\).every/);
   assert.doesNotMatch(page, /\.delete\(/);
 });

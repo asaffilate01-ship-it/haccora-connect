@@ -5,6 +5,7 @@ const workspaceAliases: Readonly<Record<string, string>> = {
   "/incidents": "food safety problem accident near miss report",
   "/scan-asset": "equipment qr code calibration maintenance asset history",
   "/goods-in": "delivery receiving goods in supplier acceptance",
+  "/suppliers": "supplier certification certificate expiry specifications purchasing food safety",
   "/control-centre": "exception nonconformance corrective action follow up",
   "/documents": "evidence files certificates photographs reports",
   "/logs": "audit log history accountability",

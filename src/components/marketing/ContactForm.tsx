@@ -4,19 +4,24 @@ import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { isSupabaseConfigured } from "@/integrations/supabase/config";
 import { PUBLIC_CONFIG } from "@/lib/public-config";
+import { enquiryDetails } from "@/lib/solution-catalog";
 import { trainingRequestPrefix, type TrainingAccessRequest } from "@/lib/training-access-request";
 
 export function ContactCard({
   initialFranchiseSites,
   initialAccess,
+  initialInterest,
 }: {
   initialFranchiseSites?: number;
   initialAccess?: TrainingAccessRequest;
+  initialInterest?: string;
 } = {}) {
   const { t, lang } = useI18n();
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [error, setError] = useState("");
-  const messagePrefix = trainingRequestPrefix(initialAccess);
+  const interest =
+    !initialAccess && !initialFranchiseSites ? enquiryDetails(initialInterest) : null;
+  const messagePrefix = trainingRequestPrefix(initialAccess) + (interest?.prefix ?? "");
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -68,6 +73,12 @@ export function ContactCard({
             : "Request interactive demo access"
           : (t("contact.title") ?? "Get More Information")}
       </h3>
+      {interest && (
+        <p className="mt-3 text-sm text-black/75 text-center">
+          Enquiring about: <strong>{interest.label}</strong>. This topic is included with your
+          submitted message.
+        </p>
+      )}
       <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
         <input
           name="firstName"
@@ -104,7 +115,9 @@ export function ContactCard({
             name="enquiryType"
             aria-label="How can we help?"
             required
-            defaultValue={initialAccess ? "demo" : initialFranchiseSites ? "sales" : ""}
+            defaultValue={
+              initialAccess ? "demo" : initialFranchiseSites ? "sales" : (interest?.type ?? "")
+            }
             disabled={Boolean(initialAccess)}
             className="fld"
           >
@@ -176,10 +189,11 @@ export function ContactCard({
           className="hidden"
         />
       </div>
-      {initialAccess && (
+      {(initialAccess || interest) && (
         <p className="mt-4 text-xs text-black/70">
           Do not include passwords, access codes, customer records or sensitive information. Our
-          team reviews each request and provides approved access separately.
+          team reviews each request separately; submission does not activate a connection or grant
+          access.
         </p>
       )}
       <label className="mt-4 flex items-start gap-2 text-[11px] text-black/60">

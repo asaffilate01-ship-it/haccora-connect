@@ -247,3 +247,33 @@ export function getSolution(slug: string): Solution | undefined {
 export function worksheetCsv(solution: Solution): string {
   return solution.fields.map((field) => '"' + field.replaceAll('"', '""') + '"').join(",") + "\r\n";
 }
+
+export function enquiryContext(value: unknown): string | undefined {
+  if (value === "supplier-partner" || value === "integration-partner") return value;
+  return typeof value === "string" && getSolution(value) ? value : undefined;
+}
+
+export function enquiryDetails(value: unknown) {
+  const key = enquiryContext(value);
+  if (key === "supplier-partner")
+    return {
+      label: "Supplier partnership",
+      type: "partnership" as const,
+      prefix: "Enquiry focus: supplier partnership and evidence exchange.\n\n",
+    };
+  if (key === "integration-partner")
+    return {
+      label: "Integration partnership",
+      type: "partnership" as const,
+      prefix: "Enquiry focus: integration and partner pilot.\n\n",
+    };
+  const solution = key && getSolution(key);
+  return solution
+    ? {
+        label: solution.title,
+        type:
+          solution.slug === "dishbee-integration" ? ("partnership" as const) : ("demo" as const),
+        prefix: "Enquiry focus: " + solution.title + ".\n\n",
+      }
+    : null;
+}
