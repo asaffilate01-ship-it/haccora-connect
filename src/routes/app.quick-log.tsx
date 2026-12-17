@@ -8,6 +8,7 @@ import {
   Sparkles,
   Thermometer,
   Truck,
+  Trash2,
   CalendarDays,
   PackageX,
   Wheat,
@@ -62,6 +63,13 @@ const QUICK_ACTIONS: QuickAction[] = [
     icon: Sparkles,
   },
   {
+    title: "Waste",
+    body: "Record quantity, reason and known cost",
+    to: "/app/waste",
+    nav: "waste",
+    icon: Trash2,
+  },
+  {
     title: "Daily diary",
     body: "Record problems and corrective action",
     to: "/app/diary",
@@ -111,6 +119,18 @@ function QuickLog() {
   const { user } = useAuth();
   const [query, setQuery] = useState("");
   if (!user) return null;
+  if (
+    user.role === "inspector" ||
+    user.serviceStatus !== "active" ||
+    !user.organizationId ||
+    !user.locationId
+  ) {
+    return (
+      <p className="p-5 text-sm">
+        An active authorised premises is required to record new evidence.
+      </p>
+    );
+  }
   const visible = QUICK_ACTIONS.filter(
     (item) =>
       canAccess(user.role, item.nav, user.inspectorScopes) &&

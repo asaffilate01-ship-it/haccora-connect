@@ -97,6 +97,7 @@ import { Route as LegalCookiesRouteImport } from './routes/legal.cookies'
 import { Route as LegalDataProcessingRouteImport } from './routes/legal.data-processing'
 import { Route as LegalPrivacyRouteImport } from './routes/legal.privacy'
 import { Route as LegalTermsRouteImport } from './routes/legal.terms'
+import { Route as SolutionsSlugRouteImport } from './routes/solutions.$slug'
 import { Route as ApiIntegrationsDishbeeRouteImport } from './routes/api/integrations/dishbee'
 import { Route as ApiPublicMalwareScanRouteImport } from './routes/api/public/malware-scan'
 import { Route as AppAssetsAssetIdRouteImport } from './routes/app.assets.$assetId'
@@ -548,6 +549,11 @@ const LegalTermsRoute = LegalTermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => LegalRoute,
 } as any)
+const SolutionsSlugRoute = SolutionsSlugRouteImport.update({
+  id: '/solutions/$slug',
+  path: '/solutions/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiIntegrationsDishbeeRoute = ApiIntegrationsDishbeeRouteImport.update({
   id: '/api/integrations/dishbee',
   path: '/api/integrations/dishbee',
@@ -662,6 +668,7 @@ export interface FileRoutesByFullPath {
   '/legal/data-processing': typeof LegalDataProcessingRoute
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/terms': typeof LegalTermsRoute
+  '/solutions/$slug': typeof SolutionsSlugRoute
   '/app/': typeof AppIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/api/integrations/dishbee': typeof ApiIntegrationsDishbeeRoute
@@ -755,6 +762,7 @@ export interface FileRoutesByTo {
   '/legal/data-processing': typeof LegalDataProcessingRoute
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/terms': typeof LegalTermsRoute
+  '/solutions/$slug': typeof SolutionsSlugRoute
   '/app': typeof AppIndexRoute
   '/blog': typeof BlogIndexRoute
   '/api/integrations/dishbee': typeof ApiIntegrationsDishbeeRoute
@@ -851,6 +859,7 @@ export interface FileRoutesById {
   '/legal/data-processing': typeof LegalDataProcessingRoute
   '/legal/privacy': typeof LegalPrivacyRoute
   '/legal/terms': typeof LegalTermsRoute
+  '/solutions/$slug': typeof SolutionsSlugRoute
   '/app/': typeof AppIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/api/integrations/dishbee': typeof ApiIntegrationsDishbeeRoute
@@ -948,6 +957,7 @@ export interface FileRouteTypes {
     | '/legal/data-processing'
     | '/legal/privacy'
     | '/legal/terms'
+    | '/solutions/$slug'
     | '/app/'
     | '/blog/'
     | '/api/integrations/dishbee'
@@ -1041,6 +1051,7 @@ export interface FileRouteTypes {
     | '/legal/data-processing'
     | '/legal/privacy'
     | '/legal/terms'
+    | '/solutions/$slug'
     | '/app'
     | '/blog'
     | '/api/integrations/dishbee'
@@ -1136,6 +1147,7 @@ export interface FileRouteTypes {
     | '/legal/data-processing'
     | '/legal/privacy'
     | '/legal/terms'
+    | '/solutions/$slug'
     | '/app/'
     | '/blog/'
     | '/api/integrations/dishbee'
@@ -1171,6 +1183,7 @@ export interface RootRouteChildren {
   IndustriesPubsAndBarsRoute: typeof IndustriesPubsAndBarsRoute
   IndustriesRestaurantsAndCafesRoute: typeof IndustriesRestaurantsAndCafesRoute
   IndustriesTakeawaysAndFastFoodRoute: typeof IndustriesTakeawaysAndFastFoodRoute
+  SolutionsSlugRoute: typeof SolutionsSlugRoute
   ApiIntegrationsDishbeeRoute: typeof ApiIntegrationsDishbeeRoute
   ApiPublicMalwareScanRoute: typeof ApiPublicMalwareScanRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
@@ -1794,6 +1807,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LegalTermsRouteImport
       parentRoute: typeof LegalRoute
     }
+    '/solutions/$slug': {
+      id: '/solutions/$slug'
+      path: '/solutions/$slug'
+      fullPath: '/solutions/$slug'
+      preLoaderRoute: typeof SolutionsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/integrations/dishbee': {
       id: '/api/integrations/dishbee'
       path: '/api/integrations/dishbee'
@@ -2022,6 +2042,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndustriesPubsAndBarsRoute: IndustriesPubsAndBarsRoute,
   IndustriesRestaurantsAndCafesRoute: IndustriesRestaurantsAndCafesRoute,
   IndustriesTakeawaysAndFastFoodRoute: IndustriesTakeawaysAndFastFoodRoute,
+  SolutionsSlugRoute: SolutionsSlugRoute,
   ApiIntegrationsDishbeeRoute: ApiIntegrationsDishbeeRoute,
   ApiPublicMalwareScanRoute: ApiPublicMalwareScanRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,

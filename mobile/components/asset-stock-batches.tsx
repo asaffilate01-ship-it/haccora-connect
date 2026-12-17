@@ -1,5 +1,7 @@
 import * as Crypto from "expo-crypto";
 import { useState } from "react";
+import { orderBatchReview, batchExpiryLabel, type BatchFilter } from "@/lib/batch-review";
+import { operationalDate } from "@/lib/operational-day";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import {
   emptyStockBatch,
@@ -25,6 +27,11 @@ export function AssetStockBatches({
   const [pending, setPending] = useState<StockBatchPayload | null>(null);
   const [error, setError] = useState("");
   const [limit, setLimit] = useState(25);
+  const [filter, setFilter] = useState<BatchFilter>("assigned");
+  const [query, setQuery] = useState("");
+  const visible = orderBatchReview(review.data?.rows ?? [], filter, query);
+  const today = operationalDate(new Date(), "Europe/London");
+  const horizon = operationalDate(new Date(), "Europe/London", 7);
   const choices = workspace.links.filter(
     (row) => row.kind === "expected" && row.active && row.unit,
   );
@@ -67,10 +74,43 @@ export function AssetStockBatches({
       ) : null}
       {review.data && (
         <>
-          {review.data.rows.length === 0 && (
-            <Text style={styles.detail}>No product-linked batches recorded.</Text>
+          <TextInput
+            accessibilityLabel="Find product or lot"
+            placeholder="Find product or lot"
+            style={styles.input}
+            value={query}
+            onChangeText={(value) => {
+              setQuery(value);
+              setLimit(25);
+            }}
+          />
+          {(["assigned", "historical", "all"] as const).map((value) => (
+            <Pressable
+              key={value}
+              accessibilityRole="button"
+              accessibilityState={{ selected: filter === value }}
+              style={[styles.button, filter === value && styles.selected]}
+              onPress={() => {
+                setFilter(value);
+                setLimit(25);
+              }}
+            >
+              <Text style={styles.title}>
+                {value === "assigned"
+                  ? "Assigned"
+                  : value === "historical"
+                    ? "Historical"
+                    : "All associations"}
+              </Text>
+            </Pressable>
+          ))}
+          <Text accessibilityLiveRegion="polite" style={styles.detail}>
+            {visible.length} matching records · earliest recorded date first
+          </Text>
+          {visible.length === 0 && (
+            <Text style={styles.detail}>No matching product-linked batches.</Text>
           )}
-          {review.data.rows.slice(0, limit).map((row) => (
+          {visible.slice(0, limit).map((row) => (
             <View key={row.id} style={styles.record}>
               <Text style={styles.title}>
                 {row.product_name} · {row.batch_code}
@@ -78,6 +118,7 @@ export function AssetStockBatches({
               <Text style={styles.detail}>
                 {row.quantity} {row.unit_snapshot} · Expiry {row.expires_on}
               </Text>
+              <Text style={styles.title}>{batchExpiryLabel(row, today, horizon)}</Text>
               <Text style={styles.detail}>
                 {row.linked
                   ? "Assigned placement"
@@ -86,14 +127,14 @@ export function AssetStockBatches({
               </Text>
             </View>
           ))}
-          {review.data.rows.length > limit && (
+          {visible.length > limit && (
             <Pressable
               accessibilityRole="button"
               style={styles.button}
               onPress={() => setLimit((value) => value + 25)}
             >
               <Text style={styles.title}>
-                Show more ({Math.min(limit, review.data.rows.length)}/{review.data.rows.length})
+                Show more ({Math.min(limit, visible.length)}/{visible.length})
               </Text>
             </Pressable>
           )}

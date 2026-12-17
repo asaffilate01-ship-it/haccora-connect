@@ -1,0 +1,108 @@
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { MarketingShell } from "@/components/MarketingShell";
+import { getSolution, SOLUTIONS, worksheetCsv } from "@/lib/solution-catalog";
+import { ArrowRight, Download } from "lucide-react";
+
+export const Route = createFileRoute("/solutions/$slug")({
+  loader: ({ params }) => {
+    const solution = getSolution(params.slug);
+    if (!solution) throw notFound();
+    return solution;
+  },
+  head: ({ loaderData }) => {
+    if (!loaderData) return {};
+    const title = `${loaderData.title} UK | Haccora`;
+    const url = `https://haccora.co.uk/solutions/${loaderData.slug}`;
+    return {
+      meta: [
+        { title },
+        { name: "description", content: loaderData.description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: loaderData.description },
+        { property: "og:url", content: url },
+      ],
+      links: [{ rel: "canonical", href: url }],
+    };
+  },
+  component: SolutionPage,
+});
+
+function SolutionPage() {
+  const solution = Route.useLoaderData();
+  return (
+    <MarketingShell>
+      <section className="border-b border-black/10 bg-[#f7f7f8]">
+        <div className="mx-auto max-w-5xl px-4 py-14 md:px-8 md:py-20">
+          <p className="text-sm font-semibold text-muted-foreground">{solution.audience}</p>
+          <h1 className="mt-3 display-black text-4xl md:text-6xl">{solution.title}</h1>
+          <p className="mt-5 max-w-3xl text-lg text-black/70">{solution.description}</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link to="/contact" className="btn-red min-h-12">
+              Discuss your premises <ArrowRight size={16} />
+            </Link>
+            <Link to="/features" className="btn-secondary min-h-12">
+              Explore features
+            </Link>
+          </div>
+        </div>
+      </section>
+      <section className="mx-auto max-w-5xl px-4 py-10 md:px-8">
+        <div className="grid gap-8 md:grid-cols-2">
+          <div>
+            <h2 className="display-black text-2xl">Plan your workflow</h2>
+            <ol className="mt-4 list-decimal space-y-3 pl-5 leading-relaxed">
+              {solution.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+          </div>
+          <article className="rounded-2xl border border-black/10 p-5">
+            <h2 className="display-black text-2xl">Blank review worksheet</h2>
+            <p className="mt-2 text-sm text-black/70">
+              Download the editable CSV template. No registration, credentials or business data are
+              required.
+            </p>
+            <ul className="mt-4 list-disc space-y-1 pl-5 text-sm">
+              {solution.fields.map((field) => (
+                <li key={field}>{field}</li>
+              ))}
+            </ul>
+            <a
+              className="btn-secondary mt-5 inline-flex min-h-12 items-center gap-2"
+              href={`data:text/csv;charset=utf-8,${encodeURIComponent(worksheetCsv(solution))}`}
+              download={`haccora-${solution.slug}-worksheet.csv`}
+            >
+              <Download size={17} /> Download CSV
+            </a>
+          </article>
+        </div>
+        <p className="mt-6 rounded-xl border border-black/10 bg-[#f7f7f8] p-4 text-sm">
+          {solution.caveat} For official guidance, consult the{" "}
+          <a className="underline" href="https://www.food.gov.uk/">
+            Food Standards Agency
+          </a>{" "}
+          or{" "}
+          <a className="underline" href="https://www.foodstandards.gov.scot/">
+            Food Standards Scotland
+          </a>{" "}
+          as appropriate.
+        </p>
+      </section>
+      <section className="mx-auto max-w-5xl px-4 pb-12 md:px-8">
+        <h2 className="display-black text-2xl">Related operational guides</h2>
+        <div className="mt-4 grid gap-2 sm:grid-cols-2 md:grid-cols-3">
+          {SOLUTIONS.filter((item) => item.slug !== solution.slug).map((item) => (
+            <Link
+              key={item.slug}
+              to="/solutions/$slug"
+              params={{ slug: item.slug }}
+              className="rounded-lg border p-3 text-sm font-semibold hover:bg-secondary"
+            >
+              {item.title}
+            </Link>
+          ))}
+        </div>
+      </section>
+    </MarketingShell>
+  );
+}

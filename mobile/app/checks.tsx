@@ -1,18 +1,50 @@
 import { useRef, useState } from "react";
 import { Redirect } from "expo-router";
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { enqueue } from "@/lib/offline-queue";
 import { useSession } from "@/lib/session";
+import { PendingChecks } from "@/components/PendingChecks";
+import { CHECK_KINDS, parseCheckDraft } from "@/lib/check-evidence";
 
 export default function Checks() {
+  const workspace = useSession();
+  const { session, workspaceReady, organizationId, locationId, role, loading, serviceStatus } =
+    workspace;
+  if (loading) return null;
+  if (!session) return <Redirect href="/login" />;
+  if (!workspaceReady) return <Redirect href="/onboarding" />;
+  if (role === "inspector") return <Redirect href="/inspection-readiness" />;
+  if (serviceStatus !== "active") return <Redirect href="/account-status" />;
+  if (!organizationId || !locationId)
+    return <Text style={styles.page}>Select a premises before recording checks.</Text>;
+  return <SiteChecks key={`${session.user.id}:${organizationId}:${locationId}:${role}`} />;
+}
+
+export function SiteChecks() {
   const [title, setTitle] = useState("");
+  const [kind, setKind] = useState<string>("daily");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const { session, workspaceReady, organizationId, locationId, role, loading } = useSession();
+  const { session, workspaceReady, organizationId, locationId, role, serviceStatus } = useSession();
   const pending = useRef(false);
   const save = async () => {
     if (pending.current || role === "inspector") return;
-    if (!session || !workspaceReady || !organizationId || !title.trim()) return;
+    if (
+      !session ||
+      !workspaceReady ||
+      !organizationId ||
+      !locationId ||
+      serviceStatus !== "active" ||
+      !title.trim()
+    )
+      return;
+    let draft;
+    try {
+      draft = parseCheckDraft(title, kind, note);
+    } catch {
+      Alert.alert("Check details invalid", "Enter a title, category and optional note.");
+      return;
+    }
     pending.current = true;
     setBusy(true);
     try {
@@ -20,9 +52,7 @@ export default function Checks() {
         user_id: session.user.id,
         organization_id: organizationId,
         location_id: locationId,
-        kind: "daily",
-        title: title.trim(),
-        note: note.trim() || null,
+        ...draft,
         status: "completed",
         completed_at: new Date().toISOString(),
       });
@@ -42,12 +72,31 @@ export default function Checks() {
       setBusy(false);
     }
   };
-  if (loading) return null;
-  if (!session) return <Redirect href="/login" />;
-  if (!workspaceReady) return <Redirect href="/onboarding" />;
-  if (role === "inspector") return <Redirect href="/inspection-readiness" />;
   return (
-    <View style={styles.page}>
+    <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      {session && organizationId && locationId && (
+        <PendingChecks
+          organizationId={organizationId}
+          locationId={locationId}
+          actor={session.user.id}
+          active={serviceStatus === "active" && role !== "inspector"}
+        />
+      )}
+      <Text style={styles.label}>NEW COMPLETED CHECK · CATEGORY</Text>
+      <View style={styles.categories}>
+        {CHECK_KINDS.map((value) => (
+          <Pressable
+            key={value}
+            accessibilityRole="button"
+            accessibilityState={{ selected: kind === value, disabled: busy }}
+            disabled={busy}
+            onPress={() => setKind(value)}
+            style={[styles.category, kind === value && styles.selected]}
+          >
+            <Text style={kind === value ? styles.buttonText : styles.categoryText}>{value}</Text>
+          </Pressable>
+        ))}
+      </View>
       <Text style={styles.label}>CHECK</Text>
       <TextInput
         editable={!busy}
@@ -78,11 +127,22 @@ export default function Checks() {
       >
         <Text style={styles.buttonText}>{busy ? "Saving…" : "Complete check"}</Text>
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
 const styles = StyleSheet.create({
-  page: { flex: 1, padding: 20, gap: 10 },
+  page: { flexGrow: 1, padding: 20, gap: 10 },
+  categories: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  category: {
+    minHeight: 48,
+    paddingHorizontal: 14,
+    justifyContent: "center",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#aaa",
+  },
+  selected: { backgroundColor: "#bd2b1b", borderColor: "#bd2b1b" },
+  categoryText: { color: "#333", fontWeight: "700" },
   label: { marginTop: 10, fontSize: 11, color: "#666", fontWeight: "800", letterSpacing: 1.5 },
   input: {
     backgroundColor: "#fff",

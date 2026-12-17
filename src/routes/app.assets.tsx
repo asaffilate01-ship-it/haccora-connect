@@ -1,3 +1,4 @@
+import { GovernedReviewCard } from "@/components/GovernedReviewCard";
 import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -176,6 +177,7 @@ function AssetsPage() {
           )}
         </div>
       </header>
+      <GovernedReviewCard entry="assets" />
 
       <section className="no-print grid grid-cols-3 gap-3">
         <Kpi

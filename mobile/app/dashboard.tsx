@@ -245,7 +245,7 @@ function SiteDashboard({ organizationId, locationId, userId }: SiteScope) {
 
   const progress = useMemo(() => {
     const total = today.done + today.open;
-    return total ? Math.round((today.done / total) * 100) : 0;
+    return total ? Math.round((today.done / total) * 100) : null;
   }, [today.done, today.open]);
 
   const firstName = displayName?.trim().split(/\s+/)[0] || "team";
@@ -255,17 +255,17 @@ function SiteDashboard({ organizationId, locationId, userId }: SiteScope) {
     day: "numeric",
     month: "long",
   });
-  const priority = today.open
+  const priority = today.actions
     ? {
-        title: `${today.open} daily check${today.open === 1 ? "" : "s"} to complete`,
-        body: "Finish the due routine and add corrective action for anything unsafe.",
-        route: "/checks",
+        title: `${today.actions} corrective action${today.actions === 1 ? "" : "s"} to review`,
+        body: "Review the exception and leave a clear, attributable record.",
+        route: "/actions",
       }
-    : today.actions
+    : today.open
       ? {
-          title: `${today.actions} corrective action${today.actions === 1 ? "" : "s"} to review`,
-          body: "Resolve the exception and leave a clear, attributable record.",
-          route: "/actions",
+          title: `${today.open} open check${today.open === 1 ? "" : "s"} to review`,
+          body: "Review pending evidence before recording another check.",
+          route: "/checks",
         }
       : {
           title: "Log the next temperature reading",
@@ -437,7 +437,7 @@ function SiteDashboard({ organizationId, locationId, userId }: SiteScope) {
             </View>
           </View>
           <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: `${progress}%` }]} />
+            <View style={[styles.progressFill, { width: `${progress ?? 0}%` }]} />
           </View>
           <Text style={styles.progressMeta}>Checks created today · Europe/London</Text>
           <Text style={styles.progressMeta}>

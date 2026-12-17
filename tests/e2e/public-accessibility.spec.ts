@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 const publicRoutes = [
   "/",
   "/home",
+  "/solutions/supplier-traceability",
   "/login",
   "/legal/privacy",
   "/legal/terms",
@@ -188,4 +189,19 @@ test("sector visuals load locally and lead to private demo requests", async ({ p
   await expect(
     page.getByRole("heading", { name: /Request private training access/ }),
   ).toBeVisible();
+});
+
+test("solution guides expose canonical metadata and a real blank CSV", async ({ page }) => {
+  await page.goto("/solutions/temperature-logs");
+  await expect(page.getByRole("heading", { name: "Digital temperature records" })).toBeVisible();
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    "href",
+    "https://haccora.co.uk/solutions/temperature-logs",
+  );
+  const worksheet = page.getByRole("link", { name: "Download CSV" });
+  await expect(worksheet).toHaveAttribute("download", "haccora-temperature-logs-worksheet.csv");
+  const href = await worksheet.getAttribute("href");
+  expect(decodeURIComponent(href ?? "")).toContain('"Actual reading","Unit"');
+  const sitemap = await page.request.get("/sitemap.xml");
+  expect(await sitemap.text()).toContain("https://haccora.co.uk/solutions/temperature-logs");
 });

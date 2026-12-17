@@ -36,12 +36,24 @@ const actions: Action[] = [
 ];
 
 export default function QuickLog() {
-  const { actionPermissions, loading, role, session, workspaceReady } = useSession();
+  const {
+    actionPermissions,
+    loading,
+    role,
+    session,
+    workspaceReady,
+    serviceStatus,
+    organizationId,
+    locationId,
+  } = useSession();
   const [query, setQuery] = useState("");
   if (loading) return null;
   if (!session) return <Redirect href="/login" />;
   if (!workspaceReady) return <Redirect href="/onboarding" />;
   if (role === "inspector") return <Redirect href="/inspection-readiness" />;
+  if (serviceStatus !== "active") return <Redirect href="/account-status" />;
+  if (!organizationId || !locationId)
+    return <Text style={styles.page}>Select a premises before recording evidence.</Text>;
   const visibleActions = actions.filter(
     ([, , , , permission]) => !permission || actionPermissions.includes(permission),
   );

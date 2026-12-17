@@ -1,3 +1,4 @@
+import { GovernedReviewCard } from "@/components/GovernedReviewCard";
 import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
 import { PurchaseOrderReview } from "@/components/PurchaseOrderReview";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -320,6 +321,7 @@ function SitePurchasing({
           )}
         </div>
       </div>
+      <GovernedReviewCard entry="purchasing" />
       {canReviewReceipts && (
         <Link to="/app/goodsin" className="text-sm font-semibold underline underline-offset-4">
           Goods-in register

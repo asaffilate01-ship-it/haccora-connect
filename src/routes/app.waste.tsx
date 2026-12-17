@@ -1,3 +1,4 @@
+import { GovernedReviewCard } from "@/components/GovernedReviewCard";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { canAccess, useAuth } from "@/lib/auth";
@@ -263,6 +264,7 @@ function SiteWaste({
           </button>
         </div>
       </header>
+      <GovernedReviewCard entry="waste" />
       <div className="flex flex-wrap items-center gap-3 text-sm">
         {canReviewStock && (
           <Link to="/app/stock" className="font-semibold underline underline-offset-4">

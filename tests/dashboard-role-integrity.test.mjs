@@ -91,6 +91,6 @@ test("native dashboards are role-focused and never show false all-clear data", a
   assert.match(dashboard, /dataState.*"loading".*"ready".*"error"/s);
   assert.match(dashboard, /Dashboard data is unavailable/);
   assert.match(dashboard, /No routine, alert or corrective action has been assumed clear/);
-  assert.match(dashboard, /return total \? Math\.round\(\(today\.done \/ total\) \* 100\) : 0/);
+  assert.match(dashboard, /return total \? Math\.round\(\(today\.done \/ total\) \* 100\) : null/);
   assert.match(dashboard, /const quickTools = QUICK_TOOLS\.filter/);
 });

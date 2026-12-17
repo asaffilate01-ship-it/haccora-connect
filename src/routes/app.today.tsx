@@ -18,6 +18,7 @@ export const Route = createFileRoute("/app/today")({ component: Today });
 type ShiftCounts = {
   checksDone: number;
   checksOpen: number;
+  olderOpen: number;
   temperatures: number;
   exceptions: number;
   actionsOpen: number;
@@ -27,6 +28,7 @@ type ShiftCounts = {
 const emptyCounts: ShiftCounts = {
   checksDone: 0,
   checksOpen: 0,
+  olderOpen: 0,
   temperatures: 0,
   exceptions: 0,
   actionsOpen: 0,
@@ -81,6 +83,13 @@ function SiteToday({ organizationId, locationId }: { organizationId: string; loc
           .gte("created_at", period.start)
           .lt("created_at", period.end),
         supabase
+          .from("checks")
+          .select("id", count)
+          .eq("organization_id", organizationId)
+          .eq("location_id", locationId)
+          .eq("status", "pending")
+          .lt("created_at", period.start),
+        supabase
           .from("temperature_logs")
           .select("id", count)
           .eq("organization_id", organizationId)
@@ -112,11 +121,19 @@ function SiteToday({ organizationId, locationId }: { organizationId: string; loc
       if (results.some((result) => result.error || result.count === null)) {
         throw new Error("Incomplete shift evidence");
       }
-      const [checksDone, checksOpen, temperatures, exceptions, actionsOpen, incidentsOpen] =
-        results;
+      const [
+        checksDone,
+        checksOpen,
+        olderOpen,
+        temperatures,
+        exceptions,
+        actionsOpen,
+        incidentsOpen,
+      ] = results;
       setCounts({
         checksDone: checksDone.count ?? 0,
         checksOpen: checksOpen.count ?? 0,
+        olderOpen: olderOpen.count ?? 0,
         temperatures: temperatures.count ?? 0,
         exceptions: exceptions.count ?? 0,
         actionsOpen: actionsOpen.count ?? 0,
@@ -152,7 +169,8 @@ function SiteToday({ organizationId, locationId }: { organizationId: string; loc
     };
   }, []);
 
-  const needsAttention = counts.exceptions + counts.actionsOpen + counts.incidentsOpen;
+  const needsAttention =
+    counts.exceptions + counts.actionsOpen + counts.incidentsOpen + counts.olderOpen;
   const totalChecks = counts.checksDone + counts.checksOpen;
   const completion = totalChecks ? Math.round((counts.checksDone / totalChecks) * 100) : null;
   const nextAction = counts.exceptions
@@ -161,8 +179,8 @@ function SiteToday({ organizationId, locationId }: { organizationId: string; loc
       ? { label: "Review corrective actions", to: "/app/control-centre" }
       : counts.incidentsOpen
         ? { label: "Review open incidents", to: "/app/incidents" }
-        : counts.checksOpen
-          ? { label: "Complete the next due check", to: "/app/checks" }
+        : counts.olderOpen || counts.checksOpen
+          ? { label: "Review pending checks", to: "/app/checks" }
           : { label: "Review closing routines", to: "/app/routines" };
   return (
     <div className="p-5 md:p-8 space-y-6">
@@ -242,7 +260,7 @@ function SiteToday({ organizationId, locationId }: { organizationId: string; loc
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
             {available
-              ? `${counts.checksDone} completed and ${counts.checksOpen} open, among checks created today.`
+              ? `${counts.checksDone} completed and ${counts.checksOpen} open, among checks created today. ${counts.olderOpen} older pending checks require review.`
               : "Check completion is unavailable until the evidence has loaded."}
           </p>
         </div>
@@ -304,6 +322,8 @@ function SiteToday({ organizationId, locationId }: { organizationId: string; loc
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
           <QuickLink to="/app/routines" label="Opening, service and closing" />
           <QuickLink to="/app/cleaning" label="Cleaning schedule" />
+          <QuickLink to="/app/quick-log" label="Record evidence" />
+          <QuickLink to="/app/waste" label="Log waste" />
           <QuickLink to="/app/training" label="Staff hygiene training" />
           <QuickLink to="/app/diary" label="Daily diary" />
           <QuickLink to="/app/control-centre" label="Corrective actions" />
