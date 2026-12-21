@@ -384,6 +384,23 @@ function IntegrationWorkspace() {
           {"Connect verified capture evidence and send signed operational events."}
         </p>
       </div>
+      <details className="my-4 min-w-0 rounded-xl border p-4">
+        <summary className="cursor-pointer py-2 text-sm font-semibold">
+          Staff display reminders
+        </summary>
+        <p className="my-2 max-w-prose text-sm leading-6">
+          Prepare a staff briefing without sharing temperatures, incidents or compliance records.
+          Choose the workspace and audience in Omniqora. A second reviewer must approve the notice.
+        </p>
+        <a
+          className="inline-flex min-h-11 items-center rounded-lg border px-3 py-2 text-sm font-semibold underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
+          href="https://omniqora.itechlounge.co.uk/app/connected-operations#screens/staff"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Prepare notice in Omniqora ↗
+        </a>
+      </details>
       <PartnerPilotReview
         locations={locations}
         available={!dishbeeUnavailable}
