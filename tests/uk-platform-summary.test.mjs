@@ -43,3 +43,19 @@ test("workspace roles cannot use platform summaries", () => {
   for (const role of ["owner", "manager", "chef", "staff", "inspector", "constructor", "__proto__"])
     assert.throws(() => platformSummary(role, { role, status: "active" }, sample));
 });
+
+import { inspectorDestination, evidenceScopes } from "../mobile/lib/inspector-access.ts";
+test("inspection sessions need separate live grants for equipment and documents", () => {
+  const scopes = evidenceScopes(["documents", null, 1, "documents"]);
+  assert.deepEqual(scopes, ["documents"]);
+  assert.deepEqual(evidenceScopes("equipment"), []);
+  assert.equal(inspectorDestination("/documents", scopes, null), true);
+  assert.equal(inspectorDestination("/documents", [], null), false);
+  for (const path of ["/assets", "/assets/item"]) {
+    assert.equal(inspectorDestination(path, scopes, "a"), false);
+    assert.equal(inspectorDestination(path, ["equipment"], null), false);
+    assert.equal(inspectorDestination(path, ["equipment"], "a"), true);
+  }
+  for (const path of ["/billing", "/orders", "/suppliers", "/assets-other"])
+    assert.equal(inspectorDestination(path, ["equipment", "documents"], "a"), false);
+});

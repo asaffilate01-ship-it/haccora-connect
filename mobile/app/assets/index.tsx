@@ -1,3 +1,4 @@
+import { inspectorDestination } from "@/lib/inspector-access";
 import { Redirect, router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Crypto from "expo-crypto";
@@ -27,10 +28,22 @@ type Asset = {
 };
 
 export default function Assets() {
-  const { session, loading, organizationId, locationId, role, actionPermissions, serviceStatus } =
-    useSession();
+  const {
+    inspectorScopes,
+    platformRole,
+    session,
+    loading,
+    organizationId,
+    locationId,
+    role,
+    actionPermissions,
+    serviceStatus,
+  } = useSession();
   if (loading) return null;
   if (!session) return <Redirect href="/login" />;
+  if (platformRole) return <Redirect href="/platform-access" />;
+  if (role === "inspector" && !inspectorDestination("/assets", inspectorScopes, locationId))
+    return <Redirect href="/inspection-readiness" />;
   if (!organizationId || !locationId) return <Redirect href="/onboarding" />;
   if (serviceStatus !== "active") return <Redirect href="/account-status" />;
   return (

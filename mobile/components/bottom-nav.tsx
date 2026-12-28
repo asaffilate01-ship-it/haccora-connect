@@ -1,3 +1,4 @@
+import { inspectorDestination } from "@/lib/inspector-access";
 import { router, usePathname } from "expo-router";
 import {
   Bell,
@@ -38,9 +39,18 @@ const inspectorItems: NavItem[] = [
 export function BottomNav() {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
-  const { role, loading, workspaceReady, platformRole, serviceStatus, session } = useSession();
-  if (loading || !session || platformRole || serviceStatus !== "active" || !workspaceReady)
-    return null;
+  const {
+    role,
+    inspectorScopes,
+    locationId,
+    loading,
+    workspaceReady,
+    platformRole,
+    serviceStatus,
+    session,
+  } = useSession();
+  if (loading || !workspaceReady) return null;
+  if (!session || platformRole || serviceStatus !== "active") return null;
   if (
     [
       "/",
@@ -55,7 +65,12 @@ export function BottomNav() {
   ) {
     return null;
   }
-  const items = role === "inspector" ? inspectorItems : operationsItems;
+  const items =
+    role === "inspector"
+      ? inspectorItems.filter((item) =>
+          inspectorDestination(item.path, inspectorScopes, locationId),
+        )
+      : operationsItems;
   return (
     <View
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 7) }]}

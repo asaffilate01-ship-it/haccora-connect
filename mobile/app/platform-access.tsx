@@ -117,9 +117,9 @@ function PlatformSnapshot({ actor, role }: { actor: string; role: string }) {
         <Text style={styles.secondaryText}>Refresh totals</Text>
       </Pressable>
       <Text style={styles.body}>
-        Use the secure web console for account changes and audit details. Tenant food-safety
-        evidence remains isolated by RLS.
+        Use the secure web console for account changes and audit details.
       </Text>
+      <Text style={styles.body}>Tenant food-safety evidence remains isolated by RLS.</Text>
       <Pressable
         accessibilityRole="link"
         onPress={() => void openConsole("/platform")}

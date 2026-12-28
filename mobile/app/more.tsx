@@ -1,3 +1,4 @@
+import { inspectorDestination } from "@/lib/inspector-access";
 import { mayOrder } from "@/lib/order-builder";
 import { Redirect, router } from "expo-router";
 import { useRef, useState } from "react";
@@ -97,6 +98,7 @@ export default function More() {
   const { organizationName, locationName } = workspace;
   if (loading) return null;
   if (!session) return <Redirect href="/login" />;
+  if (workspace.platformRole) return <Redirect href="/platform-access" />;
   if (!workspaceReady) return <Redirect href="/onboarding" />;
   if (serviceStatus !== "active") return <Redirect href="/account-status" />;
 
@@ -157,6 +159,11 @@ export default function More() {
           name,
           items.filter(([label, route, roles]) => {
             if (!role || !roles.includes(role)) return false;
+            if (
+              role === "inspector" &&
+              !inspectorDestination(route, workspace.inspectorScopes, workspace.locationId)
+            )
+              return false;
             if (
               (route === "/purchasing" || route === "/orders") &&
               !mayOrder(role, workspace.actionPermissions)
