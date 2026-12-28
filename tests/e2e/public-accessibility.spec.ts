@@ -52,7 +52,7 @@ test("sign-in form is keyboard reachable and exposes named controls", async ({ p
 
 test("marketing FAQs disclose complete answers and client navigation works", async ({ page }) => {
   await page.goto("/");
-  const disclosures = page.locator("details");
+  const disclosures = page.locator("#faqs details");
   await expect(disclosures).toHaveCount(12);
   await disclosures.first().locator("summary").click();
   await expect(disclosures.first()).toContainText(/not approved or endorsed/i);
@@ -273,4 +273,6 @@ test("guest opens a shift, escalates, changes roles and resets without sign-in",
   await expect(panel.getByRole("heading", { name: "Handover complete" })).toBeVisible();
   await panel.getByRole("button", { name: "Reset practice" }).click();
   await expect(panel.getByText("0 of 6 complete")).toBeVisible();
+  await panel.getByText("Review shift handover", { exact: true }).click();
+  await expect(panel.getByText(/Opening pending.*Fridge check pending/)).toBeVisible();
 });

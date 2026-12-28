@@ -167,6 +167,21 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
           );
         }
       }
+      const selectedPrice = data.priceId;
+      const confirmScope = async () => {
+        const scope = await requireBillingOwner(context);
+        if (
+          scope.organizationId !== organizationId ||
+          scope.serviceStatus !== "active" ||
+          scope.subscription.provider_subscription_id ||
+          (scope.subscription.provider_customer_id &&
+            scope.subscription.provider_customer_id !== customerId) ||
+          !approvedCheckoutPrice(scope.subscription, selectedPrice)
+        )
+          throw new BillingReviewRequired(
+            "Your billing account changed. Refresh and review the current plan.",
+          );
+      };
       await checkSubscriptions();
       const latest = await stripe.checkout.sessions.list({ customer: customerId, limit: 1 });
       let predecessor = latest.data[0]?.id;
@@ -196,6 +211,8 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
           BILLING_PRICES[oldKey].plan !== pending.metadata?.haccora_plan
         )
           throw new BillingReviewRequired("Existing checkout items need review.");
+        await confirmScope();
+        await checkSubscriptions();
         if (decision === "resume" && line.price?.id === stripePrice!.id && pending.client_secret)
           return { clientSecret: pending.client_secret };
         try {
@@ -214,18 +231,7 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
         }
         predecessor = pending.id;
       }
-      const scope = await requireBillingOwner(context);
-      if (
-        scope.organizationId !== organizationId ||
-        scope.serviceStatus !== "active" ||
-        scope.subscription.provider_subscription_id ||
-        (scope.subscription.provider_customer_id &&
-          scope.subscription.provider_customer_id !== customerId) ||
-        !approvedCheckoutPrice(scope.subscription, data.priceId)
-      )
-        throw new BillingReviewRequired(
-          "Your billing account changed. Refresh and review the current plan.",
-        );
+      await confirmScope();
       await checkSubscriptions();
       const remaining = await stripe.checkout.sessions.list({
         customer: customerId,

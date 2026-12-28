@@ -33,6 +33,10 @@ type Subscription = {
 
 function BillingPage() {
   const { user } = useAuth();
+  return <CompanyBilling key={JSON.stringify([user?.id, user?.organizationId, user?.role])} />;
+}
+function CompanyBilling() {
+  const { user } = useAuth();
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -91,12 +95,16 @@ function BillingPage() {
       checkoutPlan &&
       checkoutPlan !== plan &&
       !window.confirm(
-        "Switch plans and close the previous unpaid checkout? You will need to enter payment details again.",
+        `Switch from ${commercialPlanName(checkoutPlan)} to ${commercialPlanName(plan)}? The old unpaid checkout will close. Enter payment details again to subscribe.`,
       )
     )
       return;
     setCheckoutPlan(plan);
-    requestAnimationFrame(() => document.getElementById("billing-checkout")?.focus());
+    requestAnimationFrame(() => {
+      const panel = document.getElementById("billing-checkout");
+      panel?.focus({ preventScroll: true });
+      panel?.scrollIntoView({ block: "start" });
+    });
   };
 
   const training = typeof window !== "undefined" && isTrainingHost(window.location.hostname);
@@ -247,8 +255,8 @@ function BillingPage() {
       </section>
       {canManageBilling && checkoutPlan && (
         <section id="billing-checkout" tabIndex={-1} className="surface p-4 md:p-6 scroll-mt-24">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-2xl">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 aria-live="polite" className="font-display text-2xl">
               Secure checkout · {commercialPlanName(checkoutPlan)}
             </h2>
             <button
@@ -258,9 +266,29 @@ function BillingPage() {
               Close checkout
             </button>
           </div>
-          <p className="mt-2 text-sm">
-            Select another plan above to replace an unpaid checkout. Closing this panel keeps the
-            current checkout available.
+          <fieldset className="mt-5">
+            <legend className="text-sm font-bold">
+              Choose a monthly plan · prices exclude VAT
+            </legend>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              {COMMERCIAL_PLANS.filter((p) => p.checkout).map((p) => (
+                <button
+                  key={p.code}
+                  type="button"
+                  aria-pressed={checkoutPlan === p.code}
+                  disabled={!!busy}
+                  className="flex min-h-14 flex-wrap items-center justify-between gap-1 rounded-xl border border-border px-4 py-3 text-sm font-bold aria-pressed:border-primary aria-pressed:bg-primary/10"
+                  onClick={() => startCheckout(p.code as keyof typeof HACCORA_PRICE_IDS)}
+                >
+                  <span>{p.name}</span>
+                  <span>{formatPlanPrice(p.pricePence)}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <p className="mt-3 text-sm">
+            Switching closes the previous unpaid checkout. You pay only when you confirm payment.
+            Closing this panel lets you resume later.
           </p>
           <div className="mt-4">
             <StripeEmbeddedCheckout

@@ -2,10 +2,19 @@ import { useState } from "react";
 import { router } from "expo-router";
 import { ScrollView, View, Text, Pressable, StyleSheet } from "react-native";
 import { colours, screen, cardShadow } from "@/lib/theme";
-import { roles, actions, steps, perform, initialShift, type Role } from "@/lib/shift-practice";
+import {
+  roles,
+  actions,
+  steps,
+  perform,
+  handover,
+  initialShift,
+  type Role,
+} from "@/lib/shift-practice";
 
 export default function Practice() {
   const [role, pick] = useState<Role>("Staff");
+  const [showSummary, setSummary] = useState(false);
   const [shift, set] = useState(initialShift);
   const done = steps(shift),
     index = done.indexOf(false),
@@ -14,7 +23,16 @@ export default function Practice() {
   return (
     <ScrollView contentContainerStyle={[screen, { gap: 18 }]}>
       <View style={s.hero}>
-        <Text style={s.over}>HACCORA / PRACTICE KITCHEN</Text>
+        <View style={[s.line, { flexWrap: "wrap", justifyContent: "space-between" }]}>
+          <Text style={s.over}>HACCORA · PRACTICE</Text>
+          <Pressable
+            accessibilityRole="link"
+            style={{ minHeight: 48, justifyContent: "center" }}
+            onPress={() => router.replace("/login")}
+          >
+            <Text style={[s.light, { fontWeight: "800" }]}>Sign in →</Text>
+          </Pressable>
+        </View>
         <Text style={s.title}>Morning shift</Text>
         <Text style={s.light}>Fictional records · No account needed</Text>
         <View style={s.line}>
@@ -71,6 +89,20 @@ export default function Practice() {
             <Text style={s.copy}>Switch to {next.roles.join(" or ")} to continue.</Text>
           ))}
       </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: showSummary }}
+        style={s.chip}
+        onPress={() => setSummary(!showSummary)}
+      >
+        <Text style={s.heading}>{showSummary ? "Hide handover" : "Review shift handover"}</Text>
+      </Pressable>
+      {showSummary && (
+        <View style={s.panel}>
+          <Text style={[s.over, { color: colours.brand }]}>SAMPLE · REVIEW BEFORE USE</Text>
+          <Text style={s.copy}>{handover(shift)}</Text>
+        </View>
+      )}
       <Text style={s.heading}>Shift record</Text>
       {actions.map((a, i) => (
         <View key={a.key} style={s.line}>
@@ -84,6 +116,7 @@ export default function Practice() {
         accessibilityRole="button"
         style={s.chip}
         onPress={() => {
+          setSummary(false);
           set(initialShift);
           pick("Staff");
         }}

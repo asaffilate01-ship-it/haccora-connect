@@ -16,6 +16,6 @@ export default function Index() {
     return <Redirect href="/account-status" />;
   }
   return (
-    <Redirect href={session ? (workspaceReady ? authenticatedHome : "/onboarding") : "/login"} />
+    <Redirect href={session ? (workspaceReady ? authenticatedHome : "/onboarding") : "/practice"} />
   );
 }

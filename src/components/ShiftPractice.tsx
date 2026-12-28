@@ -1,6 +1,14 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link } from "@tanstack/react-router";
-import { roles, actions, steps, perform, initialShift, type Role } from "@/lib/shift-practice";
+import {
+  roles,
+  actions,
+  steps,
+  perform,
+  handover,
+  initialShift,
+  type Role,
+} from "@/lib/shift-practice";
 const subscribe = () => () => {};
 export function ShiftPractice() {
   const ready = useSyncExternalStore(
@@ -61,6 +69,12 @@ export function ShiftPractice() {
               </li>
             ))}
           </ol>
+          <details className="rounded-2xl border border-white/25 p-4">
+            <summary className="cursor-pointer py-2 font-bold">Review shift handover</summary>
+            <p aria-live="polite" className="pt-2 text-sm leading-6">
+              {handover(shift)}
+            </p>
+          </details>
         </div>
         <div
           ref={controls}
