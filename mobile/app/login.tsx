@@ -29,7 +29,7 @@ export default function Login() {
     (!training || (selectedRole?.training === true && email === selectedRole.email));
   const businesses = [...new Set(roles.map((role) => role.group))];
   const visibleRoles = training ? roles.filter((role) => role.group === business) : roles;
-  if (session) return <Redirect href="/dashboard" />;
+  if (session) return <Redirect href="/" />;
   const submit = async () => {
     if (submitting.current || !canSubmit) return;
     const credential = password || (canReuse ? nativeTrainingVault.take() : null);
@@ -72,6 +72,13 @@ export default function Login() {
       contentContainerStyle={styles.page}
       keyboardShouldPersistTaps="handled"
     >
+      <Pressable
+        accessibilityRole="link"
+        onPress={() => router.replace("/")}
+        style={{ minHeight: 44, justifyContent: "center" }}
+      >
+        <Text style={{ color: colours.brand, fontWeight: "700" }}>← Haccora home</Text>
+      </Pressable>
       <BrandLogo maxWidth={220} style={styles.brand} />
       {!training && (
         <Text

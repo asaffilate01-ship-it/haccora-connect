@@ -1,3 +1,4 @@
+import { useSession } from "@/lib/session";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as LocalAuthentication from "expo-local-authentication";
 import { createContext, useContext, useEffect, useState, type PropsWithChildren } from "react";
@@ -12,29 +13,73 @@ const LockContext = createContext<LockContextValue>({
 });
 
 export function AppLockProvider({ children }: PropsWithChildren) {
+  const { session } = useSession();
+  const actor = session?.user.id;
+  const [admitted, admit] = useState<string | null>(null);
+  const [checked, setChecked] = useState<string | null>(null);
   const [enabled, setEnabledState] = useState(false);
   const [locked, setLocked] = useState(false);
-  const unlock = async () => {
-    const result = await LocalAuthentication.authenticateAsync({
-      promptMessage: "Unlock Haccora",
-      cancelLabel: "Cancel",
-      disableDeviceFallback: false,
-    });
-    setLocked(!result.success);
-  };
+  const [attempt, requestUnlock] = useState(0);
   useEffect(() => {
-    AsyncStorage.getItem(KEY).then((value) => {
-      const active = value === "true";
-      setEnabledState(active);
-      setLocked(active);
-      if (active) void unlock();
-    });
+    let current = true;
+    let authenticating = false;
+    let protectedDevice = true;
+    let background = AppState.currentState === "background";
+    setChecked(null);
+    setLocked(true);
+    if (!actor) {
+      admit(null);
+      setEnabledState(false);
+      return;
+    }
+    const check = async () => {
+      if (!current || authenticating || background) return;
+      authenticating = true;
+      try {
+        const enabledHere = (await AsyncStorage.getItem(KEY)) === "true";
+        if (!current) return;
+        protectedDevice = enabledHere;
+        setEnabledState(enabledHere);
+        const unlocked =
+          !enabledHere ||
+          (!background &&
+            (
+              await LocalAuthentication.authenticateAsync({
+                promptMessage: "Unlock Haccora",
+                cancelLabel: "Cancel",
+                disableDeviceFallback: false,
+              })
+            ).success);
+        if (current) {
+          if (unlocked && !background) admit(actor);
+          setLocked(!unlocked || background);
+          setChecked(actor);
+        }
+      } catch {
+        if (current) {
+          setLocked(true);
+          setChecked(actor);
+        }
+      } finally {
+        authenticating = false;
+      }
+    };
+    void check();
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "background" || state === "inactive") setLocked(enabled);
-      if (state === "active" && enabled) void unlock();
+      if (state === "background") {
+        background = true;
+        if (protectedDevice) setLocked(true);
+      }
+      if (state === "active" && background) {
+        background = false;
+        void check();
+      }
     });
-    return () => subscription.remove();
-  }, [enabled]);
+    return () => {
+      current = false;
+      subscription.remove();
+    };
+  }, [actor, attempt]);
   const setEnabled = async (value: boolean) => {
     if (value) {
       const [hardware, enrolled] = await Promise.all([
@@ -49,20 +94,34 @@ export function AppLockProvider({ children }: PropsWithChildren) {
     }
     await AsyncStorage.setItem(KEY, String(value));
     setEnabledState(value);
+    requestUnlock((a) => a + 1);
     setLocked(false);
     return true;
   };
   return (
     <LockContext.Provider value={{ enabled, setEnabled }}>
-      {children}
-      {enabled && locked && (
+      {!actor || admitted === actor ? (
+        <View
+          style={{ flex: 1 }}
+          pointerEvents={actor && locked ? "none" : "auto"}
+          accessibilityElementsHidden={!!actor && locked}
+          importantForAccessibility={actor && locked ? "no-hide-descendants" : "auto"}
+        >
+          {children}
+        </View>
+      ) : null}
+      {actor && (checked !== actor || locked) && (
         <View style={styles.overlay} accessibilityViewIsModal>
           <BrandLogo light maxWidth={210} />
           <Text style={styles.title}>App locked</Text>
           <Text style={styles.body}>
             Authenticate with your device to protect food-safety records.
           </Text>
-          <Pressable style={styles.button} onPress={() => void unlock()}>
+          <Pressable
+            style={styles.button}
+            disabled={checked !== actor}
+            onPress={() => requestUnlock((a) => a + 1)}
+          >
             <Text style={styles.buttonText}>Unlock</Text>
           </Pressable>
         </View>

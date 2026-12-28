@@ -66,6 +66,7 @@ export default function RootLayout() {
             }}
           >
             <Stack.Screen name="index" options={{ headerShown: false }} />
+            <Stack.Screen name="supplier" options={{ title: "Supplier workspace" }} />
             <Stack.Screen name="login" options={{ title: "Haccora" }} />
             <Stack.Screen name="forgot-password" options={{ title: "Reset password" }} />
             <Stack.Screen name="reset-password" options={{ title: "New password" }} />

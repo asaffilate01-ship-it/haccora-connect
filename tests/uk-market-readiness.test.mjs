@@ -207,7 +207,7 @@ test("native navigation gives inspectors a read-focused evidence surface", () =>
 });
 test("native SaaS operators are sent to the governed web console instead of tenant onboarding", () => {
   const session = read("mobile/lib/session.tsx");
-  const index = read("mobile/app/index.tsx");
+  const index = read("mobile/lib/public-home.ts");
   const screen = read("mobile/app/platform-access.tsx");
   assert.match(session, /get_my_platform_context/);
   assert.match(index, /platformRole/);

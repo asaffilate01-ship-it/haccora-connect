@@ -1,3 +1,4 @@
+import { can as actionAllowed } from "@/lib/permissions";
 import { operationalDay, operationalDate } from "@/lib/operational-day";
 import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -560,6 +561,24 @@ type DashboardShortcut = {
 const dashboardShortcuts: Record<Exclude<Role, "inspector">, DashboardShortcut[]> = {
   owner: [
     {
+      label: "Purchasing",
+      description: "Review orders and deliveries",
+      to: "/app/purchasing",
+      nav: "purchasing",
+    },
+    {
+      label: "Plans & billing",
+      description: "Review subscription",
+      to: "/app/billing",
+      nav: "billing",
+    },
+    {
+      label: "Suppliers",
+      description: "Review suppliers and evidence",
+      to: "/app/suppliers",
+      nav: "suppliers",
+    },
+    {
       label: "Today's operations",
       description: "Review the shift",
       to: "/app/today",
@@ -579,6 +598,12 @@ const dashboardShortcuts: Record<Exclude<Role, "inspector">, DashboardShortcut[]
     },
   ],
   manager: [
+    {
+      label: "Purchasing",
+      description: "Review orders and deliveries",
+      to: "/app/purchasing",
+      nav: "purchasing",
+    },
     {
       label: "Today's shift",
       description: "Prioritise the work",
@@ -643,8 +668,12 @@ const dashboardShortcuts: Record<Exclude<Role, "inspector">, DashboardShortcut[]
 function DashboardLaunchpad() {
   const { user } = useAuth();
   if (!user || user.role === "inspector") return null;
-  const items = dashboardShortcuts[user.role].filter((item) =>
-    canAccess(user.role, item.nav, user.inspectorScopes),
+  const items = (dashboardShortcuts[user.role] ?? []).filter(
+    (item) =>
+      canAccess(user.role, item.nav, user.inspectorScopes) &&
+      (item.nav !== "purchasing" ||
+        actionAllowed(user.role, "purchasing.approvePO", user.actionPermissions) ||
+        actionAllowed(user.role, "purchasing.receive", user.actionPermissions)),
   );
   if (!items.length) return null;
 
