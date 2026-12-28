@@ -7811,6 +7811,21 @@ export type Database = {
         Args: { p_organization_id: string }
         Returns: boolean
       }
+      can_create_itemised_purchase: {
+        Args: { p_org: string; p_site: string; p_actor: string }
+        Returns: boolean
+      }
+      create_itemised_purchase: {
+        Args: {
+          p_org: string
+          p_site: string
+          p_actor: string
+          p_request: string
+          p_supplier: string
+          p_lines: Json
+        }
+        Returns: Json
+      }
       link_purchase_order_receipt: {
         Args: { p_confirm: boolean; p_order_id: string; p_receipt_id: string }
         Returns: Json

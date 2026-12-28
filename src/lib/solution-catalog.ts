@@ -10,6 +10,164 @@ type Solution = {
 
 export const SOLUTIONS = [
   {
+    slug: "digital-sfbb-diary-uk",
+    title: "Digital SFBB diary for UK kitchens",
+    audience: "Cafés and small caterers",
+    description:
+      "Move opening and closing checks into a daily diary. Keep the date, person responsible and action taken together when something goes wrong.",
+    steps: [
+      "Start with the safe methods in use at your premises.",
+      "At opening, record exceptions and assign a named person to follow up.",
+      "At closing, review unfinished actions with the next shift and keep a dated record.",
+    ],
+    fields: ["Date", "Shift", "Exception", "Action taken", "Owner", "Review date"],
+    caveat:
+      "Check the pack used in your nation. This independent diary is not an official SFBB pack.",
+  },
+  {
+    slug: "eho-inspection-checklist-app",
+    title: "EHO inspection checklist app",
+    audience: "Food business owners",
+    description:
+      "Practise an inspection by tracing one kitchen problem from the original record to the manager’s follow-up.",
+    steps: [
+      "Choose one site and a recent service date. Find the relevant checks and staff training evidence.",
+      "Follow a recorded exception through to its correction. Flag gaps rather than filling them from memory.",
+      "Preview the evidence pack and check access scope and expiry before sharing.",
+    ],
+    fields: [
+      "Evidence area",
+      "Date range",
+      "Record reference",
+      "Gap",
+      "Person responsible",
+      "Due date",
+    ],
+    caveat: "An internal readiness check cannot predict your inspection result.",
+  },
+  {
+    slug: "natashas-law-ppds-label-software",
+    title: "Natasha’s Law and PPDS label software",
+    audience: "Sandwich bars and bakeries",
+    description:
+      "Review a prepacked sandwich from the supplier specification through to the label used on the counter.",
+    steps: [
+      "Check whether the product is prepacked for direct sale using official guidance.",
+      "For PPDS food, review the food name and full ingredient list with regulated allergens emphasised. Include ingredients inside compound products.",
+      "When a supplier substitutes a filling, pause use of the old artwork until a responsible person checks the recipe and printed label.",
+    ],
+    fields: ["Product", "Recipe version", "Specification", "Label revision", "Checked by", "Date"],
+    caveat:
+      "Do not use a worksheet as a finished label. Review each product against current guidance.",
+  },
+  {
+    slug: "paperless-haccp-takeaways",
+    title: "Paperless HACCP system for takeaways",
+    audience: "Independent and multi-site takeaways",
+    description:
+      "Follow a takeaway dish from delivery through preparation and dispatch. Connect monitoring records with the correct batch and shift.",
+    steps: [
+      "Map the actual production steps for a popular dish, including delivery handover.",
+      "At each monitoring point, record the method and limit approved for that process.",
+      "Check the action taken after an exception and keep the verification record with the shift.",
+    ],
+    fields: ["Dish", "Step", "Control reference", "Result", "Follow-up", "Verifier"],
+    caveat: "A competent person must review hazards, controls and limits for the actual premises.",
+  },
+  {
+    slug: "opening-checklist",
+    title: "Kitchen opening checklist",
+    audience: "Opening shift leads",
+    description:
+      "Print a fresh sheet for each service and record the checks your kitchen needs before opening.",
+    steps: [
+      "Check the last handover for unresolved actions.",
+      "Walk through equipment, cleaning, handwashing facilities and ingredient information using the site plan.",
+      "Refer any unresolved issues to the person responsible before starting the affected work.",
+    ],
+    fields: ["Area", "Check", "Observed result", "Time", "Action", "Initials"],
+    caveat: "Adapt this starter sheet to your approved opening routine.",
+  },
+  {
+    slug: "allergen-matrix",
+    title: "Food allergen matrix",
+    audience: "Recipe and allergen leads",
+    description:
+      "Create a review trail for each recipe and allergen using a versioned specification, including sauces, garnishes and substitutions.",
+    steps: [
+      "Use a separate row per product and allergen. Record what the current ingredient specification says.",
+      "Review cross-contact separately, including shared equipment.",
+      "Make missing evidence explicit and have the responsible person review changes before updating customer information.",
+    ],
+    fields: [
+      "Product",
+      "Allergen",
+      "Source revision",
+      "Declaration",
+      "Cross-contact review",
+      "Reviewer",
+    ],
+    caveat:
+      "Blank cells never mean an allergen is absent. This working record is not a customer declaration.",
+  },
+  {
+    slug: "food-hygiene-england",
+    title: "Food hygiene records in England",
+    audience: "English food businesses",
+    description:
+      "Use the 0–5 Food Hygiene Rating Scheme as context for reviewing your daily records in England.",
+    steps: [
+      "Find your premises in the official ratings register.",
+      "Choose a recent diary entry and compare the documented safe method to what staff actually did.",
+      "Follow up on missing checks and keep the evidence of any changes.",
+    ],
+    fields: ["Premises", "Method", "Date", "Evidence", "Follow-up"],
+    caveat: "Only the relevant authority determines your hygiene rating.",
+  },
+  {
+    slug: "food-hygiene-wales",
+    title: "Food hygiene records in Wales",
+    audience: "Welsh restaurants and cafés",
+    description:
+      "Organise inspection evidence and rating display checks for premises in Wales under the 0–5 Food Hygiene Rating Scheme.",
+    steps: [
+      "Check the published result for the exact premises.",
+      "Review rating display arrangements against current guidance for Wales.",
+      "Log any follow-up from the local authority and allocate an owner and review date.",
+    ],
+    fields: ["Site", "Display location", "Check date", "Action", "Owner"],
+    caveat: "A dashboard score cannot replace the official rating or sticker.",
+  },
+  {
+    slug: "food-hygiene-scotland",
+    title: "Food hygiene records in Scotland",
+    audience: "Scottish kitchens",
+    description:
+      "Scotland’s Food Hygiene Information Scheme uses outcomes such as Pass and Improvement Required. A 0–5 score from another nation does not translate into a Scottish result.",
+    steps: [
+      "Use the Scottish scheme when reviewing your branch records.",
+      "Connect monitoring sheets to your kitchen’s safe procedures, such as those recorded in CookSafe.",
+      "Where improvement is needed, track each point raised and retain evidence for the food safety officer.",
+    ],
+    fields: ["Premises", "Finding", "Action", "Evidence", "Review date"],
+    caveat: "Refer to Food Standards Scotland and your local authority for the applicable process.",
+  },
+  {
+    slug: "food-hygiene-northern-ireland",
+    title: "Food hygiene records in Northern Ireland",
+    audience: "Northern Ireland caterers",
+    description:
+      "Keep the Safe Catering pack, monitoring records and your premises’ 0–5 hygiene rating distinct when preparing for a review.",
+    steps: [
+      "Match each monitoring record to the process in your Safe Catering system.",
+      "Review display arrangements for the current rating at each site.",
+      "Check that the latest correction can be traced to its original record and reviewer.",
+    ],
+    fields: ["Site", "Record", "Date", "Correction", "Reviewer"],
+    caveat: "Consult the current Northern Ireland guidance for your type of operation.",
+  },
+
+  {
     slug: "digital-haccp",
     title: "Digital HACCP planning",
     audience: "UK food business managers",
@@ -249,12 +407,19 @@ export function worksheetCsv(solution: Solution): string {
 }
 
 export function enquiryContext(value: unknown): string | undefined {
+  if (value === "trial") return value;
   if (value === "supplier-partner" || value === "integration-partner") return value;
   return typeof value === "string" && getSolution(value) ? value : undefined;
 }
 
 export function enquiryDetails(value: unknown) {
   const key = enquiryContext(value);
+  if (key === "trial")
+    return {
+      label: "Two-month trial",
+      type: "sales" as const,
+      prefix: "Request for an approval-only two-month Haccora trial. ",
+    };
   if (key === "supplier-partner")
     return {
       label: "Supplier partnership",

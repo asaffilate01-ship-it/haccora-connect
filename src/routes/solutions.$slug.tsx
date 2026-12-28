@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { MarketingShell } from "@/components/MarketingShell";
 import { getSolution, SOLUTIONS, worksheetCsv } from "@/lib/solution-catalog";
@@ -29,8 +30,45 @@ export const Route = createFileRoute("/solutions/$slug")({
 
 function SolutionPage() {
   const solution = Route.useLoaderData();
+  const [download, setDownload] = useState("");
+  const official = solution.slug.endsWith("scotland")
+    ? "https://www.foodstandards.gov.scot/business-guidance/running-a-food-business/hygiene-ratings-and-awards/fhis-business-safeguards"
+    : solution.slug.endsWith("northern-ireland")
+      ? "https://www.gov.uk/government/publications/safe-catering"
+      : solution.slug.includes("ppds")
+        ? "https://www.gov.uk/government/publications/introduction-to-allergen-labelling-for-ppds-food"
+        : solution.slug.includes("sfbb")
+          ? "https://www.gov.uk/government/publications/safer-food-better-business-sfbb/safer-food-better-business-sfbb"
+          : "https://www.gov.uk/government/publications/food-hygiene-rating-scheme";
   return (
     <MarketingShell>
+      <style>{`@media print{@page{size:A4 landscape;margin:12mm}body *{visibility:hidden}#paper,#paper *{visibility:visible}#paper{display:block!important;position:absolute;inset:0;color:black;background:white}#paper td,#paper th{border:1px solid #666;padding:6px;height:9mm}body:has(#paper) *:not(:has(#paper)):not(#paper):not(#paper *){display:none!important}}`}</style>
+      <div id="paper" className="hidden">
+        <h1 className="text-2xl font-bold">Haccora · {solution.title}</h1>
+        <p className="my-4">
+          Premises __________________________ Shift ______________ Date ______________ Responsible
+          person ____________________
+        </p>
+        <table className="w-full table-fixed border-collapse text-sm">
+          <thead>
+            <tr>
+              {solution.fields.map((field) => (
+                <th key={field}>{field}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {Array.from({ length: 11 }, (_, i) => (
+              <tr key={i}>
+                {solution.fields.map((field) => (
+                  <td key={field}></td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-3 text-sm">{solution.caveat}</p>
+      </div>
       <section className="border-b border-black/10 bg-[#f7f7f8]">
         <div className="mx-auto max-w-5xl px-4 py-14 md:px-8 md:py-20">
           <p className="text-sm font-semibold text-muted-foreground">{solution.audience}</p>
@@ -70,14 +108,28 @@ function SolutionPage() {
             <a
               className="btn-secondary mt-5 inline-flex min-h-12 items-center gap-2"
               href={`data:text/csv;charset=utf-8,${encodeURIComponent(worksheetCsv(solution))}`}
+              onClick={() => setDownload(solution.slug)}
               download={`haccora-${solution.slug}-worksheet.csv`}
             >
               <Download size={17} /> Download CSV
             </a>
+            <button
+              className="btn-secondary mt-3 min-h-12"
+              onClick={() => {
+                setDownload(solution.slug);
+                window.print();
+              }}
+            >
+              Print or save PDF
+            </button>
           </article>
         </div>
         <p className="mt-6 rounded-xl border border-black/10 bg-[#f7f7f8] p-4 text-sm">
-          {solution.caveat} For official guidance, consult the{" "}
+          {solution.caveat}{" "}
+          <a className="underline" href={official}>
+            Read the official guidance
+          </a>
+          . For official guidance, consult the{" "}
           <a className="underline" href="https://www.food.gov.uk/">
             Food Standards Agency
           </a>{" "}
@@ -90,6 +142,20 @@ function SolutionPage() {
       </section>
       <section className="mx-auto max-w-5xl px-4 py-8 md:px-8">
         <div className="rounded-xl border border-black/10 p-5 space-y-3">
+          <div className="space-y-3 border-b pb-6">
+            <h2 className="text-2xl font-bold">
+              {download === solution.slug
+                ? "Keep the next record in Haccora"
+                : "Ready to move from paper?"}
+            </h2>
+            <p>
+              Essentials starts at £9.99 a month + VAT. Trial applications are reviewed before
+              access is granted.
+            </p>
+            <Link className="btn-red min-h-12" to="/contact" search={{ interest: "trial" }}>
+              Request a two-month trial
+            </Link>
+          </div>
           <h2 className="display-black text-xl">Supply or integrate with Haccora</h2>
           <p className="text-sm text-black/70">
             Discuss supplier evidence, kitchen systems or a controlled integration pilot with our

@@ -1,3 +1,4 @@
+import { ItemisedDraft } from "@/components/ItemisedDraft";
 import { GovernedReviewCard } from "@/components/GovernedReviewCard";
 import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
 import { PurchaseOrderReview } from "@/components/PurchaseOrderReview";
@@ -21,7 +22,9 @@ import {
 import { supabase } from "@/integrations/supabase/haccora-client";
 import { ShoppingCart, PlusCircle, Loader2 } from "lucide-react";
 
-export const Route = createFileRoute("/app/purchasing")({ component: PurchasingPage });
+export const Route = createFileRoute("/app/purchasing")({
+  component: PurchasingPage,
+});
 
 const fields =
   "id,organization_id,location_id,created_by,po_number,supplier,status,total_eur,line_count,expected_date,created_at,updated_at";
@@ -316,11 +319,19 @@ function SitePurchasing({
               disabled={!ready || busy || showForm || !!review}
               onClick={() => setShowForm(true)}
             >
-              <PlusCircle size={16} className="mr-1.5 inline" /> New draft
+              <PlusCircle size={16} className="mr-1.5 inline" /> Header only
             </button>
           )}
         </div>
       </div>
+      {canDraft && (
+        <ItemisedDraft
+          org={organizationId}
+          site={locationId}
+          actor={userId}
+          onSaved={() => void load()}
+        />
+      )}
       <GovernedReviewCard entry="purchasing" />
       {canReviewReceipts && (
         <Link to="/app/goodsin" className="text-sm font-semibold underline underline-offset-4">
