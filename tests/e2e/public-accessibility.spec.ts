@@ -240,7 +240,26 @@ test("guest opens a shift, escalates, changes roles and resets without sign-in",
 }) => {
   await page.goto("/");
   const panel = page.getByRole("region", { name: "Sample kitchen" });
-  await panel.getByRole("button", { name: /Record opening check/ }).click();
+  const opening = panel.getByRole("button", { name: /Record opening check/ });
+  await expect(opening).toBeEnabled();
+  await opening.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
+  await expect
+    .poll(() => opening.evaluate((el) => el.getBoundingClientRect().top))
+    .toBeGreaterThanOrEqual(82);
+  await opening.click();
+  const fridge = panel.getByRole("button", { name: /Flag a fridge exception/ });
+  await expect
+    .poll(() =>
+      fridge.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return (
+          box.top >= 82 &&
+          box.bottom <= window.innerHeight &&
+          el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+        );
+      }),
+    )
+    .toBe(true);
   await panel.getByRole("button", { name: /Flag a fridge exception/ }).click();
   await expect(panel.getByText(/Switch to Manager/)).toBeVisible();
   await panel.getByRole("button", { name: "Manager", exact: true }).click();
