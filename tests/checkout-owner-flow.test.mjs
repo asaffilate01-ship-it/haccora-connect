@@ -1,123 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
-import vm from "node:vm";
-import ts from "typescript";
-import * as guards from "../src/lib/billing-boundary.ts";
-import * as switching from "../src/lib/checkout-switch.ts";
+import { simulation } from "./helpers/checkout-simulation.mjs";
 
-function simulation() {
-  const org = "11111111-1111-4111-b111-111111111111",
-    customer = "cus_123";
-  const profile = {
-    organization_id: org,
-    role: "owner",
-    membership_status: "active",
-    service_status: "active",
-  };
-  const contract = {
-    provider_customer_id: customer,
-    provider_subscription_id: null,
-    plan: "complete",
-    status: "trialing",
-    contract_mrr_pence: 0,
-  };
-  const history = [],
-    keys = new Set(),
-    provider = [];
-  const supabase = {
-    rpc: () => ({ data: profile }),
-    from: (table) => {
-      const q = {
-        select: () => q,
-        eq: () => q,
-        maybeSingle: () => ({ data: table === "subscriptions" ? contract : profile }),
-      };
-      return q;
-    },
-  };
-  const price = (k) => ({
-    id: "price_" + k,
-    lookup_key: k,
-    active: true,
-    currency: "gbp",
-    unit_amount: guards.BILLING_PRICES[k].pence,
-    type: "recurring",
-    recurring: { interval: "month", interval_count: 1, usage_type: "licensed" },
-  });
-  const sessions = {
-    list: ({ status, limit }) => {
-      const found = history.filter((i) => !status || i.status === status);
-      return { data: found.slice(0, limit), has_more: found.length > limit };
-    },
-    listLineItems: (id) => ({
-      has_more: false,
-      data: [{ quantity: 1, price: price(history.find((i) => i.id === id).lookup) }],
-    }),
-    expire: (id) => {
-      const s = history.find((i) => i.id === id);
-      assert.equal(s.status, "open");
-      s.status = "expired";
-      return s;
-    },
-    create: (data, { idempotencyKey }) => {
-      assert.equal(keys.has(idempotencyKey), false);
-      keys.add(idempotencyKey);
-      const s = {
-        ...data,
-        lookup: data.line_items[0].price.slice(6),
-        id: "cs_" + keys.size,
-        status: "open",
-        payment_status: "unpaid",
-        subscription: null,
-        client_secret: "synthetic-" + keys.size,
-      };
-      history.unshift(s);
-      return s;
-    },
-  };
-  const stripe = {
-    checkout: { sessions },
-    subscriptions: { list: () => ({ data: provider, has_more: false }) },
-    customers: { retrieve: () => ({ id: customer, metadata: { organization_id: org } }) },
-    prices: { list: ({ lookup_keys }) => ({ data: [price(lookup_keys[0])], has_more: false }) },
-  };
-  const wrapper = { middleware: () => wrapper, validator: () => wrapper, handler: (f) => f };
-  const modules = {
-    "@/lib/billing-boundary": guards,
-    "@/lib/checkout-switch": switching,
-    "@tanstack/react-start": { createServerFn: () => wrapper },
-    "@/lib/stripe.server": {
-      createStripeClient: () => stripe,
-      getConfiguredStripeEnvironment: () => "sandbox",
-    },
-  };
-  const exports = {};
-  const code = ts.transpileModule(readFileSync("src/utils/payments.functions.ts", "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  vm.runInNewContext(code, {
-    URL,
-    exports,
-    process: { env: { PUBLIC_APP_URL: "https://example.test" } },
-    require: (n) => modules[n] ?? {},
-  });
-  return {
-    history,
-    profile,
-    contract,
-    provider,
-    sessions,
-    run: (plan) =>
-      exports.createCheckoutSession({
-        context: { supabase, userId: "owner" },
-        data: {
-          priceId: "haccora_" + plan + "_monthly",
-          returnUrl: "https://example.test/app/billing",
-        },
-      }),
-  };
-}
 test("owner starts, resumes and changes plans twice on one day", async () => {
   const sim = simulation();
   for (const [plan, n] of [
@@ -126,7 +10,7 @@ test("owner starts, resumes and changes plans twice on one day", async () => {
     ["group", 2],
     ["complete", 3],
   ]) {
-    const result = await sim.run(plan);
+    const result = await sim.run(plan, { replaceSessionId: sim.history[0]?.id });
     assert.equal(result.clientSecret, "synthetic-" + n, result.error);
     assert.equal(sim.history.filter((s) => s.status === "open").length, 1);
   }
@@ -148,7 +32,7 @@ test("completion while switching, foreign metadata and lost owner access stop re
         throw Error("timeout");
       };
     if (failure === "active") s.provider.push({ status: "active" });
-    assert.ok((await s.run("group")).error, failure);
+    assert.ok((await s.run("group", { replaceSessionId: s.history[0].id })).error, failure);
     assert.equal(s.history.length, 1);
   }
 });

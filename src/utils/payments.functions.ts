@@ -11,16 +11,35 @@ import {
   stripePriceMatches,
 } from "@/lib/billing-boundary";
 
-type CheckoutSessionResult = { clientSecret: string } | { error: string };
+type CheckoutRequest = {
+  priceId: string;
+  returnUrl: string;
+  replaceSessionId?: string;
+  verifySessionId?: string;
+};
+type CheckoutSessionResult =
+  { clientSecret: string; sessionId: string } | { error: string; replaceSessionId?: string };
+
 type PortalSessionResult = { url: string } | { error: string };
 
 class BillingReviewRequired extends Error {}
+
+function checkoutChanged(): never {
+  throw new BillingReviewRequired(
+    "Checkout changed. Check billing for a completed payment before selecting your plan again.",
+  );
+}
 
 function lookupPrice(value: string): value is keyof typeof BILLING_PRICES {
   return Object.hasOwn(BILLING_PRICES, value);
 }
 
 function billingError(error: unknown) {
+  if (error && typeof error === "object") {
+    const { code, type } = error as { code?: string; type?: string };
+    if (code === "idempotency_key_in_use" || type === "StripeIdempotencyError")
+      return "Another checkout request is in progress or has already finished. Check billing before trying again.";
+  }
   return error instanceof BillingReviewRequired
     ? error.message
     : "Billing could not be confirmed. Please contact Haccora support before retrying.";
@@ -73,6 +92,7 @@ async function resolveOrCreateCustomer(
   stripe: Stripe,
   organizationId: string,
   customerId: string | null,
+  allowCreate = true,
 ): Promise<string> {
   if (customerId) {
     if (!/^cus_[A-Za-z0-9]+$/.test(customerId)) {
@@ -97,6 +117,7 @@ async function resolveOrCreateCustomer(
     }
     return found.data[0].id;
   }
+  if (!allowCreate) checkoutChanged();
   const customer = await stripe.customers.create(
     { metadata: { organization_id: organizationId } },
     { idempotencyKey: `haccora-company-v2-${organizationId}` },
@@ -109,8 +130,13 @@ async function resolveOrCreateCustomer(
 
 export const createCheckoutSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((data: { priceId: string; returnUrl: string }) => {
+  .validator((data: CheckoutRequest) => {
     if (!lookupPrice(data.priceId)) throw new Error("Unknown plan");
+    for (const id of [data.replaceSessionId, data.verifySessionId]) {
+      if (id !== undefined && (typeof id !== "string" || !/^cs_[a-zA-Z0-9_]{1,252}$/.test(id)))
+        throw new Error("Invalid checkout session");
+    }
+    if (data.replaceSessionId && data.verifySessionId) throw new Error("Invalid checkout action");
     return data;
   })
   .handler(async ({ data, context }): Promise<CheckoutSessionResult> => {
@@ -127,7 +153,8 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
           "A negotiated contract requires a reviewed billing change.",
         );
       }
-      const plan = BILLING_PRICES[data.priceId].plan;
+      const priceId = data.priceId;
+      const plan = BILLING_PRICES[priceId].plan;
       const stripe = createStripeClient(getConfiguredStripeEnvironment());
       const prices = await stripe.prices.list({
         lookup_keys: [data.priceId],
@@ -145,10 +172,12 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
         );
       }
       const returnUrl = safeBillingReturnUrl(data.returnUrl);
+      const linkedCustomer = subscription.provider_customer_id;
       const customerId = await resolveOrCreateCustomer(
         stripe,
         organizationId,
-        subscription.provider_customer_id,
+        linkedCustomer,
+        !data.verifySessionId && !data.replaceSessionId,
       );
       async function checkSubscriptions() {
         const subscriptions = await stripe.subscriptions.list({
@@ -166,74 +195,134 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
             "A provider subscription already exists. Manage billing instead.",
           );
         }
+        return subscriptions.data;
       }
-      await checkSubscriptions();
-      const latest = await stripe.checkout.sessions.list({ customer: customerId, limit: 1 });
-      let predecessor = latest.data[0]?.id;
-      const open = await stripe.checkout.sessions.list({
-        customer: customerId,
-        status: "open",
-        limit: 2,
-      });
-      if (open.has_more || open.data.length > 1)
-        throw new BillingReviewRequired("Multiple checkouts need billing review.");
-      const pending = open.data[0];
+
+      async function checkScope() {
+        const scope = await requireBillingOwner(context);
+        if (
+          scope.organizationId !== organizationId ||
+          scope.serviceStatus !== "active" ||
+          scope.subscription.provider_subscription_id ||
+          ((linkedCustomer || scope.subscription.provider_customer_id) &&
+            scope.subscription.provider_customer_id !== customerId) ||
+          !approvedCheckoutPrice(scope.subscription, priceId)
+        )
+          throw new BillingReviewRequired(
+            "Your billing account changed. Refresh and review the current plan.",
+          );
+      }
+
+      const sessions = stripe.checkout.sessions;
+      async function onlyOpen() {
+        const open = await stripe.checkout.sessions.list({
+          customer: customerId,
+          status: "open",
+          limit: 2,
+        });
+        if (open.has_more || open.data.length > 1)
+          throw new BillingReviewRequired("Multiple checkouts need billing review.");
+        return open.data[0];
+      }
+
+      async function verifyItems(session: Stripe.Checkout.Session) {
+        const items = await sessions.listLineItems(session.id, { limit: 2 });
+        const line = items.data[0];
+        const key = line?.price?.lookup_key;
+        if (
+          items.has_more ||
+          items.data.length !== 1 ||
+          line?.quantity !== 1 ||
+          !key ||
+          !lookupPrice(key) ||
+          !stripePriceMatches(line.price, key) ||
+          BILLING_PRICES[key].plan !== session.metadata?.haccora_plan ||
+          (key === priceId && line.price?.id !== stripePrice.id)
+        )
+          throw new BillingReviewRequired("Existing checkout items need review.");
+      }
+
+      // POST responses can be historical idempotency replays. Never use their
+      // secrets. Read the current session after checking owner and payment state.
+      async function confirmedSecret(id: string) {
+        const [open] = await Promise.all([onlyOpen(), checkScope(), checkSubscriptions()]);
+        if (open?.id !== id) checkoutChanged();
+        const current = await sessions.retrieve(id);
+        if (
+          current.id !== id ||
+          checkoutDecision(current, organizationId, customerId, plan) !== "resume" ||
+          !current.client_secret
+        )
+          checkoutChanged();
+        return { clientSecret: current.client_secret, sessionId: id };
+      }
+
+      const [recent] = await Promise.all([
+        sessions.list({ customer: customerId, limit: 1 }),
+        checkSubscriptions(),
+      ]);
+      const latest = recent.data[0];
+      const predecessor = latest?.id;
+      const pending = await onlyOpen();
+      const expected = data.verifySessionId ?? data.replaceSessionId;
+      if (expected && pending?.id !== expected) checkoutChanged();
       if (pending) {
+        if (pending.id !== predecessor || latest.status !== "open") checkoutChanged();
         const decision = checkoutDecision(pending, organizationId, customerId, plan);
         if (decision === "review")
           throw new BillingReviewRequired(
             "Check the existing payment with billing support before continuing.",
           );
-        const items = await stripe.checkout.sessions.listLineItems(pending.id, { limit: 2 });
-        const line = items.data[0];
-        const oldKey = line?.price?.lookup_key;
-        if (
-          items.has_more ||
-          items.data.length !== 1 ||
-          line?.quantity !== 1 ||
-          !oldKey ||
-          !lookupPrice(oldKey) ||
-          BILLING_PRICES[oldKey].plan !== pending.metadata?.haccora_plan
-        )
-          throw new BillingReviewRequired("Existing checkout items need review.");
-        if (decision === "resume" && line.price?.id === stripePrice!.id && pending.client_secret)
-          return { clientSecret: pending.client_secret };
+        await verifyItems(pending);
+        if (decision === "resume") return await confirmedSecret(pending.id);
+        if (data.verifySessionId) checkoutChanged();
+        await checkScope();
+        // A retry or another device's initial selection is never consent to
+        // expire a different checkout. Bind consent to the observed session.
+        if (!data.replaceSessionId)
+          return {
+            error:
+              "An unpaid checkout for another plan is open. Switching closes it on all devices. You will need to enter payment details again.",
+            replaceSessionId: pending.id,
+          };
+        await checkSubscriptions();
         try {
-          const expired = await stripe.checkout.sessions.expire(pending.id);
+          const expired = await sessions.expire(pending.id);
           if (
             expired.id !== pending.id ||
             expired.status !== "expired" ||
             expired.payment_status !== "unpaid" ||
             expired.subscription
           )
-            throw Error();
+            checkoutChanged();
         } catch {
-          throw new BillingReviewRequired(
-            "Checkout changed during the switch. Refresh billing to check for a completed payment.",
-          );
+          checkoutChanged();
         }
-        predecessor = pending.id;
+      } else if (latest?.status === "open") {
+        checkoutChanged();
       }
-      const scope = await requireBillingOwner(context);
-      if (
-        scope.organizationId !== organizationId ||
-        scope.serviceStatus !== "active" ||
-        scope.subscription.provider_subscription_id ||
-        (scope.subscription.provider_customer_id &&
-          scope.subscription.provider_customer_id !== customerId) ||
-        !approvedCheckoutPrice(scope.subscription, data.priceId)
-      )
-        throw new BillingReviewRequired(
-          "Your billing account changed. Refresh and review the current plan.",
-        );
-      await checkSubscriptions();
-      const remaining = await stripe.checkout.sessions.list({
-        customer: customerId,
-        status: "open",
-        limit: 1,
-      });
-      if (remaining.has_more || remaining.data.length)
-        throw new BillingReviewRequired("Another checkout started. Select your plan again.");
+
+      const [previousSubscriptions, remaining] = await Promise.all([
+        checkSubscriptions(),
+        onlyOpen(),
+        checkScope(),
+      ]);
+      if (remaining) checkoutChanged();
+      // Both contenders must derive their key from the same, settled generation.
+      // A missing subscription alone is not evidence that payment did not finish.
+      const prior = (await sessions.list({ customer: customerId, limit: 1 })).data[0];
+      if (prior?.id !== predecessor) checkoutChanged();
+      if (prior) {
+        const expired =
+          prior.status === "expired" &&
+          prior.payment_status === "unpaid" &&
+          prior.subscription === null;
+        const ended =
+          prior.status === "complete" &&
+          typeof prior.subscription === "string" &&
+          previousSubscriptions.some((item) => item.id === prior.subscription);
+        if (prior.customer !== customerId || (!expired && !ended)) checkoutChanged();
+      }
       const session = await stripe.checkout.sessions.create(
         {
           line_items: [{ price: stripePrice!.id, quantity: 1 }],
@@ -250,15 +339,10 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
           idempotencyKey: checkoutKey(organizationId, customerId, predecessor),
         },
       );
-      if (
-        !session.client_secret ||
-        checkoutDecision(session, organizationId, customerId, plan) !== "resume"
-      ) {
-        throw new BillingReviewRequired(
-          "Checkout is not open. Check existing billing before retrying.",
-        );
-      }
-      return { clientSecret: session.client_secret };
+      if (checkoutDecision(session, organizationId, customerId, plan) !== "resume")
+        checkoutChanged();
+      await verifyItems(session);
+      return await confirmedSecret(session.id);
     } catch (error) {
       return { error: billingError(error) };
     }

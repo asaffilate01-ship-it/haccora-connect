@@ -87,14 +87,6 @@ function BillingPage() {
       toast.error("Payments are not configured for this build yet.");
       return;
     }
-    if (
-      checkoutPlan &&
-      checkoutPlan !== plan &&
-      !window.confirm(
-        "Switch plans and close the previous unpaid checkout? You will need to enter payment details again.",
-      )
-    )
-      return;
     setCheckoutPlan(plan);
     requestAnimationFrame(() => document.getElementById("billing-checkout")?.focus());
   };
@@ -259,7 +251,7 @@ function BillingPage() {
             </button>
           </div>
           <p className="mt-2 text-sm">
-            Select another plan above to replace an unpaid checkout. Closing this panel keeps the
+            Select another plan above and confirm the switch here. Closing this panel keeps the
             current checkout available.
           </p>
           <div className="mt-4">
