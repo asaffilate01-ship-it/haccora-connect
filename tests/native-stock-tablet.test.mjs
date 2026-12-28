@@ -36,7 +36,7 @@ test("tablet and desktop shell breakpoints remain aligned", () => {
   assert.match(shell, /xl:hidden fixed inset-0 z-\[60\]/);
   assert.match(shell, /pb-tabbar xl:pb-0/);
   assert.match(shell, /hidden xl:flex items-center gap-2 flex-1 min-w-0/);
-  assert.match(shell, /xl:hidden inline-flex h-9 w-9/);
+  assert.match(shell, /xl:hidden inline-flex h-11 w-11/);
   assert.match(shell, /sm:grid-cols-3/);
   const stock = read("../src/routes/app.stock.tsx");
   assert.match(stock, /sm:grid-cols-2 lg:grid-cols-12/);

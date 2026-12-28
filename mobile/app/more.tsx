@@ -260,9 +260,7 @@ export default function More() {
           )}
         </View>
       )}
-      <Text accessibilityLiveRegion="polite" style={styles.intro}>
-        {visibleGroups.reduce((total, [, items]) => total + items.length, 0)} available tools
-      </Text>
+
       {visibleGroups.map(([name, items]) => (
         <View key={name} style={styles.group}>
           <Text style={styles.groupTitle}>{name}</Text>

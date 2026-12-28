@@ -858,3 +858,61 @@ html[data-lang-changing="true"] * {
     font-size: max(16px, 1rem);
   }
 }
+
+/* Shared public type, tap targets and anchor clearance. */
+.marketing-shell main :is(h1, h2, h3) {
+  font-family: inherit;
+  text-transform: none;
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.marketing-shell main h1 {
+  font-size: clamp(2.15rem, 4.4vw, 4rem);
+  max-width: 23ch;
+}
+.marketing-shell #overview h1 {
+  font-size: clamp(2.5rem, 5vw, 5rem);
+  max-width: 16ch;
+  line-height: 1.04;
+  letter-spacing: -0.05em;
+}
+.marketing-shell main :is(.btn-red, .btn-red-outline, .btn-secondary) {
+  min-height: 48px;
+  font-size: 0.9375rem;
+  border-radius: 0.85rem;
+  font-weight: 700;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.marketing-shell main .btn-red {
+  background: #c8102e;
+  color: white;
+}
+.marketing-shell main .btn-red:hover {
+  background: #a70922;
+}
+.marketing-shell main [id],
+.app-shell main [id] {
+  scroll-margin-top: 6rem;
+}
+.marketing-shell header a:focus-visible,
+.marketing-shell header button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 2px;
+}
+@media (max-width: 767px) {
+  .marketing-shell main p {
+    line-height: 1.6;
+  }
+  .marketing-shell main :is(input, select, textarea) {
+    font-size: 1rem;
+  }
+}
+@media print {
+  .marketing-shell > header,
+  .marketing-shell > footer {
+    display: none;
+  }
+}

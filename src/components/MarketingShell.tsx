@@ -6,6 +6,7 @@ import { PUBLIC_CONFIG, TRADING_STATEMENT } from "@/lib/public-config";
 import { FollowBar } from "@/components/SocialIcons";
 
 const links = [
+  ["/home", "Product tour"],
   ["/features", "Features"],
   ["/pricing", "Pricing"],
   ["/blog", "Resources"],
@@ -44,7 +45,7 @@ export function PublicHeader() {
     >
       <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-2 px-4 py-2 md:px-8">
         <BrandLogo light imgClassName="h-11 w-auto max-w-[34vw] lg:h-14" />
-        <nav aria-label="Primary" className="hidden lg:flex">
+        <nav aria-label="Primary" className="hidden xl:flex">
           {menu}
         </nav>
         <div className="flex items-center gap-1 sm:gap-3">
@@ -68,7 +69,7 @@ export function PublicHeader() {
             aria-controls="site-menu"
             aria-label={open ? "Close menu" : "Open menu"}
             onClick={() => toggle(!open)}
-            className="grid size-11 place-items-center rounded-xl bg-white/10 lg:hidden"
+            className="grid size-11 place-items-center rounded-xl bg-white/10 xl:hidden"
           >
             {open ? <X /> : <Menu />}
           </button>
@@ -78,7 +79,7 @@ export function PublicHeader() {
         id="site-menu"
         aria-label="Mobile navigation"
         hidden={!open}
-        className="max-h-[75dvh] overflow-auto border-t border-white/10 p-4 lg:hidden"
+        className="max-h-[75dvh] overflow-auto border-t border-white/10 p-4 xl:hidden"
       >
         {menu}
         <Link

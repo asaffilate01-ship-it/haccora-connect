@@ -440,14 +440,14 @@ function PromoHome() {
         {/* Hero */}
         <section
           id="overview"
-          className="relative isolate overflow-hidden bg-black text-white scroll-mt-32"
+          className="relative isolate overflow-hidden bg-[#121315] text-white scroll-mt-32"
         >
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0 opacity-80"
             style={{
               background:
-                "radial-gradient(70% 55% at 12% 0%, color-mix(in oklab, var(--color-alert-red) 42%, transparent) 0%, transparent 62%), radial-gradient(55% 45% at 92% 18%, color-mix(in oklab, var(--color-alert-orange) 28%, transparent) 0%, transparent 65%)",
+                "radial-gradient(65% 85% at 7% 0%, rgba(200,16,46,0.24), transparent 75%)",
             }}
           />
           <div className="relative mx-auto grid max-w-[1400px] items-center gap-8 px-4 py-12 sm:py-16 lg:grid-cols-[0.95fr_1.05fr] md:gap-12 md:px-8 lg:py-20">
@@ -514,7 +514,7 @@ function PromoHome() {
           className="mx-auto max-w-[1400px] scroll-mt-32 px-4 py-12 sm:py-16 md:px-8 md:py-24"
         >
           <p className="eyebrow">The platform</p>
-          <h2 className="mt-3 text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-balance text-3xl sm:text-4xl lg:text-5xl">
+          <h2 className="mt-3 font-black tracking-tight text-balance text-3xl sm:text-4xl lg:text-5xl">
             Connected food safety, kitchen operations and business management
           </h2>
           <div className="mt-8 grid gap-4 sm:mt-10 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
