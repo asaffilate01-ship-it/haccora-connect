@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link } from "@tanstack/react-router";
 import { roles, actions, steps, perform, initialShift, type Role } from "@/lib/shift-practice";
 const subscribe = () => () => {};
@@ -13,6 +13,20 @@ export function ShiftPractice() {
   const done = steps(shift),
     index = done.indexOf(false),
     next = actions[index];
+  const controls = useRef<HTMLDivElement>(null);
+  const interacted = useRef(false);
+  useLayoutEffect(() => {
+    if (!interacted.current) return;
+    interacted.current = false;
+    const panel = controls.current;
+    if (!panel) return;
+    const action = panel.querySelector<HTMLElement>("[data-next-action]") ?? panel;
+    const bounds = action.getBoundingClientRect();
+    const bottom = window.innerHeight - (window.innerWidth < 768 ? 104 : 16);
+    if (bounds.top < 96 || bounds.bottom > bottom) {
+      action.scrollIntoView({ block: "center", behavior: "instant" });
+    }
+  }, [role, shift]);
   return (
     <section
       id="practice"
@@ -48,7 +62,13 @@ export function ShiftPractice() {
             ))}
           </ol>
         </div>
-        <div className="flex flex-col justify-center gap-5 rounded-3xl bg-white p-6 md:p-10">
+        <div
+          ref={controls}
+          onClickCapture={() => {
+            interacted.current = true;
+          }}
+          className="flex flex-col justify-center gap-5 rounded-3xl bg-white p-6 md:p-10 [&_button]:scroll-my-28 [&_a]:scroll-my-28"
+        >
           <div className="flex flex-wrap gap-2">
             {roles.map((r) => (
               <button
@@ -76,18 +96,24 @@ export function ShiftPractice() {
             next.roles.some((r) => r === role) ? (
               <button
                 disabled={!ready}
+                data-next-action=""
                 className="btn-red min-h-12"
                 onClick={() => set((v) => perform(v, role, index))}
               >
                 {next.label} →
               </button>
             ) : (
-              <p className="rounded-xl bg-amber-50 p-4">
+              <p data-next-action="" role="status" className="rounded-xl bg-amber-50 p-4">
                 Switch to {next.roles.join(" or ")} to continue.
               </p>
             )
           ) : (
-            <Link className="btn-red min-h-12" to="/contact" search={{ interest: "trial" }}>
+            <Link
+              data-next-action=""
+              className="btn-red min-h-12"
+              to="/contact"
+              search={{ interest: "trial" }}
+            >
               Apply for a two-month trial
             </Link>
           )}
