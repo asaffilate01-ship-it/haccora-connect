@@ -450,19 +450,24 @@ function PromoHome() {
                 "radial-gradient(65% 85% at 7% 0%, rgba(200,16,46,0.24), transparent 75%)",
             }}
           />
-          <div className="relative mx-auto grid max-w-[1400px] items-center gap-8 px-4 py-12 sm:py-16 lg:grid-cols-[0.95fr_1.05fr] md:gap-12 md:px-8 lg:py-20">
-            <div>
+          <div className="relative mx-auto grid max-w-[1400px] gap-x-12 px-4 py-8 md:px-8 md:py-14 lg:grid-cols-[0.95fr_1.05fr] lg:py-20">
+            <div className="self-end">
               <p className="mb-4 text-xs font-bold uppercase tracking-widest text-white/80">
                 Food safety management for UK businesses
               </p>
               <h1 className="text-[clamp(2.55rem,5vw,5rem)] font-black leading-[1.035] tracking-[-0.05em] text-balance">
                 Safer kitchens. Simpler food safety.
               </h1>
-              <p className="mt-4 max-w-xl text-sm leading-relaxed text-white/75 sm:mt-5 sm:text-base md:text-lg">
+            </div>
+            <div className="my-5 min-w-0 self-center lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:my-0">
+              <ProductTourDialog />
+            </div>
+            <div>
+              <p className="lg:mt-4 max-w-xl text-sm leading-relaxed text-white/75 sm:mt-5 sm:text-base md:text-lg">
                 Record daily checks, follow up on issues and find inspection evidence across every
                 site.
               </p>
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <div className="mt-5 flex flex-wrap gap-3">
                 <Link
                   to="/contact"
                   search={{ interest: "trial" }}
@@ -484,12 +489,7 @@ function PromoHome() {
                 Explore the product screens <ArrowRight size={14} />
               </a>
             </div>
-
-            <div className="min-w-0">
-              <ProductTourDialog />
-            </div>
           </div>
-
           {/* Proof strip */}
           <div className="relative border-t border-white/10">
             <div className="mx-auto grid max-w-[1400px] grid-cols-2 gap-x-4 px-4 md:grid-cols-4 md:gap-px md:px-8">
