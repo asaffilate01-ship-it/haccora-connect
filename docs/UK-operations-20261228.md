@@ -105,3 +105,34 @@ Supplier onboarding and self-service, dispatch, substitutions, invoice matching 
 ## Trial email commissioning
 
 Deploy the trial preferences migration and compatible notification worker together after approval. Keep HACCORA_TRIAL_TIPS_ENABLED off until a synthetic inbox test passes. Confirm an approved trial, verified email, active membership, email notifications and optional enrolment. The worker checks eligibility again after claiming each job. Opt-out, role loss, stale consent, expiry and account closure suppress dispatch. An existing heartbeat is required for operational confidence. The calendar remains independent of the email worker.
+
+## Follow-up acceptance on 28 December
+
+The current checkout extends the earlier 30 shape checks with supplier document evidence and trial preferences. The read-only hosted result was 5 of 32. Four hosted versions remained unmatched. There were 75 unmatched repository versions among 123 migration files, including the four new branch migrations. None of the 13 selected integration and operations function signatures were present. No successful runs were recorded for file scanning, integration dispatch, operations dispatch or notification dispatch. A missing run does not establish why the job has no evidence.
+
+The stock candidate matched all 40 required column types, the expected movement insert policy and the five prerequisite routine signatures checked. These checks cover part of its preconditions. Keep the candidate’s own guard and reject a partial installation. Use the approved tracked change process after verifying a recent backup and a restore. Never run the disposable CI shell against a managed environment.
+
+### Rehearsal and deployment order
+
+The managed stock CI job starts a separate database before the stock ledger. It exercises the reviewed candidate, checks rejection on repeat and applies the following sequence without relying on unrelated training changes.
+
+| Stage               | Version                          | Acceptance evidence                                                      |
+| ------------------- | -------------------------------- | ------------------------------------------------------------------------ |
+| Stock               | 20261203151000 equivalent repair | Selected site permissions, stock adjustments, no guessed history         |
+| Goods received      | 20261203224000                   | Review acceptance and duplicate posting separately                       |
+| Order receipts      | 20261204202000                   | Receipt link cannot mark an order fulfilled                              |
+| Waste               | 20261217170000                   | Confirm waste review and balance before posting                          |
+| Purchase draft      | 20261228113000                   | Retry identity, rounded amounts, denied staff and foreign kitchen        |
+| Trial preferences   | 20261228124500                   | Enrolment, withdrawal and conditional scheduling                         |
+| Owner comparison    | 20261228131000                   | Two active kitchens, cross-business denial, selected site RLS            |
+| Supplier references | 20261228134000                   | Invoice variance, credit caps, retry, rejected edits and document access |
+
+Only the stock repair candidate has its own managed schema guard. The downstream migrations above are rehearsed on a historical test installation. Compare their preconditions to the actual hosted database before applying any of them. Use the separate fresh database suite for the wider workflow tests. Do not apply the stock migration a second time after an equivalent repair.
+
+### Device acceptance
+
+- An unrestricted active owner opens Compare kitchens. Compare the site list with visible active locations. Check today’s UK calendar boundaries and verify the comparison shows zero recorded checks without presenting a pass. Counts reflect the caller’s visible records. A restricted custom owner profile cannot use this report.
+- Open Purchase orders in More, review a saved draft and check the lines and supplier. Change premises and confirm the old order disappears. Revoke the receiving permission and confirm that an unauthorised chef cannot reopen the register.
+- Only purchasing approvers can record references against a verified itemised order after external dispatch. Record a proposed substitution and keep ingredient review separate. Test an invoice £1 above the order and a £1 credit. Compare net documents with the header. This does not reconcile line quantities, receipt completeness, tax or settlement. There is no live supplier dispatch.
+- Open First seven shifts in More as an owner or manager. Follow each task and confirm the active kitchen. Opt in during a synthetic trial and withdraw on the other device. Verify a pending email is suppressed. Actual email delivery remains gated.
+- Run the catalogue check again after staging. Confirm actual results using the four job monitors and inspect pending and failed queues. A function signature check alone does not exercise its behaviour.

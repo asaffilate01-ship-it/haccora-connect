@@ -27,3 +27,26 @@ test("owner comparison validates both clients and never turns absent evidence in
   ])
     assert.throws(() => comparison({ ...data, ...change }, "org", "me"));
 });
+
+test("first-week setup content matches the web and native targets exist", () => {
+  assert.equal(
+    readFileSync("mobile/lib/first-week.ts", "utf8"),
+    readFileSync("src/lib/first-week.ts", "utf8"),
+  );
+  const guide = readFileSync("mobile/app/first-week.tsx", "utf8");
+  for (const path of [
+    "workspaces",
+    "assets",
+    "temperature",
+    "cleaning",
+    "suppliers",
+    "actions",
+    "inspection-readiness",
+  ]) {
+    assert.ok(guide.includes('"/' + path + '"'));
+    assert.ok(
+      readFileSync("mobile/app/" + path + (path === "assets" ? "/index" : "") + ".tsx", "utf8")
+        .length > 0,
+    );
+  }
+});

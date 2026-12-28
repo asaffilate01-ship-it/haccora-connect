@@ -212,4 +212,3 @@ export function confirmsPurchaseWrite(value: unknown, expected: Record<string, u
     Object.entries(expected).every(([key, field]) => row[key] === field)
   );
 }
-

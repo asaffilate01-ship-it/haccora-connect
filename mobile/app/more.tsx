@@ -44,6 +44,7 @@ const groups: readonly Group[] = [
   [
     "Food safety",
     [
+      ["First seven shifts", "/first-week", ["owner", "manager"], BookOpenCheck],
       ["Safe methods", "/safe-methods", ALL_TENANT_ROLES, BookOpenCheck],
       ["Allergen lookup", "/allergens", ALL_TENANT_ROLES, ShieldCheck],
       ["PPDS labels", "/ppds", ALL_TENANT_ROLES, Tag],

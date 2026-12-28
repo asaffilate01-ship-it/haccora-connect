@@ -59,6 +59,7 @@ function Draft({
   site: string;
   label: string;
 }) {
+  const { role } = useSession();
   const params = useLocalSearchParams<{ stock?: string; scope?: string }>();
   const [vendors, setVendors] = useState<string[]>([]);
   const [vendor, setVendor] = useState("");
@@ -181,13 +182,15 @@ function Draft({
       <Text accessibilityLiveRegion="polite" style={s.small}>
         {message}
       </Text>
-      <Pressable
-        accessibilityRole="link"
-        style={s.button}
-        onPress={() => router.push("/suppliers")}
-      >
-        <Text>View supplier directory →</Text>
-      </Pressable>
+      {role !== "chef" && (
+        <Pressable
+          accessibilityRole="link"
+          style={s.button}
+          onPress={() => router.push("/suppliers")}
+        >
+          <Text>View supplier directory →</Text>
+        </Pressable>
+      )}
       {ready && (
         <>
           <TextInput
