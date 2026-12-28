@@ -78,6 +78,24 @@ test("training shortcuts navigate scoped tools without leaving the practice sess
   await page.locator("#role").selectOption("platform_support");
   await expect(page.locator("#scope")).toContainText("platform support");
   await expect(nav.getByRole("button", { name: "Scan QR", exact: true })).toBeHidden();
+  // Use only the in-memory fixture. Verify rendered navigation against explicit role limits.
+  for (const role of model.sandboxRoles) {
+    await page.locator("#role").selectOption(role);
+    await expect(page.locator("#scope")).toContainText(role.replaceAll("_", " "));
+    const expected = model.visibleSandboxModules(role);
+    const buttons = page.locator("#modules button");
+    await expect(buttons).toHaveCount(expected.length);
+    await expect(buttons).toHaveText(expected.map((m) => m.title));
+    await expect(page.locator("#readonly")).toHaveJSProperty(
+      "hidden",
+      !["inspector", "platform_auditor"].includes(role),
+    );
+    await expect(
+      page.locator("#modules").getByRole("button", { name: "Subscription", exact: true }),
+    ).toHaveCount(["owner", "platform_owner", "platform_auditor"].includes(role) ? 1 : 0);
+  }
+  await page.locator("#role").selectOption("platform_support");
+  await expect(page.locator("#scope")).toContainText("platform support");
   const dimensions = await page.locator("html").evaluate((element) => ({
     client: element.clientWidth,
     scroll: element.scrollWidth,

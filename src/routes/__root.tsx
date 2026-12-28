@@ -82,21 +82,30 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      {
+        name: "viewport",
+        content: "width=device-width, initial-scale=1, viewport-fit=cover",
+      },
       { name: "theme-color", content: "#c8102e" },
       { name: "application-name", content: "Haccora" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "Haccora" },
-      { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
+      {
+        name: "apple-mobile-web-app-status-bar-style",
+        content: "black-translucent",
+      },
       { title: "UK Food Safety Management & HACCP Software | Haccora" },
       {
         name: "description",
         content:
           "Run your UK food safety management system with HACCP, daily checks, allergens, PPDS, equipment, traceability and inspection evidence in Haccora.",
       },
-      { name: "author", content: "iTechLounge" },
+      { name: "author", content: "ITECHLOUNGE LTD" },
       { property: "og:site_name", content: "Haccora" },
-      { property: "og:title", content: "UK Food Safety Management & HACCP Software | Haccora" },
+      {
+        property: "og:title",
+        content: "UK Food Safety Management & HACCP Software | Haccora",
+      },
       {
         property: "og:description",
         content:
@@ -104,21 +113,39 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { property: "og:locale", content: "en_GB" },
-      { property: "og:image", content: "https://haccora.co.uk/og-haccora-v2.png" },
+      {
+        property: "og:image",
+        content: "https://haccora.co.uk/og-haccora-v2.png",
+      },
       {
         property: "og:image:alt",
         content: "Haccora red and navy shield and food safety management",
       },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: "https://haccora.co.uk/og-haccora-v2.png" },
-      { name: "twitter:image:alt", content: "Haccora food safety management" },
+      {
+        name: "twitter:image",
+        content: "https://haccora.co.uk/og-haccora-v2.png",
+      },
+      {
+        name: "twitter:image:alt",
+        content: "Haccora food safety management",
+      },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.ico?v=2", type: "image/x-icon" },
-      { rel: "icon", href: "/favicon.png?v=2", type: "image/png", sizes: "64x64" },
+      {
+        rel: "icon",
+        href: "/favicon.png?v=2",
+        type: "image/png",
+        sizes: "64x64",
+      },
       { rel: "manifest", href: "/manifest.webmanifest?v=2" },
-      { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png?v=2", sizes: "180x180" },
+      {
+        rel: "apple-touch-icon",
+        href: "/icons/apple-touch-icon.png?v=2",
+        sizes: "180x180",
+      },
     ],
   }),
   shellComponent: RootShell,

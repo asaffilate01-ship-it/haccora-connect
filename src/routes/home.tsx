@@ -1,3 +1,4 @@
+import { PublicHeader, PublicFooter } from "@/components/MarketingShell";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/integrations/supabase/haccora-client";
@@ -48,13 +49,18 @@ import { ProductTourDialog } from "@/components/marketing/ProductTourDialog";
 export const Route = createFileRoute("/home")({
   head: () => ({
     meta: [
-      { title: "Haccora product tour — Food safety software for UK businesses" },
+      {
+        title: "Haccora product tour — Food safety software for UK businesses",
+      },
       {
         name: "description",
         content:
           "Simplify HACCP, temperature, cleaning, allergens, staff compliance and inspection prep — one simple platform built for UK food businesses.",
       },
-      { property: "og:title", content: "Haccora product tour — Food safety software for the UK" },
+      {
+        property: "og:title",
+        content: "Haccora product tour — Food safety software for the UK",
+      },
       {
         property: "og:description",
         content:
@@ -62,7 +68,10 @@ export const Route = createFileRoute("/home")({
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://haccora.co.uk/home" },
-      { property: "og:image", content: "https://haccora.co.uk/og-haccora-v2.png" },
+      {
+        property: "og:image",
+        content: "https://haccora.co.uk/og-haccora-v2.png",
+      },
       { property: "og:image:type", content: "image/png" },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
@@ -71,13 +80,19 @@ export const Route = createFileRoute("/home")({
         content: "Haccora — food safety software for UK businesses",
       },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "Explore Haccora — UK food safety management" },
+      {
+        name: "twitter:title",
+        content: "Explore Haccora — UK food safety management",
+      },
       {
         name: "twitter:description",
         content:
           "Explore digital HACCP, kitchen operations, allergen control, traceability and role-based dashboards.",
       },
-      { name: "twitter:image", content: "https://haccora.co.uk/og-haccora-v2.png" },
+      {
+        name: "twitter:image",
+        content: "https://haccora.co.uk/og-haccora-v2.png",
+      },
     ],
     links: [{ rel: "canonical", href: "https://haccora.co.uk/home" }],
     scripts: [
@@ -98,9 +113,24 @@ export const Route = createFileRoute("/home")({
               areaServed: "GB",
               inLanguage: "en-GB",
               offers: [
-                { "@type": "Offer", name: "Food Cart", price: "9.99", priceCurrency: "GBP" },
-                { "@type": "Offer", name: "Complete", price: "24.99", priceCurrency: "GBP" },
-                { "@type": "Offer", name: "Group", price: "59.99", priceCurrency: "GBP" },
+                {
+                  "@type": "Offer",
+                  name: "Food Cart",
+                  price: "9.99",
+                  priceCurrency: "GBP",
+                },
+                {
+                  "@type": "Offer",
+                  name: "Complete",
+                  price: "24.99",
+                  priceCurrency: "GBP",
+                },
+                {
+                  "@type": "Offer",
+                  name: "Group",
+                  price: "59.99",
+                  priceCurrency: "GBP",
+                },
               ],
               featureList: [
                 "Digital HACCP plan",
@@ -141,9 +171,8 @@ export const Route = createFileRoute("/home")({
 
 function Landing() {
   return (
-    <div className="marketing-shell min-h-screen bg-white text-foreground pb-20 md:pb-0">
-      <TopBar />
-      <SubNav />
+    <div className="marketing-shell min-h-screen bg-white text-foreground ">
+      <PublicHeader />
       <main id="main-content" tabIndex={-1}>
         <Hero />
         <ChefsMarquee />
@@ -161,8 +190,7 @@ function Landing() {
         <FaqSection />
         <CtaFooter />
       </main>
-      <SiteFooter />
-      <StickyMobileCTA />
+      <PublicFooter />
     </div>
   );
 }
@@ -193,116 +221,6 @@ function ChefsMarquee() {
 }
 
 /* ────────────────────────────────────────────── sticky mobile CTA */
-function StickyMobileCTA() {
-  const { t } = useI18n();
-  return (
-    <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-black/95 backdrop-blur border-t border-white/10 pb-safe">
-      <div className="px-4 py-3 flex items-center gap-2">
-        {PUBLIC_CONFIG.legal.phone && (
-          <a
-            href={`tel:${PUBLIC_CONFIG.legal.phone.replace(/\s/g, "")}`}
-            className="btn-red-outline flex-1 !py-2.5 !text-xs"
-          >
-            <Phone size={14} /> {PUBLIC_CONFIG.legal.phone}
-          </a>
-        )}
-        <a href="#contact" className="btn-red flex-[1.4] !py-2.5 !text-xs">
-          {t("nav.contact") ?? "Contact us"} <ArrowRight size={14} />
-        </a>
-      </div>
-    </div>
-  );
-}
-
-/* ────────────────────────────────────────────── top bar (black) */
-function TopBar() {
-  const { t } = useI18n();
-  return (
-    <div className="bg-black text-white">
-      <div className="mx-auto max-w-[1400px] px-3 md:px-8 h-14 md:h-20 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 md:gap-4">
-        <BrandLogo light imgClassName="h-12 md:h-16 w-auto" />
-
-        <div className="flex items-center gap-1.5 md:gap-3 shrink-0">
-          <Link
-            to="/help"
-            aria-label="Search the Haccora Help Centre"
-            className="hidden md:flex items-center h-10 rounded-full bg-white/8 border border-white/12 px-4 min-w-[220px] text-sm text-white/60 hover:bg-white/12 hover:text-white transition"
-          >
-            <Search size={14} />
-            <span className="ml-2">{t("nav.search") ?? "Search help centre"}</span>
-          </Link>
-          <Link
-            to="/login"
-            className="btn-red-outline !px-3 !py-2 !text-xs sm:!px-5 sm:!py-3 sm:!text-sm"
-          >
-            {t("nav.login") ?? "Login"}
-          </Link>
-          <a href="#contact" className="btn-red !px-3 !py-2 !text-xs md:!px-5 md:!py-3 md:!text-sm">
-            {t("nav.contact") ?? "Contact Us"}
-          </a>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ────────────────────────────────────────────── sub nav (white) */
-function SubNav() {
-  const { t } = useI18n();
-  const routeLinks = [
-    { to: "/features" as const, label: t("nav.modules") ?? "Food Safety Software" },
-    { to: "/pricing" as const, label: t("nav.pricing") ?? "Pricing" },
-    { to: "/help" as const, label: "Help centre" },
-    { to: "/blog" as const, label: t("nav.blog") ?? "Blog" },
-    { to: "/contact" as const, label: t("nav.contact") ?? "Contact" },
-  ];
-  const anchorLinks = [
-    { href: "#regulation", label: t("nav.regulation") ?? "Regulation" },
-    { href: "#inspector", label: "Inspector Mode" },
-  ];
-  return (
-    <div className="border-b border-black/10 bg-white">
-      <div className="mx-auto max-w-[1400px] px-3 md:px-8 h-12 md:h-14 flex items-center justify-between gap-4">
-        <nav
-          aria-label="Primary"
-          className="flex-1 flex items-center gap-4 md:gap-8 text-[0.78rem] md:text-[0.95rem] font-bold text-black whitespace-nowrap overflow-x-auto no-scrollbar -mx-1 px-1"
-          style={{ scrollbarWidth: "none" }}
-        >
-          {routeLinks.map((l) => (
-            <Link
-              key={l.to}
-              to={l.to}
-              className="hover:text-[color:var(--color-alert-red)] transition shrink-0"
-            >
-              {l.label}
-            </Link>
-          ))}
-          {anchorLinks.map((l) => (
-            <a
-              key={l.href}
-              href={l.href}
-              className="hover:text-[color:var(--color-alert-red)] transition shrink-0"
-            >
-              {l.label}
-            </a>
-          ))}
-        </nav>
-
-        {PUBLIC_CONFIG.legal.phone && (
-          <a
-            href={`tel:${PUBLIC_CONFIG.legal.phone.replace(/\s/g, "")}`}
-            className="hidden md:inline-flex items-center gap-2 text-black font-black text-lg shrink-0"
-          >
-            <Phone size={16} className="text-[color:var(--color-alert-red)]" />{" "}
-            {PUBLIC_CONFIG.legal.phone}
-          </a>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/* ────────────────────────────────────────────── hero (red→orange) */
 function Hero() {
   const { t } = useI18n();
   return (
@@ -535,7 +453,11 @@ function Regulation() {
   const { t } = useI18n();
   const cards = (
     ["england", "wales", "scotland", "northernIreland", "haccp", "allergens"] as const
-  ).map((k) => ({ k, title: t(`reg.card.${k}.t`), body: t(`reg.card.${k}.b`) }));
+  ).map((k) => ({
+    k,
+    title: t(`reg.card.${k}.t`),
+    body: t(`reg.card.${k}.b`),
+  }));
 
   return (
     <section id="regulation" className="bg-[color:var(--color-cream)]">
@@ -556,7 +478,11 @@ function Regulation() {
               <div className="flex items-center gap-3">
                 <span
                   className="icon-3d"
-                  style={{ height: "2.75rem", width: "2.75rem", borderRadius: "0.85rem" }}
+                  style={{
+                    height: "2.75rem",
+                    width: "2.75rem",
+                    borderRadius: "0.85rem",
+                  }}
                 >
                   <Building2 size={18} strokeWidth={2.4} />
                 </span>
@@ -597,8 +523,16 @@ function OutcomesBand() {
   const stats = [
     { icon: Clock, v: t("outcomes.hours.value"), l: t("outcomes.hours.label") },
     { icon: Zap, v: t("outcomes.faster.value"), l: t("outcomes.faster.label") },
-    { icon: Recycle, v: t("outcomes.waste.value"), l: t("outcomes.waste.label") },
-    { icon: CalendarCheck, v: t("outcomes.audit.value"), l: t("outcomes.audit.label") },
+    {
+      icon: Recycle,
+      v: t("outcomes.waste.value"),
+      l: t("outcomes.waste.label"),
+    },
+    {
+      icon: CalendarCheck,
+      v: t("outcomes.audit.value"),
+      l: t("outcomes.audit.label"),
+    },
   ];
   return (
     <section className="bg-black text-white">
@@ -631,12 +565,28 @@ function OutcomesBand() {
 function IndustriesStrip() {
   const { t } = useI18n();
   const items = [
-    { icon: Utensils, k: "restaurant", to: "/industries/restaurants-and-cafes" as const },
+    {
+      icon: Utensils,
+      k: "restaurant",
+      to: "/industries/restaurants-and-cafes" as const,
+    },
     { icon: Hotel, k: "hotel", to: null },
-    { icon: Coffee, k: "cafe", to: "/industries/restaurants-and-cafes" as const },
+    {
+      icon: Coffee,
+      k: "cafe",
+      to: "/industries/restaurants-and-cafes" as const,
+    },
     { icon: Beer, k: "pub", to: "/industries/pubs-and-bars" as const },
-    { icon: TruckIcon, k: "takeaway", to: "/industries/takeaways-and-fast-food" as const },
-    { icon: ChefHat, k: "canteen", to: "/industries/care-homes-and-schools" as const },
+    {
+      icon: TruckIcon,
+      k: "takeaway",
+      to: "/industries/takeaways-and-fast-food" as const,
+    },
+    {
+      icon: ChefHat,
+      k: "canteen",
+      to: "/industries/care-homes-and-schools" as const,
+    },
   ];
   return (
     <section className="bg-[color:var(--color-cream)]">
@@ -785,10 +735,30 @@ function ResourcesBand() {
 /* ────────────────────────────────────────────── product preview */
 function ProductPreview() {
   const checks = [
-    { label: "Walk-in fridge", value: "3.1°C", state: "ok" as const, time: "07:12" },
-    { label: "Chest freezer", value: "-19.4°C", state: "ok" as const, time: "07:14" },
-    { label: "Hot hold — curry", value: "61.8°C", state: "warn" as const, time: "12:05" },
-    { label: "Probe — chicken", value: "78.2°C", state: "ok" as const, time: "12:22" },
+    {
+      label: "Walk-in fridge",
+      value: "3.1°C",
+      state: "ok" as const,
+      time: "07:12",
+    },
+    {
+      label: "Chest freezer",
+      value: "-19.4°C",
+      state: "ok" as const,
+      time: "07:14",
+    },
+    {
+      label: "Hot hold — curry",
+      value: "61.8°C",
+      state: "warn" as const,
+      time: "12:05",
+    },
+    {
+      label: "Probe — chicken",
+      value: "78.2°C",
+      state: "ok" as const,
+      time: "12:22",
+    },
   ];
   const tasks = [
     { label: "Opening checks", done: true },
@@ -954,127 +924,5 @@ function FaqSection() {
         </div>
       </div>
     </section>
-  );
-}
-
-function SiteFooter() {
-  const { t } = useI18n();
-  return (
-    <footer className="bg-black text-white/70">
-      <div className="mx-auto max-w-[1400px] px-4 md:px-8 py-12 grid md:grid-cols-4 gap-8 text-sm">
-        <div>
-          <BrandLogo light to="" imgClassName="h-16 w-auto" />
-
-          <p className="mt-2 text-white/50 text-xs leading-relaxed max-w-xs">{t("brand.tag")}</p>
-          <div className="mt-5">
-            <FollowBar dark />
-          </div>
-        </div>
-        <div>
-          <div className="text-white text-xs font-black uppercase tracking-widest">
-            {t("footer.section.platform")}
-          </div>
-          <ul className="mt-3 space-y-2">
-            <li>
-              <a href="#pillars" className="hover:text-white">
-                {t("nav.modules")}
-              </a>
-            </li>
-            <li>
-              <a href="#inspector" className="hover:text-white">
-                Inspector Mode
-              </a>
-            </li>
-            <li>
-              <a href="#regulation" className="hover:text-white">
-                {t("nav.regulation")}
-              </a>
-            </li>
-            <li>
-              <a href="#pricing" className="hover:text-white">
-                {t("nav.pricing")}
-              </a>
-            </li>
-            <li>
-              <Link to="/blog" className="hover:text-white">
-                {t("nav.blog") ?? "Blog"}
-              </Link>
-            </li>
-          </ul>
-        </div>
-        <div>
-          <div className="text-white text-xs font-black uppercase tracking-widest">
-            {t("footer.section.support")}
-          </div>
-          <ul className="mt-3 space-y-2">
-            <li>
-              <Link to="/legal/complaints" className="hover:text-white">
-                {t("footer.complaints")}
-              </Link>
-            </li>
-            <li>
-              {PUBLIC_CONFIG.supportUrl ? (
-                <a href={PUBLIC_CONFIG.supportUrl} className="hover:text-white">
-                  {t("footer.help")}
-                </a>
-              ) : (
-                <Link to="/help" className="hover:text-white">
-                  {t("footer.help")}
-                </Link>
-              )}
-            </li>
-            {PUBLIC_CONFIG.statusUrl && (
-              <li>
-                <a href={PUBLIC_CONFIG.statusUrl} className="hover:text-white">
-                  {t("footer.status")}
-                </a>
-              </li>
-            )}
-          </ul>
-        </div>
-        <div>
-          <div className="text-white text-xs font-black uppercase tracking-widest">
-            {t("footer.section.legal")}
-          </div>
-          <ul className="mt-3 space-y-2">
-            <li>
-              <Link to="/legal/company-details" className="hover:text-white">
-                {t("footer.company")}
-              </Link>
-            </li>
-            <li>
-              <Link to="/legal/privacy" className="hover:text-white">
-                {t("footer.privacy")}
-              </Link>
-            </li>
-            <li>
-              <Link to="/legal/terms" className="hover:text-white">
-                {t("footer.terms")}
-              </Link>
-            </li>
-            <li>
-              <Link to="/legal/cookies" className="hover:text-white">
-                {t("footer.cookies")}
-              </Link>
-            </li>
-            <li>
-              <Link to="/legal/data-processing" className="hover:text-white">
-                {t("footer.dataProcessing")}
-              </Link>
-            </li>
-            <li>
-              <Link to="/legal/accessibility" className="hover:text-white">
-                {t("footer.accessibility")}
-              </Link>
-            </li>
-          </ul>
-        </div>
-      </div>
-      <div className="border-t border-white/10">
-        <div className="mx-auto max-w-[1400px] px-4 md:px-8 py-5 text-xs text-white/70">
-          {t("footer.rights")}
-        </div>
-      </div>
-    </footer>
   );
 }

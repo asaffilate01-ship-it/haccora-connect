@@ -352,15 +352,27 @@ function SiteDashboard({ organizationId, locationId, userId }: SiteScope) {
         </View>
       </View>
 
-      <Text style={styles.eyebrow}>{date.toUpperCase()}</Text>
-      <Text style={styles.title}>Good day, {firstName}.</Text>
-      <View style={styles.locationRow}>
-        <MapPin color={colours.subtle} size={14} strokeWidth={2.2} />
-        <Text style={styles.location}>
-          {[organizationName, locationName].filter(Boolean).join(" · ") || "Your Haccora workspace"}
+      <View
+        style={{
+          backgroundColor: colours.ink,
+          borderRadius: 22,
+          padding: 20,
+          marginVertical: 12,
+          gap: 6,
+        }}
+      >
+        <Text style={[styles.eyebrow, { color: "#ffb7be" }]}>{date.toUpperCase()}</Text>
+        <Text style={[styles.title, { color: "white", fontSize: 27, lineHeight: 33 }]}>
+          Welcome back, {firstName}
         </Text>
+        <View style={styles.locationRow}>
+          <MapPin color={colours.subtle} size={14} strokeWidth={2.2} />
+          <Text style={[styles.location, { color: "#e4e3de", fontSize: 14 }]}>
+            {[organizationName, locationName].filter(Boolean).join(" · ") ||
+              "Your Haccora workspace"}
+          </Text>
+        </View>
       </View>
-
       <View style={styles.grid}>
         {[
           ...(role === "owner" ? [["Sites", "/kitchens"]] : []),

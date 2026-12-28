@@ -19,7 +19,9 @@ import {
   Loader2,
 } from "lucide-react";
 
-export const Route = createFileRoute("/app/training")({ component: TrainingPage });
+export const Route = createFileRoute("/app/training")({
+  component: TrainingPage,
+});
 
 interface Course {
   id: string;
@@ -304,39 +306,6 @@ function TrainingWorkspace() {
           </Link>
         </section>
       )}
-      <section className="surface flex flex-wrap items-center justify-between gap-4 p-5">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <PlayCircle size={20} className="text-primary" />
-            <h2 className="font-display text-lg">Practical training demonstration</h2>
-          </div>
-          <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-            {demo
-              ? "Use the workspace tools above to practise actual workflows. Switch to an authorised reviewer and check the saved evidence. Demo records are not real qualifications."
-              : "Practise guided exercises or explore the interactive demo with fictional records and a private access code. Practice records are not real qualifications."}
-          </p>
-        </div>
-        {!demo && (
-          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-            <a
-              href="https://haccora.co.uk/practice"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-secondary min-h-11 text-sm"
-            >
-              Open guided practice
-            </a>
-            <a
-              href="https://haccora.co.uk/demo"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn-secondary min-h-11 text-sm"
-            >
-              Open interactive demo
-            </a>
-          </div>
-        )}
-      </section>
 
       {user && user.role !== "inspector" && (
         <FoodHygieneRegister key={`${user.id}:${user.organizationId}:${user.role}`} />

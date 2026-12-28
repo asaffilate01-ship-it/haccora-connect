@@ -40,12 +40,12 @@ export const screen = {
 // Compact operational scale for phones and tablets. React Native font scaling
 // remains enabled so the user's accessibility setting is still respected.
 export const typeScale = {
-  micro: 9,
-  caption: 10,
-  body: 11.5,
-  label: 12.5,
-  section: 14,
+  micro: 11,
+  caption: 12,
+  body: 14,
+  label: 14,
+  section: 17,
   title: 21,
-  hero: 23,
+  hero: 27,
   input: 16,
 } as const;

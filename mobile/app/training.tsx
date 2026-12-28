@@ -219,38 +219,7 @@ function TrainingWorkspace() {
       <Text style={styles.intro}>
         Record completed UK food-safety training and keep renewal evidence inspection ready.
       </Text>
-      <View style={styles.form}>
-        <Text style={styles.formTitle}>Practise before recording</Text>
-        <Text style={styles.intro}>
-          Guided practice and the interactive demo use fictional records and a private access code.
-          Practice records never change your real training evidence.
-        </Text>
-        <Pressable
-          accessibilityRole="link"
-          style={styles.primary}
-          onPress={() => {
-            void Linking.openURL("https://haccora.co.uk/practice").catch(() =>
-              Alert.alert(
-                "Practice portal unavailable",
-                "Open haccora.co.uk/practice in a browser.",
-              ),
-            );
-          }}
-        >
-          <Text style={styles.primaryText}>Open guided practice</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="link"
-          style={styles.primary}
-          onPress={() => {
-            void Linking.openURL("https://haccora.co.uk/demo").catch(() =>
-              Alert.alert("Demo unavailable", "Open haccora.co.uk/demo in a browser."),
-            );
-          }}
-        >
-          <Text style={styles.primaryText}>Open interactive demo</Text>
-        </Pressable>
-      </View>
+
       {status === "error" && (
         <Text accessibilityRole="alert" style={styles.intro}>
           Training evidence is unavailable. Pull to refresh before making qualification decisions.
@@ -470,7 +439,12 @@ function Field({
 const styles = StyleSheet.create({
   canvas: { backgroundColor: colours.canvas },
   page: { ...screen, gap: 12 },
-  eyebrow: { color: "#c8102e", fontSize: 10, fontWeight: "900", letterSpacing: 1.8 },
+  eyebrow: {
+    color: "#c8102e",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.8,
+  },
   title: { fontSize: 22, fontWeight: "800" },
   intro: { color: "#666", fontSize: 12, lineHeight: 17 },
   form: {
@@ -538,7 +512,12 @@ const styles = StyleSheet.create({
     gap: 7,
     padding: 14,
   },
-  cardHeader: { alignItems: "flex-start", flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  cardHeader: {
+    alignItems: "flex-start",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
   flex: { flex: 1 },
   cardTitle: { fontSize: 14, fontWeight: "800" },
   meta: { color: "#777", fontSize: 10, marginTop: 2 },

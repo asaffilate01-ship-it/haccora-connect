@@ -146,7 +146,7 @@ test("franchise estimate updates and carries the selected premises into sales en
   );
 });
 
-test("sector visuals load locally and lead to private demo requests", async ({ page }) => {
+test("sector visuals load locally and lead to trial enquiries", async ({ page }) => {
   const paths = [
     "/industries/restaurants-and-cafes",
     "/industries/takeaways-and-fast-food",
@@ -174,9 +174,9 @@ test("sector visuals load locally and lead to private demo requests", async ({ p
     await expect
       .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
       .toBeGreaterThan(0);
-    await expect(page.getByRole("link", { name: "Request private demo access" })).toHaveAttribute(
+    await expect(page.getByRole("link", { name: "Request a sector trial" })).toHaveAttribute(
       "href",
-      "/contact?access=demo",
+      "/contact?interest=trial",
     );
     const dimensions = await page.locator("html").evaluate((element) => ({
       client: element.clientWidth,
@@ -184,11 +184,9 @@ test("sector visuals load locally and lead to private demo requests", async ({ p
     }));
     expect(dimensions.scroll).toBeLessThanOrEqual(dimensions.client + 1);
   }
-  await page.getByRole("link", { name: "Request private demo access" }).click();
-  await expect(page).toHaveURL(/\/contact\?access=demo$/);
-  await expect(
-    page.getByRole("heading", { name: /Request private training access/ }),
-  ).toBeVisible();
+  await page.getByRole("link", { name: "Request a sector trial" }).click();
+  await expect(page).toHaveURL(/\/contact\?interest=trial$/);
+  await expect(page.getByRole("heading", { name: /Request your two-month trial/ })).toBeVisible();
 });
 
 test("solution guides expose canonical metadata and a real blank CSV", async ({ page }) => {
@@ -235,44 +233,28 @@ test("UK paper templates lead to the short reviewed trial on a narrow screen", a
   await expect(page.locator('form:has(input[name="consent"]) :required:visible')).toHaveCount(4);
 });
 
-test("guest opens a shift, escalates, changes roles and resets without sign-in", async ({
-  page,
-}) => {
+test("public menu connects pricing, help and status without training prompts", async ({ page }) => {
   await page.goto("/");
-  const panel = page.getByRole("region", { name: "Sample kitchen" });
-  const opening = panel.getByRole("button", { name: /Record opening check/ });
-  await expect(opening).toBeEnabled();
-  await opening.evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" }));
-  await expect
-    .poll(() => opening.evaluate((el) => el.getBoundingClientRect().top))
-    .toBeGreaterThanOrEqual(82);
-  await opening.click();
-  const fridge = panel.getByRole("button", { name: /Flag a fridge exception/ });
-  await expect
-    .poll(() =>
-      fridge.evaluate((el) => {
-        const box = el.getBoundingClientRect();
-        return (
-          box.top >= 82 &&
-          box.bottom <= window.innerHeight &&
-          el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
-        );
-      }),
-    )
-    .toBe(true);
-  await panel.getByRole("button", { name: /Flag a fridge exception/ }).click();
-  await expect(panel.getByText(/Switch to Manager/)).toBeVisible();
-  await panel.getByRole("button", { name: "Manager", exact: true }).click();
-  for (const step of [
-    /Verify the follow-up/,
-    /Draft the replenishment/,
-    /Review the £12 draft/,
-    /Finish the handover/,
-  ])
-    await panel.getByRole("button", { name: step }).click();
-  await expect(panel.getByRole("heading", { name: "Handover complete" })).toBeVisible();
-  await panel.getByRole("button", { name: "Reset practice" }).click();
-  await expect(panel.getByText("0 of 6 complete")).toBeVisible();
-  await panel.getByText("Review shift handover", { exact: true }).click();
-  await expect(panel.getByText(/Opening pending.*Fridge check pending/)).toBeVisible();
+  await expect(
+    page.locator('a[href*="/practice"],a[href*="/demo"],a[href*="access=demo"]'),
+  ).toHaveCount(0);
+  const menu = page.getByRole("button", { name: "Open menu" });
+  const mobile = await menu.isVisible();
+  if (mobile) await menu.click();
+  const nav = page.getByRole("navigation", {
+    name: mobile ? "Mobile navigation" : "Primary",
+    exact: true,
+  });
+  await nav.getByRole("link", { name: "Pricing", exact: true }).click();
+  await expect(page).toHaveURL(/\/pricing$/);
+  await expect(page.getByLabel("Operational food premises")).toBeVisible();
+  if (mobile) await menu.click();
+  await nav.getByRole("link", { name: "Help", exact: true }).click();
+  await expect(page).toHaveURL(/\/help$/);
+  await page.getByRole("link", { name: "Check service status", exact: true }).click();
+  await expect(page).toHaveURL(/\/status$/);
+  await expect(page.getByText("Responding", { exact: true })).toBeVisible();
+  await page.route("**/health.json", (r) => r.fulfill({ status: 503, body: "unavailable" }));
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByText("Unable to reach website")).toBeVisible();
 });

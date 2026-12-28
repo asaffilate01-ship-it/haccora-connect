@@ -43,7 +43,8 @@ test("practice, demo and marketing entries offer request access without transmit
     read("src/routes/index.tsx"),
   ]);
   assert.match(practice, /contact\?access=practice/);
-  for (const source of [demo, server, home]) {
+  assert.doesNotMatch(home, /contact\?access=demo/);
+  for (const source of [demo, server]) {
     assert.match(source, /contact\?access=demo/);
     assert.doesNotMatch(source, /contact\?access=(?:demo|practice)&/);
   }

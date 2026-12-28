@@ -1,3 +1,4 @@
+import { PublicHeader, PublicFooter } from "@/components/MarketingShell";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
 import { FollowBar } from "@/components/SocialIcons";
@@ -55,17 +56,7 @@ function BlogIndex() {
 
   return (
     <div className="min-h-screen bg-white text-foreground">
-      {/* black top bar */}
-      <div className="bg-black text-white">
-        <div className="mx-auto max-w-[1400px] px-4 md:px-8 h-16 md:h-20 flex items-center justify-between gap-4">
-          <BrandLogo light imgClassName="h-14 md:h-16 w-auto" />
-
-          <div className="flex items-center gap-3">
-            <FollowBar dark />
-          </div>
-        </div>
-      </div>
-
+      <PublicHeader />
       {/* header */}
       <section className="border-b border-black/10 bg-white">
         <div className="mx-auto max-w-[1400px] px-4 md:px-8 py-16 md:py-24 grid md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-10 items-end">
@@ -192,12 +183,7 @@ function BlogIndex() {
         </div>
       </section>
 
-      <footer className="bg-black text-white/70">
-        <div className="mx-auto max-w-[1400px] px-4 md:px-8 py-10 flex flex-wrap items-center justify-between gap-6 text-sm">
-          <div>© {new Date().getFullYear()} Haccora</div>
-          <FollowBar dark />
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

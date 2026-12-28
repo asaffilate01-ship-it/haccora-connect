@@ -685,40 +685,40 @@ function RoleHero({
   const { t } = useI18n();
   const theme = {
     owner: {
-      bg: "bg-[#0b0f1a] text-white",
-      accent: "text-[#f4b544]",
+      bg: "bg-[#151515] text-white",
+      accent: "text-[#ffb7be]",
       icon: DollarSign,
       eye: "dash.owner.hero.eye",
       ti: "dash.owner.hero.t",
       bo: "dash.owner.hero.b",
     },
     manager: {
-      bg: "bg-[color:var(--color-alert-red)] text-white",
-      accent: "text-white",
+      bg: "bg-[#151515] text-white",
+      accent: "text-[#ffb7be]",
       icon: ClipboardList,
       eye: "dash.manager.hero.eye",
       ti: "dash.manager.hero.t",
       bo: "dash.manager.hero.b",
     },
     chef: {
-      bg: "bg-gradient-to-br from-emerald-700 to-emerald-900 text-white",
-      accent: "text-emerald-200",
+      bg: "bg-[#151515] text-white",
+      accent: "text-[#ffb7be]",
       icon: ChefHat,
       eye: "dash.chef.hero.eye",
       ti: "dash.chef.hero.t",
       bo: "dash.chef.hero.b",
     },
     staff: {
-      bg: "bg-gradient-to-br from-sky-600 to-indigo-700 text-white",
-      accent: "text-sky-100",
+      bg: "bg-[#151515] text-white",
+      accent: "text-[#ffb7be]",
       icon: BookOpen,
       eye: "dash.staff.hero.eye",
       ti: "dash.staff.hero.t",
       bo: "dash.staff.hero.b",
     },
     inspector: {
-      bg: "bg-white border border-border text-foreground",
-      accent: "text-[color:var(--color-alert-red)]",
+      bg: "bg-[#151515] text-white",
+      accent: "text-[#ffb7be]",
       icon: Gavel,
       eye: "inspector.eyebrow",
       ti: "inspector.title",
@@ -727,7 +727,7 @@ function RoleHero({
   }[role as "owner" | "manager" | "chef" | "staff" | "inspector"];
   const Icon = theme.icon;
   return (
-    <div className={`rounded-2xl overflow-hidden ${theme.bg} shadow-lg`}>
+    <div className={`rounded-3xl overflow-hidden ${theme.bg} shadow-sm`}>
       <div className="p-5 md:p-8 flex items-start gap-4 md:gap-6">
         <div className="hidden sm:grid h-12 w-12 md:h-14 md:w-14 place-items-center rounded-2xl bg-white/10 backdrop-blur">
           <Icon size={26} />
@@ -738,7 +738,7 @@ function RoleHero({
           >
             {t(theme.eye)}
           </div>
-          <h1 className="mt-1.5 font-display text-2xl md:text-4xl leading-tight">
+          <h1 className="mt-1.5 text-3xl font-bold tracking-tight md:text-4xl leading-tight">
             {t("dash.hello.role")}, {firstName}
           </h1>
           <p className="mt-1.5 text-sm md:text-base opacity-85 max-w-2xl">{t(theme.bo)}</p>
