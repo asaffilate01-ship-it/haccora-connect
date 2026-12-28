@@ -58,3 +58,21 @@ test("food safety terminology and punctuation find the same tools on web and nat
   );
   assert.ok(source.includes(nativeSource.trim()));
 });
+
+test("every workspace menu destination has the same direct-entry permission", async () => {
+  const shell = await readFile(new URL("../src/routes/app.tsx", import.meta.url), "utf8");
+  const guards = new Map(
+    Array.from(shell.matchAll(/prefix: "(\/app\/[^"]+)", nav: "([^"]+)"/g), (m) => [m[1], m[2]]),
+  );
+  const destinations = Array.from(
+    shell.matchAll(/to: "(\/app\/[^"]+)"[^{}]*?nav: "([^"]+)"/g),
+    (m) => [m[1], m[2]],
+  );
+  assert.ok(destinations.length >= 52);
+  for (const [path, permission] of destinations) {
+    assert.equal(guards.get(path), permission, path);
+  }
+  assert.equal(guards.get("/app/settings"), "settings");
+  assert.equal(isWorkspaceRoute("/app/haccp-flows", "/app/haccp"), false);
+  assert.equal(guards.get("/app/haccp-flows"), "haccp");
+});

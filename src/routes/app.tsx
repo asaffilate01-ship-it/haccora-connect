@@ -277,6 +277,7 @@ function AppShell() {
       { prefix: "/app/traceability", nav: "recalls" },
       { prefix: "/app/ppds", nav: "labels" },
       { prefix: "/app/haccp", nav: "haccp" },
+      { prefix: "/app/haccp-flows", nav: "haccp" },
       { prefix: "/app/checks", nav: "checks" },
       { prefix: "/app/temperature", nav: "temperature" },
       { prefix: "/app/cleaning", nav: "cleaning" },
