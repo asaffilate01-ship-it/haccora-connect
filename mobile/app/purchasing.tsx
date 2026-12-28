@@ -175,6 +175,9 @@ function Draft({
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[screen, { gap: 14 }]}>
       <Text style={s.small}>{label} · Online only</Text>
       <Text style={s.heading}>Purchase draft</Text>
+      <Pressable accessibilityRole="link" style={s.button} onPress={() => router.push("/orders")}>
+        <Text>Review purchase orders →</Text>
+      </Pressable>
       <Text accessibilityLiveRegion="polite" style={s.small}>
         {message}
       </Text>

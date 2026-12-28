@@ -55,6 +55,7 @@ const groups: readonly Group[] = [
     "Inventory",
     [
       ["Compare kitchens", "/kitchens", ["owner"], Truck],
+      ["Purchase orders", "/orders", ["owner", "manager", "chef"], Truck],
       ["Purchase draft", "/purchasing", ["owner", "manager", "chef"], Truck],
       ["Stock & replenishment", "/stock", ALL_TENANT_ROLES, Boxes],
       ["Supplier review", "/suppliers", ["owner", "manager"], Truck],
@@ -155,7 +156,10 @@ export default function More() {
           name,
           items.filter(([label, route, roles]) => {
             if (!role || !roles.includes(role)) return false;
-            if (route === "/purchasing" && !mayOrder(role, workspace.actionPermissions))
+            if (
+              (route === "/purchasing" || route === "/orders") &&
+              !mayOrder(role, workspace.actionPermissions)
+            )
               return false;
             return matchesWorkspaceSearch(query, name, label, route);
           }),

@@ -1,3 +1,4 @@
+import { SupplierRecord } from "@/components/SupplierRecord";
 import { ItemisedDraft } from "@/components/ItemisedDraft";
 import { GovernedReviewCard } from "@/components/GovernedReviewCard";
 import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
@@ -509,6 +510,15 @@ function SitePurchasing({
                     </button>
                   )}
                 </div>
+                {canApprove && ["sent", "partial", "received"].includes(order.status) && (
+                  <SupplierRecord
+                    org={organizationId}
+                    site={locationId}
+                    actor={userId}
+                    order={order.id}
+                    gbp={order.total_eur}
+                  />
+                )}
               </li>
             ))}
           </ul>

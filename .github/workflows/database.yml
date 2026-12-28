@@ -160,7 +160,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$HACCORA_CI_DB_CONTAINER" =~ ^supabase_db_haccora_ci_[a-f0-9]{24}$ ]]
-          for version in 20261203224000 20261204202000 20261217170000 20261228113000 20261228124500 20261228131000; do
+          for version in 20261203224000 20261204202000 20261217170000 20261228113000 20261228124500 20261228131000 20261228134000; do
             files=(supabase/migrations/"$version"_*.sql)
             [[ ${#files[@]} -eq 1 && -f "${files[0]}" ]]
             docker exec -i "$HACCORA_CI_DB_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres < "${files[0]}"
