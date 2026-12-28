@@ -85,8 +85,8 @@ function SupportPage() {
 }
 
 function CaseWorkspace({ org }: { org: string }) {
-  const caseRequest = useRef(0);
-  const messageRequest = useRef(0);
+  const caseRequest = useRef({ id: 0 });
+  const messageRequest = useRef({ id: 0 });
   const submitting = useRef(false);
   const [failed, setFailed] = useState(false);
   const [threadId, setThreadId] = useState("");
@@ -109,7 +109,7 @@ function CaseWorkspace({ org }: { org: string }) {
   });
 
   const loadCases = useCallback(async () => {
-    const token = ++caseRequest.current;
+    const token = ++caseRequest.current.id;
     setLoading(true);
     try {
       const {
@@ -126,7 +126,7 @@ function CaseWorkspace({ org }: { org: string }) {
         .order("updated_at", { ascending: false })
         .order("id")
         .limit(100);
-      if (token !== caseRequest.current) return;
+      if (token !== caseRequest.current.id) return;
       if (readError || !Array.isArray(data) || count === null) throw Error();
       const rows = data as SupportCase[];
       setCases(rows);
@@ -136,17 +136,17 @@ function CaseWorkspace({ org }: { org: string }) {
         current && rows.some((c) => c.id === current) ? current : (rows[0]?.id ?? null),
       );
     } catch {
-      if (token !== caseRequest.current) return;
+      if (token !== caseRequest.current.id) return;
       setSelectedId(null);
       setCases([]);
       setFailed(true);
       setTotal(null);
     } finally {
-      if (token === caseRequest.current) setLoading(false);
+      if (token === caseRequest.current.id) setLoading(false);
     }
   }, [org]);
   const loadMessages = useCallback(async (caseId: string) => {
-    const token = ++messageRequest.current;
+    const token = ++messageRequest.current.id;
     setThreadId("");
     setThreadFailed(false);
     setMessages([]);
@@ -158,26 +158,28 @@ function CaseWorkspace({ org }: { org: string }) {
         .eq("is_internal", false)
         .order("created_at", { ascending: true })
         .order("id");
-      if (token !== messageRequest.current) return;
+      if (token !== messageRequest.current.id) return;
       if (readError || !Array.isArray(data) || data.some((m) => m.case_id !== caseId))
         throw Error();
       setMessages(data as SupportMessage[]);
       setThreadId(caseId);
     } catch {
-      if (token === messageRequest.current) setThreadFailed(true);
+      if (token === messageRequest.current.id) setThreadFailed(true);
     }
   }, []);
   useEffect(() => {
     void loadCases();
+    const requests = caseRequest.current;
     return () => {
-      caseRequest.current++;
+      requests.id++;
     };
   }, [loadCases]);
   useEffect(() => {
     setReply("");
     if (selectedId) void loadMessages(selectedId);
+    const requests = messageRequest.current;
     return () => {
-      messageRequest.current++;
+      requests.id++;
     };
   }, [selectedId, loadMessages]);
 

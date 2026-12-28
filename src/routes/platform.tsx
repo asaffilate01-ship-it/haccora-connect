@@ -196,7 +196,7 @@ function ScopedPlatform() {
 }
 
 function PlatformOperations() {
-  const version = useRef(0);
+  const version = useRef({ id: 0 });
   const [loadFailed, setLoadFailed] = useState(false);
   const { user, hydrated, signOut } = useAuth();
   const canAuditPlatform =
@@ -243,7 +243,7 @@ function PlatformOperations() {
 
   const load = useCallback(async () => {
     if (!user?.platformRole) return;
-    const request = ++version.current;
+    const request = ++version.current.id;
     setLoading(true);
     setError("");
     try {
@@ -288,7 +288,7 @@ function PlatformOperations() {
         supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
         supabase.auth.mfa.listFactors(),
       ]);
-      if (request !== version.current) return;
+      if (request !== version.current.id) return;
       const failure =
         dashboardResult.error ||
         customersResult.error ||
@@ -332,7 +332,7 @@ function PlatformOperations() {
       setMfaLevel(assuranceResult.data?.currentLevel ?? "aal1");
       setMfaFactors((factorsResult.data?.totp ?? []) as MfaFactor[]);
     } catch {
-      if (request !== version.current) return;
+      if (request !== version.current.id) return;
       setDashboard(null);
       setCustomers([]);
       setPlans([]);
@@ -346,14 +346,15 @@ function PlatformOperations() {
         "Platform data could not be verified. Check your connection and access, then refresh.",
       );
     } finally {
-      if (request === version.current) setLoading(false);
+      if (request === version.current.id) setLoading(false);
     }
   }, [canAuditPlatform, user?.platformRole]);
 
   useEffect(() => {
     void load();
+    const requests = version.current;
     return () => {
-      version.current++;
+      requests.id++;
     };
   }, [load]);
 
