@@ -73,6 +73,27 @@ export default function Login() {
       keyboardShouldPersistTaps="handled"
     >
       <BrandLogo maxWidth={220} style={styles.brand} />
+      <Pressable
+        accessibilityRole="link"
+        onPress={() => router.push("/practice")}
+        style={{
+          backgroundColor: "#10292d",
+          padding: 18,
+          borderRadius: 18,
+          gap: 6,
+          marginBottom: 20,
+        }}
+      >
+        <Text style={{ color: "#a9ead7", fontWeight: "800", fontSize: 12 }}>
+          TEST WITHOUT SIGNING IN
+        </Text>
+        <Text style={{ color: "white", fontSize: 20, fontWeight: "800" }}>
+          Try a morning shift →
+        </Text>
+        <Text style={{ color: "white", fontSize: 15 }}>
+          Four roles · Six tasks · Sample records only
+        </Text>
+      </Pressable>
       <Text style={styles.title}>{training ? "Haccora training workspace" : "Welcome back"}</Text>
       {training && !roles.length && (
         <Text accessibilityRole="alert">The isolated demo connection is not configured.</Text>

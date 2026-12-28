@@ -581,6 +581,32 @@ function WorkspaceAssistant({
               </div>
             </div>
 
+            <section className="rounded-2xl border border-border p-4">
+              <h3 className="font-semibold">Prepare a shift handover</h3>
+              <p className="my-2 text-sm text-muted-foreground">
+                Draft a review question using the existing evidence summary. Check the source
+                records before assigning work. You control submission.
+              </p>
+              <button
+                type="button"
+                disabled={formLocked}
+                className="btn-secondary min-h-12"
+                onClick={() => {
+                  if (
+                    question.trim() &&
+                    !window.confirm("Replace this draft with a handover question?")
+                  )
+                    return;
+                  setConfirmed(false);
+                  setKind("corrective_action_review");
+                  setQuestion(
+                    "Draft a shift handover using only the supplied organisation counts. Separate observed evidence, missing information and the next human checks. Prioritise unresolved corrective actions. For each suggested check identify the source register and a reviewer role, never a named person. Do not invent incidents, decide food safety, close tasks, contact suppliers or approve purchases. State which site details are unknown.",
+                  );
+                }}
+              >
+                Prepare handover question
+              </button>
+            </section>
             <label className="block text-sm font-semibold">
               Question
               <textarea

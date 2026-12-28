@@ -234,3 +234,24 @@ test("UK paper templates lead to the short reviewed trial on a narrow screen", a
   ).toBeVisible();
   await expect(page.locator('form:has(input[name="consent"]) :required:visible')).toHaveCount(4);
 });
+
+test("guest opens a shift, escalates, changes roles and resets without sign-in", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const panel = page.getByRole("region", { name: "Sample kitchen" });
+  await panel.getByRole("button", { name: /Record opening check/ }).click();
+  await panel.getByRole("button", { name: /Flag a fridge exception/ }).click();
+  await expect(panel.getByText(/Switch to Manager/)).toBeVisible();
+  await panel.getByRole("button", { name: "Manager", exact: true }).click();
+  for (const step of [
+    /Verify the follow-up/,
+    /Draft the replenishment/,
+    /Review the £12 draft/,
+    /Finish the handover/,
+  ])
+    await panel.getByRole("button", { name: step }).click();
+  await expect(panel.getByRole("heading", { name: "Handover complete" })).toBeVisible();
+  await panel.getByRole("button", { name: "Reset practice" }).click();
+  await expect(panel.getByText("0 of 6 complete")).toBeVisible();
+});

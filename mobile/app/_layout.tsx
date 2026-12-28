@@ -12,6 +12,7 @@ function WorkspaceHeaderTitle({ title }: { title: string }) {
   const publicRoute = [
     "/",
     "/login",
+    "/practice",
     "/forgot-password",
     "/reset-password",
     "/onboarding",
@@ -93,6 +94,7 @@ export default function RootLayout() {
             <Stack.Screen name="goods-in" options={{ title: "Delivery check" }} />
             <Stack.Screen name="kitchens" options={{ title: "Kitchen comparison" }} />
             <Stack.Screen name="first-week" options={{ title: "First seven shifts" }} />
+            <Stack.Screen name="practice" options={{ title: "Practice shift" }} />
             <Stack.Screen name="orders" options={{ title: "Purchase orders" }} />
             <Stack.Screen name="purchasing" options={{ title: "Purchase draft" }} />
             <Stack.Screen name="stock" options={{ title: "Stock & replenishment" }} />

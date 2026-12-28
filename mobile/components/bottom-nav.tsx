@@ -40,7 +40,11 @@ export function BottomNav() {
   const insets = useSafeAreaInsets();
   const { role, loading, workspaceReady } = useSession();
   if (loading || !workspaceReady) return null;
-  if (["/", "/login", "/onboarding", "/platform-access", "/account-status"].includes(pathname)) {
+  if (
+    ["/", "/practice", "/login", "/onboarding", "/platform-access", "/account-status"].includes(
+      pathname,
+    )
+  ) {
     return null;
   }
   const items = role === "inspector" ? inspectorItems : operationsItems;
