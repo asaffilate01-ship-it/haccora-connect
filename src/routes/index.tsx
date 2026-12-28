@@ -768,7 +768,7 @@ function PromoHome() {
             </Link>
             <a
               className="inline-flex min-h-12 items-center px-4 font-bold underline underline-offset-4"
-              href={PUBLIC_CONFIG.statusUrl ?? "/status"}
+              href="/status"
             >
               Check service status
             </a>

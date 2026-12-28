@@ -238,6 +238,7 @@ test("public menu connects pricing, help and status without training prompts", a
   await expect(
     page.locator('a[href*="/practice"],a[href*="/demo"],a[href*="access=demo"]'),
   ).toHaveCount(0);
+  const origin = page.url();
   const menu = page.getByRole("button", { name: "Open menu" });
   const mobile = await menu.isVisible();
   if (mobile) await menu.click();
@@ -252,7 +253,7 @@ test("public menu connects pricing, help and status without training prompts", a
   await nav.getByRole("link", { name: "Help", exact: true }).click();
   await expect(page).toHaveURL(/\/help$/);
   await page.getByRole("link", { name: "Check service status", exact: true }).click();
-  await expect(page).toHaveURL(/\/status$/);
+  await expect(page).toHaveURL(new URL("/status", origin).href);
   await expect(page.getByText("Responding", { exact: true })).toBeVisible();
   await page.route("**/health.json", (r) => r.fulfill({ status: 503, body: "unavailable" }));
   await page.getByRole("button", { name: "Check again" }).click();

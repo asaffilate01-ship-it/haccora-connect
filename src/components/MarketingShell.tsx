@@ -16,8 +16,10 @@ const links = [
 export function PublicHeader() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const [open, toggle] = useState(false);
+  const [interactive, setInteractive] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
+    setInteractive(true);
     toggle(false);
   }, [path]);
   const menu = links.map(([url, label]) => (
@@ -64,6 +66,7 @@ export function PublicHeader() {
           </Link>
           <button
             type="button"
+            disabled={!interactive}
             ref={trigger}
             aria-expanded={open}
             aria-controls="site-menu"

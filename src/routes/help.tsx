@@ -84,10 +84,7 @@ function HelpCentrePage() {
         </div>
 
         <div className="mt-4 flex flex-wrap gap-x-6 font-bold">
-          <a
-            className="inline-flex min-h-12 items-center underline"
-            href={PUBLIC_CONFIG.statusUrl ?? "/status"}
-          >
+          <a className="inline-flex min-h-12 items-center underline" href="/status">
             Check service status
           </a>
           <Link className="inline-flex min-h-12 items-center underline" to="/contact">
