@@ -9,11 +9,7 @@
   "id": "/app",
   "background_color": "#121315",
   "theme_color": "#c8102e",
-  "categories": [
-    "business",
-    "productivity",
-    "food"
-  ],
+  "categories": ["business", "productivity", "food"],
   "lang": "en-GB",
   "icons": [
     {
