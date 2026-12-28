@@ -34,8 +34,16 @@ select set_config('request.jwt.claim.sub','fa000000-0000-0000-0000-000000000001'
 select ok(not public.my_trial_tips('fb000000-0000-0000-0000-000000000001',auth.uid()),'off by default');
 select ok(public.my_trial_tips('fb000000-0000-0000-0000-000000000001',auth.uid(),true),'own active trial consent');
 select throws_ok($$select public.my_trial_tips('fb000000-0000-0000-0000-000000000002',auth.uid(),true)$$,'42501','Active first week and email preferences required','other organisation denied');
+reset role;
+select is(public.enqueue_trial_tips(),case when extract(hour from now() at time zone 'Europe/London') between 9 and 17 then 1 else 0 end,'one eligible job in UK working hours only');
+select is(public.enqueue_trial_tips(),0,'scheduler retry is idempotent');
+update public.notification_outbox set status='processing' where template='uk_trial_tip' and recipient_id='fa000000-0000-0000-0000-000000000001';
+select is((select count(*) from public.notification_outbox where template='uk_trial_tip' and public.check_trial_tip(id,recipient_id,organization_id) is not null),
+ case when extract(hour from now() at time zone 'Europe/London') between 9 and 17 then 1::bigint else 0::bigint end,'claimed job must match current day and consent');
+set local role authenticated;
 select ok(not public.my_trial_tips('fb000000-0000-0000-0000-000000000001',auth.uid(),false),'withdrawal');
 reset role;
 select is((select count(*) from public.eligible_trial_tips() where recipient='fa000000-0000-0000-0000-000000000001'),0::bigint,'withdrawn recipient never eligible');
+select is((select count(*) from public.notification_outbox where template='uk_trial_tip' and public.check_trial_tip(id,recipient_id,organization_id) is not null),0::bigint,'withdrawal suppresses even claimed email');
 select * from finish();
 rollback;

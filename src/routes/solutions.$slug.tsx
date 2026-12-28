@@ -113,14 +113,27 @@ function SolutionPage() {
             >
               <Download size={17} /> Download CSV
             </a>
+            {["opening-checklist", "temperature-logs", "allergen-matrix"].includes(
+              solution.slug,
+            ) && (
+              <a
+                className="btn-secondary ml-2 mt-3 inline-flex min-h-12 items-center gap-2"
+                href={`/downloads/haccora-${solution.slug}.pdf`}
+                download
+                onClick={() => setDownload(solution.slug)}
+              >
+                <Download size={17} />
+                Download PDF
+              </a>
+            )}
             <button
-              className="btn-secondary mt-3 min-h-12"
+              className="btn-secondary ml-2 mt-3 min-h-12"
               onClick={() => {
                 setDownload(solution.slug);
                 window.print();
               }}
             >
-              Print or save PDF
+              Print worksheet
             </button>
           </article>
         </div>

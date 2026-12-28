@@ -88,3 +88,10 @@ test("only valid first-week days produce fixed service email content", () => {
   assert.match(messages[1], /QR/);
   for (const message of messages) assert.match(message, /Stop email tips/);
 });
+test("all three PDF downloads have a matching guide and a complete file", () => {
+  for (const slug of ["opening-checklist", "allergen-matrix", "temperature-logs"]) {
+    assert.ok(SOLUTIONS.some((guide) => guide.slug === slug));
+    const pdf = read("public/downloads/haccora-" + slug + ".pdf");
+    assert.ok(pdf.startsWith("%PDF-") && pdf.trimEnd().endsWith("%%EOF"));
+  }
+});

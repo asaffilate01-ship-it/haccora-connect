@@ -216,3 +216,21 @@ test("solution enquiries retain a clear topic and supplier partnership option", 
   await expect(page.getByRole("combobox", { name: "How can we help?" })).toHaveValue("partnership");
   await expect(page.getByRole("button", { name: "Get In Touch" })).toBeVisible();
 });
+
+test("UK paper templates lead to the short reviewed trial on a narrow screen", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const slug of ["opening-checklist", "temperature-logs", "allergen-matrix"]) {
+    await page.goto("/solutions/" + slug);
+    const path = "/downloads/haccora-" + slug + ".pdf";
+    await expect(page.getByRole("link", { name: "Download PDF" })).toHaveAttribute("href", path);
+    const pdf = await page.request.get(path);
+    expect(pdf.ok()).toBeTruthy();
+    expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  }
+  await page.getByRole("link", { name: "Request a two-month trial", exact: true }).last().click();
+  await expect(page).toHaveURL(/interest=trial/);
+  await expect(
+    page.getByRole("button", { name: "Request two-month trial", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('form:has(input[name="consent"]) :required:visible')).toHaveCount(4);
+});

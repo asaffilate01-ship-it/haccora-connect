@@ -60,6 +60,7 @@ function Draft({
   label: string;
 }) {
   const params = useLocalSearchParams<{ stock?: string; scope?: string }>();
+  const [vendors, setVendors] = useState<string[]>([]);
   const [vendor, setVendor] = useState("");
   const [rows, setRows] = useState([emptyEntry()]);
   const [message, setMessage] = useState("Checking kitchen access…");
@@ -79,6 +80,17 @@ function Draft({
           p_actor: actor,
         });
         if (error || data !== true) throw Error();
+        const directory = await supabase
+          .from("suppliers")
+          .select("name")
+          .eq("organization_id", org)
+          .eq("location_id", site)
+          .eq("status", "approved")
+          .order("name")
+          .limit(100);
+        if (directory.error) throw Error();
+        if (!current) return;
+        setVendors((directory.data ?? []).map((v: { name: string }) => v.name));
         if (params.stock && params.scope === site) {
           const stock = await supabase
             .from("stock_items")
@@ -135,6 +147,13 @@ function Draft({
     try {
       const args = purchaseArgs(org, site, actor, key, order);
       const { data, error } = await supabase.rpc("create_itemised_purchase", args);
+      if (!request && (error?.code === "P0002" || error?.code === "P0003")) {
+        setRequest("");
+        setMessage(
+          "Draft rejected. Select a single approved supplier at this kitchen and check certificate dates.",
+        );
+        return;
+      }
       if (error || !confirmedOrder(data, args, order.total)) throw Error();
       setSaved(true);
       setMessage(
@@ -176,6 +195,24 @@ function Draft({
             editable={editable}
             onChangeText={setVendor}
           />
+          {editable &&
+            [...new Set(vendors)]
+              .filter(
+                (name) =>
+                  name !== vendor && name.toLowerCase().includes(vendor.trim().toLowerCase()),
+              )
+              .slice(0, 4)
+              .map((name) => (
+                <Pressable
+                  key={name}
+                  accessibilityRole="button"
+                  accessibilityLabel={"Choose supplier " + name}
+                  style={s.button}
+                  onPress={() => setVendor(name)}
+                >
+                  <Text>{name}</Text>
+                </Pressable>
+              ))}
           {rows.map((row, i) => (
             <View key={i} style={s.card}>
               <Text style={s.label}>Item {i + 1}</Text>

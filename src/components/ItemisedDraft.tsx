@@ -65,6 +65,13 @@ export function ItemisedDraft({
     try {
       const args = purchaseArgs(org, site, actor, key, order);
       const { data, error } = await supabase.rpc("create_itemised_purchase", args);
+      if (!request && (error?.code === "P0002" || error?.code === "P0003")) {
+        setRequest("");
+        setMsg(
+          "Draft rejected. Select a single approved supplier at this kitchen and check certificate dates.",
+        );
+        return;
+      }
       if (error || !confirmedOrder(data, args, order.total)) throw Error();
       setMsg("Saved PO-" + key + ". No supplier message sent.");
       setSupplier("");
