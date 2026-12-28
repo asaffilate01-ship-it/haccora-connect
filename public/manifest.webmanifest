@@ -2,12 +2,12 @@
   "name": "Haccora — Digital food safety for UK businesses",
   "short_name": "Haccora",
   "description": "HACCP-based controls, temperature, cleaning, allergens, training and inspection preparation for UK food businesses.",
-  "start_url": "/app",
+  "start_url": "/?launch=pwa",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
   "id": "/app",
-  "background_color": "#ffffff",
+  "background_color": "#121315",
   "theme_color": "#c8102e",
   "categories": ["business", "productivity", "food"],
   "lang": "en-GB",
@@ -29,12 +29,32 @@
     {
       "name": "Temperature",
       "url": "/app/temperature",
-      "icons": [{ "src": "/icons/icon-192.png?v=2", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/icons/icon-192.png?v=2",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "Daily checks",
       "url": "/app/checks",
-      "icons": [{ "src": "/icons/icon-192.png?v=2", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/icons/icon-192.png?v=2",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Free templates",
+      "url": "/blog#templates",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png?v=2",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

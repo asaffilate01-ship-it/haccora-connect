@@ -1,7 +1,7 @@
-const CACHE = "haccora-shell-v2";
+const CACHE = "haccora-shell-v2-public-3";
 const SHELL = [
   "/",
-  "/manifest.webmanifest?v=2",
+  "/manifest.webmanifest?v=3",
   "/favicon.ico?v=2",
   "/favicon.png?v=2",
   "/icons/icon-192.png?v=2",
@@ -17,7 +17,11 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))),
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith("haccora-shell-") && key !== CACHE)
+            .map((key) => caches.delete(key)),
+        ),
       ),
   );
   self.clients.claim();
@@ -35,6 +39,10 @@ self.addEventListener("fetch", (event) => {
     return;
 
   const sensitiveRoute =
+    url.pathname.startsWith("/supplier") ||
+    url.pathname.startsWith("/_server") ||
+    url.pathname === "/health.json" ||
+    url.pathname === "/readiness.json" ||
     url.pathname.startsWith("/app") ||
     url.pathname.startsWith("/login") ||
     url.pathname.startsWith("/onboarding") ||
@@ -53,7 +61,12 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok && !response.headers.get("cache-control")?.includes("no-store")) {
+          if (
+            response.ok &&
+            !response.redirected &&
+            !url.search &&
+            !response.headers.get("cache-control")?.includes("no-store")
+          ) {
             caches.open(CACHE).then((cache) => cache.put(request, response.clone()));
           }
           return response;

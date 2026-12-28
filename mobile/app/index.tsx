@@ -1,21 +1,23 @@
 import { Redirect } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
 import { useSession } from "@/lib/session";
-
+import { PublicHome } from "@/components/public-home";
+import { entryRoute } from "@/lib/public-home";
 export default function Index() {
-  const { session, workspaceReady, role, platformRole, serviceStatus, loading } = useSession();
-  if (loading)
+  const destination = entryRoute(useSession());
+  if (destination === "loading")
     return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator color="#e43f2c" />
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: "#121315",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <ActivityIndicator color="#ffffff" accessibilityLabel="Opening Haccora" />
       </View>
     );
-  const authenticatedHome = role === "inspector" ? "/inspection-readiness" : "/dashboard";
-  if (session && platformRole) return <Redirect href="/platform-access" />;
-  if (session && workspaceReady && serviceStatus !== "active") {
-    return <Redirect href="/account-status" />;
-  }
-  return (
-    <Redirect href={session ? (workspaceReady ? authenticatedHome : "/onboarding") : "/login"} />
-  );
+  if (destination === "public") return <PublicHome />;
+  return <Redirect href={destination} />;
 }

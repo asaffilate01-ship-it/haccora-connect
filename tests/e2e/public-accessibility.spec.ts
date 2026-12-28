@@ -259,3 +259,24 @@ test("public menu connects pricing, help and status without training prompts", a
   await page.getByRole("button", { name: "Check again" }).click();
   await expect(page.getByText("Unable to reach website")).toBeVisible();
 });
+
+test("installed launch opens the public home and keeps the primary pages accessible", async ({
+  page,
+}) => {
+  await page.goto("/?launch=pwa");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Safer kitchens");
+  await expect(page.getByRole("button", { name: /see haccora in the kitchen/i })).toBeEnabled();
+  await expect(page).toHaveURL(/launch=pwa/);
+  await expect(page.locator(".public-tabs a")).toHaveCount(5);
+  await page.goto("/pricing");
+  await page.locator('a[href="/contact?interest=trial&plan=group"]').first().click();
+  await expect(page.getByText("Selected plan Group", { exact: true })).toBeVisible();
+  await page.goto("/contact?interest=trial&plan=unlisted");
+  await expect(page.getByText(/Selected plan/)).toHaveCount(0);
+  await page.goto("/blog#templates");
+  await expect(page.locator("#templates")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Opening checklist/ }).first()).toHaveAttribute(
+    "href",
+    "/solutions/opening-checklist",
+  );
+});

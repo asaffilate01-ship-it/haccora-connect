@@ -32,5 +32,5 @@ test("guest handover reports unresolved work until verified and never claims dis
   shift = perform(shift, "Owner", 4);
   assert.match(handover(shift), /No order sent/);
   assert.match(handover(perform(shift, "Owner", 5)), /Handover complete/);
-  assert.ok(readFileSync("mobile/app/index.tsx", "utf8").includes(': "/login"'));
+  assert.ok(readFileSync("mobile/app/index.tsx", "utf8").includes("<PublicHome"));
 });

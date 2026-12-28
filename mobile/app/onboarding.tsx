@@ -1,3 +1,6 @@
+import { assignedOrders } from "@/components/vendor-orders";
+import { useEffect } from "react";
+import { router } from "expo-router";
 import { Redirect } from "expo-router";
 import { useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -6,6 +9,18 @@ import { supabase } from "@/lib/supabase";
 
 export default function Onboarding() {
   const { session, workspaceReady, workspaceError, loading, refreshWorkspace } = useSession();
+  useEffect(() => {
+    if (!session || loading || workspaceReady || workspaceError) return;
+    let active = true;
+    void assignedOrders(session.user.id)
+      .then((rows) => {
+        if (active && rows.length) router.replace("/supplier");
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [session, loading, workspaceReady, workspaceError]);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -34,6 +49,15 @@ export default function Onboarding() {
   if (workspaceReady) return <Redirect href="/dashboard" />;
   return (
     <View style={styles.page}>
+      {!workspaceError && (
+        <Pressable
+          accessibilityRole="button"
+          style={{ minHeight: 48 }}
+          onPress={() => router.push("/supplier")}
+        >
+          <Text style={{ fontWeight: "700" }}>Supplier orders →</Text>
+        </Pressable>
+      )}
       <Text style={styles.title}>
         {workspaceError ? "Workspace unavailable" : "Approval-only access"}
       </Text>

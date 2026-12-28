@@ -65,8 +65,8 @@ export function Pricing() {
                     p.code === "franchise"
                       ? "#franchise-heading"
                       : p.code === "enterprise"
-                        ? "/contact"
-                        : "/contact?interest=trial"
+                        ? "/contact?plan=enterprise"
+                        : "/contact?interest=trial&plan=" + p.code
                   }
                   className={`inline-flex w-full items-center justify-center rounded-full py-3 text-sm font-black tracking-wider uppercase transition ${
                     p.featured

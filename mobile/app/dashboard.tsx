@@ -1,3 +1,4 @@
+import { shiftLinks } from "@/lib/public-home";
 import { mayOrder } from "@/lib/order-builder";
 import { useWindowDimensions } from "react-native";
 import { operationalDay, operationalDate } from "@/lib/operational-day";
@@ -99,6 +100,7 @@ export default function Dashboard() {
   const { organizationId, locationId } = workspace;
   if (loading) return null;
   if (!session) return <Redirect href="/login" />;
+  if (workspace.platformRole) return <Redirect href="/platform-access" />;
   if (!workspaceReady) return <Redirect href="/onboarding" />;
   if (serviceStatus !== "active") return <Redirect href="/account-status" />;
   if (role === "inspector") return <Redirect href="/inspection-readiness" />;
@@ -374,37 +376,31 @@ function SiteDashboard({ organizationId, locationId, userId }: SiteScope) {
         </View>
       </View>
       <View style={styles.grid}>
-        {[
-          ...(role === "owner" ? [["Sites", "/kitchens"]] : []),
-          ["Checks", "/checks"],
-          ["Actions", "/actions"],
-          ["Diary", "/diary"],
-          ...(mayOrder(role, actionPermissions)
-            ? [["Order", "/purchasing"]]
-            : [["Log", "/quick-log"]]),
-        ].map(([label, to]) => (
-          <Pressable
-            accessibilityRole="button"
-            key={to}
-            onPress={() => router.push(to)}
-            style={({ pressed }) => [
-              {
-                minHeight: 50,
-                minWidth: 76,
-                flexGrow: 1,
-                borderRadius: 14,
-                justifyContent: "center",
-                alignItems: "center",
-                backgroundColor: colours.card,
-                borderWidth: 1,
-                borderColor: colours.line,
-              },
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={{ fontSize: 15, fontWeight: "700", color: colours.ink }}>{label}</Text>
-          </Pressable>
-        ))}
+        {shiftLinks(role, mayOrder(role, actionPermissions), actionPermissions).map(
+          ([label, to]) => (
+            <Pressable
+              accessibilityRole="button"
+              key={to}
+              onPress={() => router.push(to)}
+              style={({ pressed }) => [
+                {
+                  minHeight: 50,
+                  minWidth: 76,
+                  flexGrow: 1,
+                  borderRadius: 14,
+                  justifyContent: "center",
+                  alignItems: "center",
+                  backgroundColor: colours.card,
+                  borderWidth: 1,
+                  borderColor: colours.line,
+                },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={{ fontSize: 15, fontWeight: "700", color: colours.ink }}>{label}</Text>
+            </Pressable>
+          ),
+        )}
       </View>
       <View style={styles.roleFocus}>
         <Text style={styles.roleFocusLabel}>{focus.label}</Text>

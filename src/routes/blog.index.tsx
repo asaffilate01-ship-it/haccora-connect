@@ -80,7 +80,9 @@ function BlogIndex() {
 
       {/* featured */}
       <section className="mx-auto max-w-6xl space-y-4 px-5 py-10">
-        <h2 className="text-2xl font-bold">Free printable kitchen records</h2>
+        <h2 id="templates" className="text-2xl font-bold">
+          Free printable kitchen records
+        </h2>
         <p>Print, save as PDF or download a blank CSV. No sign-up required.</p>
         <div className="grid gap-3 sm:grid-cols-3">
           {[

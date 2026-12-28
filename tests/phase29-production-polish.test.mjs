@@ -28,7 +28,7 @@ const [
   read("mobile/lib/session.tsx"),
   read("mobile/app/dashboard.tsx"),
   read("mobile/components/bottom-nav.tsx"),
-  read("mobile/app/index.tsx"),
+  read("mobile/lib/public-home.ts"),
   read("mobile/app/account-status.tsx"),
   read("mobile/app/assets/[assetId].tsx"),
   read("mobile/app/incidents.tsx"),

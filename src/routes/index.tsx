@@ -1,3 +1,6 @@
+import { useAuth, homeFor } from "@/lib/auth";
+import { useEffect } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { PublicHeader, PublicFooter } from "@/components/MarketingShell";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -432,6 +435,20 @@ const PROMO_ADVANTAGES = [
 ] as const;
 
 function PromoHome() {
+  const { user, hydrated } = useAuth();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!hydrated || !user || new URLSearchParams(window.location.search).get("launch") !== "pwa")
+      return;
+    const destination = user.platformRole
+      ? "/platform"
+      : !user.organizationId
+        ? "/onboarding"
+        : user.serviceStatus !== "active"
+          ? "/account-status"
+          : homeFor(user.role);
+    void navigate({ to: destination as never, replace: true });
+  }, [hydrated, user, navigate]);
   return (
     <div className="marketing-shell min-h-screen bg-white text-foreground ">
       <PublicHeader />
@@ -696,9 +713,11 @@ function PromoHome() {
                     <Link
                       to={plan.code === "franchise" ? "/pricing" : "/contact"}
                       search={
-                        plan.code === "franchise" || plan.code === "enterprise"
+                        plan.code === "franchise"
                           ? {}
-                          : { interest: "trial" }
+                          : plan.code === "enterprise"
+                            ? { plan: plan.code }
+                            : { interest: "trial", plan: plan.code }
                       }
                       className={`inline-flex w-full items-center justify-center rounded-full py-3 text-sm font-black uppercase tracking-wider transition ${
                         plan.featured

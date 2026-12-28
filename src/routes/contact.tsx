@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { COMMERCIAL_PLANS } from "@/lib/commercial-plans";
 import { Mail, Phone, MapPin } from "lucide-react";
 import { MarketingShell } from "@/components/MarketingShell";
 import { ContactCard } from "@/components/marketing/ContactForm";
@@ -21,10 +22,14 @@ export const Route = createFileRoute("/contact")({
     franchiseSites?: number;
     access?: TrainingAccessRequest;
     interest?: string;
+    plan?: string;
   } => ({
     franchiseSites: franchiseLocationCount(search.franchiseSites) ?? undefined,
     access: parseTrainingAccessRequest(search.access),
     interest: enquiryContext(search.interest),
+    plan: COMMERCIAL_PLANS.find(
+      (p) => p.code === search.plan && (search.interest !== "trial" || p.checkout),
+    )?.code,
   }),
   head: () => ({
     meta: [
@@ -56,7 +61,7 @@ export const Route = createFileRoute("/contact")({
 
 function ContactPage() {
   const { legal } = PUBLIC_CONFIG;
-  const { franchiseSites, access, interest } = Route.useSearch();
+  const { franchiseSites, access, interest, plan } = Route.useSearch();
   return (
     <MarketingShell>
       <section className="bg-[color:var(--color-cream)]">
@@ -122,10 +127,15 @@ function ContactPage() {
           </div>
 
           <ContactCard
-            key={JSON.stringify([access, interest, franchiseSites])}
+            key={JSON.stringify([access, interest, franchiseSites, plan])}
             initialFranchiseSites={franchiseSites}
             initialAccess={access}
             initialInterest={interest}
+            selectedPlan={
+              access || franchiseSites
+                ? undefined
+                : COMMERCIAL_PLANS.find((p) => p.code === plan)?.name
+            }
           />
         </div>
       </section>

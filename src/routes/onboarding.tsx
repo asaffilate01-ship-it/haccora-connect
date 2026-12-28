@@ -1,3 +1,4 @@
+import { loadVendor } from "@/components/VendorOrders";
 import { toast } from "sonner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
@@ -35,7 +36,19 @@ function ApprovalRequiredPage() {
       navigate({ to: "/platform", replace: true });
       return;
     }
-    if (user.organizationId) navigate({ to: "/app", replace: true });
+    if (user.organizationId) {
+      navigate({ to: "/app", replace: true });
+      return;
+    }
+    let active = true;
+    void loadVendor(user.id)
+      .then((rows) => {
+        if (active && rows.length) void navigate({ to: "/supplier", replace: true });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [hydrated, navigate, user]);
 
   if (!hydrated || !user || user.platformRole || user.organizationId) return null;
@@ -48,6 +61,9 @@ function ApprovalRequiredPage() {
           <LockKeyhole size={27} aria-hidden="true" />
         </span>
         <div className="eyebrow mt-6">Approval-only access</div>
+        <Link to="/supplier" className="inline-flex min-h-12 items-center font-bold underline">
+          Supplier orders
+        </Link>
         <h1 className="mt-2 text-2xl sm:text-3xl">Your login is not attached to a tenant yet.</h1>
         <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-muted-foreground">
           A Haccora platform operator must approve the tenant owner for either a two-month trial or

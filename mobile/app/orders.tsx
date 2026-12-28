@@ -1,3 +1,4 @@
+import { VendorOrders } from "@/components/vendor-orders";
 import { Redirect, router, useFocusEffect } from "expo-router";
 import { useState, useCallback } from "react";
 import { Pressable, ScrollView, View, Text, StyleSheet } from "react-native";
@@ -136,7 +137,12 @@ function Register({
             run={() => select(selected === o.id ? "" : o.id)}
           />
           {selected === o.id && (
-            <Details order={o} actor={actor} org={org} site={site} approval={approval} />
+            <>
+              <Details order={o} actor={actor} org={org} site={site} approval={approval} />
+              {approval && ["sent", "partial", "received"].includes(o.status) && (
+                <VendorOrders key={actor + o.id} actor={actor} buyerOrder={o.id} />
+              )}
+            </>
           )}
         </View>
       ))}

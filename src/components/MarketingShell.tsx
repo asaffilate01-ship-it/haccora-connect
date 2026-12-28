@@ -1,3 +1,4 @@
+import { useAuth, homeFor } from "@/lib/auth";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { Menu, X, ArrowRight } from "lucide-react";
@@ -15,6 +16,14 @@ const links = [
 ] as const;
 export function PublicHeader() {
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const { user } = useAuth();
+  const destination = user
+    ? user.platformRole
+      ? "/platform"
+      : user.organizationId
+        ? homeFor(user.role)
+        : "/onboarding"
+    : "/login";
   const [open, toggle] = useState(false);
   const [interactive, setInteractive] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -45,6 +54,26 @@ export function PublicHeader() {
         }
       }}
     >
+      <nav aria-label="Installed app" className="public-tabs">
+        {(
+          [
+            ["/", "Home"],
+            ["/features", "Features"],
+            ["/pricing", "Pricing"],
+            ["/help", "Help"],
+            [destination, user ? "Dashboard" : "Sign in"],
+          ] as const
+        ).map(([url, label]) => (
+          <Link
+            key={url}
+            to={url as never}
+            activeOptions={{ exact: true }}
+            activeProps={{ "aria-current": "page" }}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
       <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-2 px-4 py-2 md:px-8">
         <BrandLogo light imgClassName="h-11 w-auto max-w-[34vw] lg:h-14" />
         <nav aria-label="Primary" className="hidden xl:flex">
@@ -52,10 +81,10 @@ export function PublicHeader() {
         </nav>
         <div className="flex items-center gap-1 sm:gap-3">
           <Link
-            to="/login"
+            to={destination as never}
             className="inline-flex min-h-11 items-center px-2 text-sm font-bold hover:underline"
           >
-            Sign in
+            {user ? "Dashboard" : "Sign in"}
           </Link>
           <Link
             className="hidden min-h-11 items-center gap-2 rounded-xl bg-[#c8102e] px-4 text-sm font-bold text-white hover:bg-[#ab0c28] sm:inline-flex"

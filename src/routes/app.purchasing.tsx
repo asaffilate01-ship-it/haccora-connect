@@ -1,3 +1,4 @@
+import { BuyerUpdates } from "@/components/VendorOrders";
 import { SupplierWhatsApp } from "@/components/SupplierWhatsApp";
 import { SupplierRecord } from "@/components/SupplierRecord";
 import { ItemisedDraft } from "@/components/ItemisedDraft";
@@ -518,6 +519,9 @@ function SitePurchasing({
                     actor={userId}
                     order={order.id}
                   />
+                )}
+                {canApprove && ["sent", "partial", "received"].includes(order.status) && (
+                  <BuyerUpdates actor={userId} order={order.id} />
                 )}
                 {canApprove && ["sent", "partial", "received"].includes(order.status) && (
                   <SupplierRecord
