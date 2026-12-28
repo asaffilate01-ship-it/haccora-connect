@@ -101,3 +101,7 @@ The following baseline files lack an exact version match. This list is a compari
 ## Remaining work
 
 Supplier onboarding and self-service, dispatch, substitutions, invoice matching and credits remain separate from creating drafts. Multi-site comparison, full native parity, live hardware, commercial account activation, AI execution, automatic ingredient consumption, provider commissioning, store signing and device acceptance are open. The marketing prompts run within one page session. No pixel, customer audience, ad spend, business listing, calendar subscription or email sequence is activated.
+
+## Trial email commissioning
+
+Deploy the trial preferences migration and compatible notification worker together after approval. Keep HACCORA_TRIAL_TIPS_ENABLED off until a synthetic inbox test passes. Confirm an approved trial, verified email, active membership, email notifications and optional enrolment. The worker checks eligibility again after claiming each job. Opt-out, role loss, stale consent, expiry and account closure suppress dispatch. An existing heartbeat is required for operational confidence. The calendar remains independent of the email worker.

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { stockShortfall, verifyStockRow } from "@/lib/stock-evidence";
 import { randomUUID } from "expo-crypto";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSession } from "@/lib/session";
@@ -81,7 +82,9 @@ function Draft({
         if (params.stock && params.scope === site) {
           const stock = await supabase
             .from("stock_items")
-            .select("id,organization_id,location_id,name,supplier,unit,qty,par")
+            .select(
+              "id,organization_id,location_id,name,supplier,unit,qty,par,category,created_by,updated_at",
+            )
             .eq("id", params.stock)
             .eq("organization_id", org)
             .eq("location_id", site)
@@ -93,7 +96,9 @@ function Draft({
             stock.data.organization_id !== org
           )
             throw Error();
-          const r = stock.data;
+          const r = verifyStockRow(stock.data, { organizationId: org, locationId: site });
+          if (r.id !== params.stock) throw Error();
+          const shortfall = stockShortfall(r);
           if (!current) return;
           setVendor(r.supplier || "");
           setRows([
@@ -101,7 +106,7 @@ function Draft({
               description: r.name,
               unit: r.unit,
               price: "",
-              quantity: r.par > r.qty ? String(Math.ceil((r.par - r.qty) * 1000) / 1000) : "",
+              quantity: shortfall && shortfall > 0 ? String(shortfall) : "",
             },
           ]);
         }

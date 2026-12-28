@@ -107,6 +107,7 @@ function harness(file, component, respond) {
             id: "staff-fixture",
             name: "Test User",
             role: "staff",
+            serviceStatus: "active",
             location: "Test kitchen",
             organizationId: "org-fixture",
             locationId: "site-fixture",
@@ -214,12 +215,39 @@ test("dashboard hides operational cards while loading and after a rejected reque
 
 test("zero-row check updates surface an error and never report success", async () => {
   const h = harness("src/routes/app.index.tsx", "Dashboard", (request) =>
-    request.mutation ? { data: null, error: null } : success(),
+    request.mutation
+      ? { data: null, error: null }
+      : request.table === "checks" && !request.head
+        ? {
+            data: [
+              {
+                id: "missing-or-forbidden",
+                user_id: "staff-fixture",
+                location_id: "site-fixture",
+                status: "pending",
+                completed_at: null,
+                created_at: new Date().toISOString(),
+              },
+            ],
+            count: 1,
+            error: null,
+          }
+        : success(),
   );
   await settle();
   const view = nodes(h.render()).find((node) => node.type?.name === "StaffView");
   assert.ok(view);
+  await view.props.done("unseen");
+  assert.equal(h.requests.filter((r) => r.mutation).length, 0);
   await view.props.done("missing-or-forbidden");
+  const writes = h.requests.filter((r) => r.mutation);
+  assert.equal(writes.length, 1);
+  for (const [k, v] of [
+    ["user_id", "staff-fixture"],
+    ["location_id", "site-fixture"],
+    ["status", "pending"],
+  ])
+    assert.ok(writes[0].filters.some(([, key, value]) => key === k && value === v));
   assert.match(text(h.render()), /check could not be saved/);
   h.cleanup();
 });
@@ -247,14 +275,25 @@ test("capped dashboard tasks disclose the server total and link to all checks", 
     user_id: "staff-fixture",
   }));
   const h = harness("src/routes/app.index.tsx", "Dashboard", (request) =>
-    request.table === "checks" ? { data: rows, count: 35, error: null } : success(),
+    request.table === "checks"
+      ? request.head
+        ? {
+            data: null,
+            count: request.filters.some(([, key, v]) => key === "status" && v === "completed")
+              ? 15
+              : 0,
+            error: null,
+          }
+        : { data: rows, count: 35, error: null }
+      : success(),
   );
   await settle();
   const tree = h.render();
   assert.match(text(tree), /Showing 20 of 35 checks created today/);
+  assert.equal(nodes(tree).find((n) => n.type?.name === "StaffView").props.completed, 15);
   assert.ok(
     nodes(tree).some(
-      (node) => node.props?.to === "/app/checks" && text(node).includes("Open all checks"),
+      (node) => node.props?.to === "/app/checks" && text(node).includes("Selected kitchen checks"),
     ),
   );
   h.cleanup();

@@ -1,3 +1,4 @@
+import { TrialTipChoice } from "@/components/TrialTipChoice";
 import { weekCalendar, weekTips } from "@/lib/first-week";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -302,6 +303,7 @@ function SiteSetup() {
             Import the file to start tomorrow at 09:00 in your calendar’s local time. Reminder
             delivery depends on your calendar settings. No staff details are included.
           </p>
+          {user.organizationId && <TrialTipChoice org={user.organizationId} actor={user.id} />}
         </details>
       )}
 

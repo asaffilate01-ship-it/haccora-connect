@@ -1,3 +1,4 @@
+import { trialTipPayload } from "../_shared/trial-tips.ts";
 import {
   constantTimeEqual,
   env,
@@ -719,11 +720,21 @@ Deno.serve(async (request) => {
     "started",
     startedAt,
   );
+  const tipsEnabled = Deno.env.get("HACCORA_TRIAL_TIPS_ENABLED") === "true";
   let digestQueued = 0;
   let remindersQueued = 0;
   let qualificationsQueued = 0;
   let receiptSummary = { checked: 0, delivered: 0, failed: 0 };
   let generationFailures = 0;
+  if (tipsEnabled) {
+    try {
+      const result = await supabase.rpc("enqueue_trial_tips");
+      if (result.error) throw result.error;
+    } catch {
+      generationFailures += 1;
+      console.error("trial_tip_generation_failed");
+    }
+  }
   try {
     remindersQueued = await enqueueComplianceReminders(supabase);
   } catch (error) {
@@ -813,11 +824,23 @@ Deno.serve(async (request) => {
     }
     if (!claimed.data) continue;
     try {
-      const payload = scheduledReminderPayload(job.template, job.channel) ??
+      const isTip = job.template === "uk_trial_tip";
+      let tip: Payload | null = null;
+      if (isTip && tipsEnabled && job.channel === "email") {
+        const result = await supabase.rpc("check_trial_tip", {
+          p_job: job.id,
+          p_recipient: job.recipient_id,
+          p_org: job.organization_id,
+        });
+        if (result.error) throw result.error;
+        tip = trialTipPayload(result.data);
+      }
+      const payload = tip ??
+        scheduledReminderPayload(job.template, job.channel) ??
         (job.payload ?? {}) as Payload;
       if (
-        isScheduledReminder(job.template) &&
-        !await revalidateScheduledReminder(supabase, job)
+        (isTip && !tip) || (isScheduledReminder(job.template) &&
+          !await revalidateScheduledReminder(supabase, job))
       ) {
         const { data: suppressionData, error: suppressionError } =
           await supabase

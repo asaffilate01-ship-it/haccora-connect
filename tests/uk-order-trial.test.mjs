@@ -79,3 +79,12 @@ test("seven local reminders span UK summer time change", () => {
   assert.match(file, /DTSTART:20270402T090000/);
   assert.ok(file.split("\r\n").every((l) => l.length < 76));
 });
+import { trialTipPayload } from "../supabase/functions/_shared/trial-tips.ts";
+test("only valid first-week days produce fixed service email content", () => {
+  for (const invalid of [0, 8, 2.5, "1", null, {}, NaN])
+    assert.equal(trialTipPayload(invalid), null);
+  const messages = Array.from({ length: 7 }, (_, i) => trialTipPayload(i + 1).message);
+  assert.equal(new Set(messages).size, 7);
+  assert.match(messages[1], /QR/);
+  for (const message of messages) assert.match(message, /Stop email tips/);
+});

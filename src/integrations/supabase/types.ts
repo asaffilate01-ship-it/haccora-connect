@@ -7811,6 +7811,10 @@ export type Database = {
         Args: { p_organization_id: string }
         Returns: boolean
       }
+      my_trial_tips: {
+        Args: { p_org: string; p_actor: string; p_enable?: boolean }
+        Returns: boolean
+      }
       can_create_itemised_purchase: {
         Args: { p_org: string; p_site: string; p_actor: string }
         Returns: boolean
