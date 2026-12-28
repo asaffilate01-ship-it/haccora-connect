@@ -1,3 +1,4 @@
+import { PublicHeader, PublicFooter } from "@/components/MarketingShell";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Search } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -23,17 +24,26 @@ export const Route = createFileRoute("/help")({
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://haccora.co.uk/help" },
       { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:image", content: "https://haccora.co.uk/og-haccora-v2.png" },
+      {
+        property: "og:image",
+        content: "https://haccora.co.uk/og-haccora-v2.png",
+      },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { property: "og:image:type", content: "image/png" },
-      { name: "twitter:title", content: "Haccora Help Centre — UK food-safety software" },
+      {
+        name: "twitter:title",
+        content: "Haccora Help Centre — UK food-safety software",
+      },
       {
         name: "twitter:description",
         content:
           "Practical help for setting up and using Haccora records, roles, equipment QR labels, inspection evidence, subscriptions and native apps.",
       },
-      { name: "twitter:image", content: "https://haccora.co.uk/og-haccora-v2.png" },
+      {
+        name: "twitter:image",
+        content: "https://haccora.co.uk/og-haccora-v2.png",
+      },
     ],
     links: [{ rel: "canonical", href: "https://haccora.co.uk/help" }],
   }),
@@ -57,23 +67,7 @@ function HelpCentrePage() {
 
   return (
     <div className="min-h-screen bg-[#f6f4ef] text-black">
-      <header className="border-b border-black/10 bg-white">
-        <div className="mx-auto flex min-h-16 max-w-[1180px] items-center justify-between gap-4 px-4 py-3 md:px-8">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 text-sm font-bold text-black/70 hover:text-black"
-          >
-            <ArrowLeft size={16} aria-hidden="true" /> Home
-          </Link>
-          <BrandLogo imgClassName="h-11 sm:h-12 w-auto" />
-          <Link
-            to="/login"
-            className="text-sm font-bold text-[color:var(--color-alert-red)] hover:underline"
-          >
-            Sign in
-          </Link>
-        </div>
-      </header>
+      <PublicHeader />
 
       <main className="mx-auto max-w-[980px] px-4 py-10 md:px-8 md:py-14">
         <div className="max-w-3xl">
@@ -89,6 +83,14 @@ function HelpCentrePage() {
           </p>
         </div>
 
+        <div className="mt-4 flex flex-wrap gap-x-6 font-bold">
+          <a className="inline-flex min-h-12 items-center underline" href="/status">
+            Check service status
+          </a>
+          <Link className="inline-flex min-h-12 items-center underline" to="/contact">
+            Contact support
+          </Link>
+        </div>
         <label className="mt-8 block max-w-2xl">
           <span className="sr-only">Search the Help Centre</span>
           <span className="flex min-h-12 items-center gap-3 rounded-2xl border border-black/15 bg-white px-4 shadow-sm focus-within:border-black/40 focus-within:ring-2 focus-within:ring-black/10">
@@ -149,6 +151,7 @@ function HelpCentrePage() {
           </div>
         )}
       </main>
+      <PublicFooter />
     </div>
   );
 }

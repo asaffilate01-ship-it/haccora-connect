@@ -114,7 +114,9 @@ export function BottomNav() {
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             hitSlop={4}
-            onPress={() => router.replace(item.path)}
+            onPress={() => {
+              if (pathname !== item.path) router.replace(item.path);
+            }}
             style={({ pressed }) => [styles.item, pressed && styles.pressed]}
           >
             <View
@@ -167,7 +169,7 @@ const styles = StyleSheet.create({
     marginTop: -13,
     width: 48,
   },
-  label: { color: colours.muted, fontSize: typeScale.body, fontWeight: "700" },
+  label: { color: colours.muted, fontSize: typeScale.caption, fontWeight: "700" },
   labelActive: { color: colours.ink, fontWeight: "900" },
   primaryLabel: { color: colours.brand, fontWeight: "900", marginTop: -1 },
 });

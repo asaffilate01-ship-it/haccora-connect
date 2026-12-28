@@ -78,18 +78,27 @@ export const Route = createFileRoute("/industries/restaurants-and-cafes")({
     meta: [
       { title: TITLE },
       { name: "description", content: DESCRIPTION },
-      { property: "og:title", content: "Food safety software for UK restaurants and cafés" },
+      {
+        property: "og:title",
+        content: "Food safety software for UK restaurants and cafés",
+      },
       { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "website" },
       { property: "og:url", content: URL },
       { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:image", content: "https://haccora.co.uk/og-haccora-v2.png" },
+      {
+        property: "og:image",
+        content: "https://haccora.co.uk/og-haccora-v2.png",
+      },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { property: "og:image:type", content: "image/png" },
       { name: "twitter:title", content: TITLE },
       { name: "twitter:description", content: DESCRIPTION },
-      { name: "twitter:image", content: "https://haccora.co.uk/og-haccora-v2.png" },
+      {
+        name: "twitter:image",
+        content: "https://haccora.co.uk/og-haccora-v2.png",
+      },
     ],
     links: [{ rel: "canonical", href: URL }],
     scripts: [
@@ -145,10 +154,10 @@ function RestaurantsPage() {
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 to="/contact"
-                search={{ access: "demo" }}
+                search={{ interest: "trial" }}
                 className="inline-flex items-center gap-2 rounded-full bg-[color:var(--color-alert-red)] px-6 py-3 text-sm font-black uppercase tracking-widest text-white"
               >
-                Request private demo access
+                Request a sector trial
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link

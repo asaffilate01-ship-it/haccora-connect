@@ -352,19 +352,31 @@ function SiteDashboard({ organizationId, locationId, userId }: SiteScope) {
         </View>
       </View>
 
-      <Text style={styles.eyebrow}>{date.toUpperCase()}</Text>
-      <Text style={styles.title}>Good day, {firstName}.</Text>
-      <View style={styles.locationRow}>
-        <MapPin color={colours.subtle} size={14} strokeWidth={2.2} />
-        <Text style={styles.location}>
-          {[organizationName, locationName].filter(Boolean).join(" · ") || "Your Haccora workspace"}
+      <View
+        style={{
+          backgroundColor: colours.ink,
+          borderRadius: 22,
+          padding: 20,
+          marginVertical: 12,
+          gap: 6,
+        }}
+      >
+        <Text style={[styles.eyebrow, { color: "#ffb7be" }]}>{date.toUpperCase()}</Text>
+        <Text style={[styles.title, { color: "white", fontSize: 27, lineHeight: 33 }]}>
+          Welcome back, {firstName}
         </Text>
+        <View style={styles.locationRow}>
+          <MapPin color={colours.subtle} size={14} strokeWidth={2.2} />
+          <Text style={[styles.location, { color: "#e4e3de", fontSize: 14 }]}>
+            {[organizationName, locationName].filter(Boolean).join(" · ") ||
+              "Your Haccora workspace"}
+          </Text>
+        </View>
       </View>
-
       <View style={styles.grid}>
         {[
           ...(role === "owner" ? [["Sites", "/kitchens"]] : []),
-          ["Today", "/checks"],
+          ["Checks", "/checks"],
           ["Actions", "/actions"],
           ["Diary", "/diary"],
           ...(mayOrder(role, actionPermissions)
@@ -378,17 +390,19 @@ function SiteDashboard({ organizationId, locationId, userId }: SiteScope) {
             style={({ pressed }) => [
               {
                 minHeight: 50,
-                minWidth: 68,
+                minWidth: 76,
                 flexGrow: 1,
                 borderRadius: 14,
                 justifyContent: "center",
                 alignItems: "center",
-                backgroundColor: colours.ink,
+                backgroundColor: colours.card,
+                borderWidth: 1,
+                borderColor: colours.line,
               },
               pressed && styles.pressed,
             ]}
           >
-            <Text style={{ fontSize: 15, fontWeight: "700", color: "white" }}>{label}</Text>
+            <Text style={{ fontSize: 15, fontWeight: "700", color: colours.ink }}>{label}</Text>
           </Pressable>
         ))}
       </View>

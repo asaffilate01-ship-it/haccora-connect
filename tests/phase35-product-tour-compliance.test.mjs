@@ -50,7 +50,8 @@ test("public routes do not depend on a shared site-password gate", async () => {
   assert.doesNotMatch(root, /getGateState|SITE_PASSWORD|to: "\/unlock"/);
   assert.doesNotMatch(landing, /\/unlock|Enter with password|Live site preview/);
   assert.doesNotMatch(routeTree, /\/unlock/);
-  assert.match(landing, /to="\/login"/);
+  assert.match(landing, /<PublicHeader/);
+  assert.match(await read("src/components/MarketingShell.tsx"), /to="\/login"/);
 });
 
 test("public wording avoids absolute inspection promises and keeps the evidence route public", async () => {

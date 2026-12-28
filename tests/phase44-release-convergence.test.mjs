@@ -47,9 +47,10 @@ test("Phase 44 makes both production origins explicit in the protected release",
 
   assert.match(workflow, /^\s+PUBLIC_MARKETING_URL: \$\{\{ vars\.PUBLIC_MARKETING_URL \}\}$/m);
   assert.match(workflow, /^\s+PUBLIC_APP_URL: \$\{\{ vars\.PUBLIC_APP_URL \}\}$/m);
+  assert.match(readinessRoute, /new URL\(request.url\).origin === "https:\/\/haccora\.co\.uk"/);
   assert.match(
     readinessRoute,
-    /marketingOrigin: hasValidHttpsOrigin\(process\.env\.PUBLIC_MARKETING_URL\)/,
+    /marketingOrigin: hasValidHttpsOrigin\(process\.env\.PUBLIC_MARKETING_URL \?\? canonical\)/,
   );
   assert.match(
     readinessRoute,

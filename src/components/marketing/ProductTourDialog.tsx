@@ -23,17 +23,27 @@ export function ProductTourDialog() {
         <button
           type="button"
           disabled={!mounted}
-          className="group inline-flex items-center gap-3 rounded-2xl border border-white/15 bg-black/80 px-3 py-2.5 text-left text-sm text-white shadow-xl backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-white/30 hover:bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:px-4 md:py-3"
+          className="group relative block w-full overflow-hidden rounded-3xl border border-white/20 bg-black text-white shadow-2xl focus-visible:outline focus-visible:outline-4 focus-visible:outline-white"
           aria-label={`${t("hero.video.title")}. ${t("hero.play")}.`}
         >
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[color:var(--color-alert-red)] shadow-[0_0_0_6px_rgba(255,255,255,0.06)] transition group-hover:scale-105 md:h-9 md:w-9">
-            <Play size={15} fill="currentColor" aria-hidden="true" />
-          </span>
-          <span className="leading-tight">
-            <span className="block text-xs font-bold md:text-sm">{t("hero.video.title")}</span>
-            <span className="mt-1 flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-[#4ade80] md:text-xs">
-              <Clock3 size={11} aria-hidden="true" />
-              {t("hero.video.duration")} · {t("hero.play")}
+          <img
+            src="/media/haccora-product-tour-poster.jpg"
+            width="1280"
+            height="720"
+            alt=""
+            fetchPriority="high"
+            className="aspect-video w-full object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105"
+          />
+          <span className="absolute inset-x-0 bottom-0 flex items-center gap-4 bg-gradient-to-t from-black via-black/80 to-transparent p-5 pt-14 text-left md:p-7 md:pt-16">
+            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[#c8102e] shadow-lg">
+              <Play size={21} fill="currentColor" aria-hidden="true" />
+            </span>
+            <span>
+              <span className="block font-bold text-base sm:text-xl">{t("hero.video.title")}</span>
+              <span className="mt-1 flex items-center gap-2 text-sm text-white">
+                <Clock3 size={14} aria-hidden="true" />
+                {t("hero.video.duration")} · {t("hero.play")}
+              </span>
             </span>
           </span>
         </button>
@@ -50,6 +60,9 @@ export function ProductTourDialog() {
         <video
           controls
           playsInline
+          ref={(node) => {
+            if (node) void node.play().catch(() => {});
+          }}
           preload="metadata"
           poster="/media/haccora-product-tour-poster.jpg"
           className="aspect-video w-full rounded-xl border border-white/10 bg-black shadow-[0_24px_70px_rgba(0,0,0,0.4)]"
@@ -65,6 +78,12 @@ export function ProductTourDialog() {
           />
           {t("hero.video.unsupported")}
         </video>
+        <a
+          href="/media/haccora-product-tour.mp4"
+          className="inline-flex min-h-11 items-center text-sm underline"
+        >
+          Open video in a new player
+        </a>
         <details className="rounded-xl border border-white/10 bg-white/[0.04] p-3 text-xs text-white/75 sm:text-sm">
           <summary className="cursor-pointer font-bold text-white">
             {t("hero.video.transcriptTitle")}

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import type {} from "@tanstack/react-start";
 import { getPublicSupabaseConfig } from "@/integrations/supabase/config";
 import { PUBLIC_LAUNCH_READINESS } from "@/lib/public-config";
-import { RELEASE_SHA } from "@/lib/release";
+import { RELEASE_SHA, SOURCE_DIGEST } from "@/lib/release";
 
 function configured(value: string | undefined) {
   return Boolean(value?.trim()) && !/(replace|example|your[_-]?project|set[_-]?with)/i.test(value!);
@@ -38,10 +38,14 @@ function hasValidHttpsOrigin(value: string | undefined) {
 export const Route = createFileRoute("/readiness.json")({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }) => {
+        const canonical =
+          new URL(request.url).origin === "https://haccora.co.uk"
+            ? "https://haccora.co.uk"
+            : undefined;
         const checks = {
           authentication: getPublicSupabaseConfig().configured,
-          marketingOrigin: hasValidHttpsOrigin(process.env.PUBLIC_MARKETING_URL),
+          marketingOrigin: hasValidHttpsOrigin(process.env.PUBLIC_MARKETING_URL ?? canonical),
           applicationOrigin: hasValidHttpsOrigin(process.env.PUBLIC_APP_URL),
           legalIdentity: PUBLIC_LAUNCH_READINESS.legalIdentityComplete,
           legalApproval: PUBLIC_LAUNCH_READINESS.legalPublishReady,
@@ -57,6 +61,7 @@ export const Route = createFileRoute("/readiness.json")({
             status: publicWebReady ? "ready" : "action_required",
             service: "haccora-web",
             release: RELEASE_SHA,
+            sourceDigest: SOURCE_DIGEST,
             publicWebReady,
             checks,
           },

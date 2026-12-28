@@ -33,15 +33,15 @@ export const Route = createFileRoute("/pricing")({
 function PricingPage() {
   return (
     <MarketingShell>
-      <section className="alert-gradient text-white">
+      <section className="bg-[#121315] text-white">
         <div className="mx-auto max-w-[1400px] px-4 md:px-8 py-16 md:py-24">
           <div className="eyebrow text-white/80">Plans and pricing</div>
           <h1 className="mt-4 display-black text-3xl md:text-6xl max-w-4xl">
             Straightforward pricing for UK food businesses.
           </h1>
           <p className="mt-5 max-w-2xl text-white/85">
-            Choose a package for your business and premises. Existing contracts are protected; plan
-            changes are subject to approved billing and available features.
+            Compare plans by team size and number of sites. Your current contract stays in place
+            until a change is approved.
           </p>
         </div>
       </section>

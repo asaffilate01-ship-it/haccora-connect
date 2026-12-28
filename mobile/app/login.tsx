@@ -73,28 +73,32 @@ export default function Login() {
       keyboardShouldPersistTaps="handled"
     >
       <BrandLogo maxWidth={220} style={styles.brand} />
-      <Pressable
-        accessibilityRole="link"
-        onPress={() => router.push("/practice")}
-        style={{
-          backgroundColor: "#10292d",
-          padding: 18,
-          borderRadius: 18,
-          gap: 6,
-          marginBottom: 20,
-        }}
-      >
-        <Text style={{ color: "#a9ead7", fontWeight: "800", fontSize: 12 }}>
-          TEST WITHOUT SIGNING IN
+      {!training && (
+        <Text
+          style={{
+            fontWeight: "800",
+            fontSize: 12,
+            color: colours.brand,
+            letterSpacing: 1.4,
+            marginBottom: 8,
+          }}
+        >
+          KITCHEN WORKSPACE
         </Text>
-        <Text style={{ color: "white", fontSize: 20, fontWeight: "800" }}>
-          Try a morning shift →
-        </Text>
-        <Text style={{ color: "white", fontSize: 15 }}>
-          Four roles · Six tasks · Sample records only
-        </Text>
-      </Pressable>
+      )}
       <Text style={styles.title}>{training ? "Haccora training workspace" : "Welcome back"}</Text>
+      {!training && (
+        <Text
+          style={{
+            color: colours.muted,
+            fontSize: 16,
+            lineHeight: 23,
+            marginBottom: 20,
+          }}
+        >
+          Sign in to see today’s checks, alerts and handover for your site.
+        </Text>
+      )}
       {training && !roles.length && (
         <Text accessibilityRole="alert">The isolated demo connection is not configured.</Text>
       )}
@@ -109,7 +113,10 @@ export default function Login() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Select training business"
-                accessibilityState={{ expanded: showBusinesses, disabled: busy }}
+                accessibilityState={{
+                  expanded: showBusinesses,
+                  disabled: busy,
+                }}
                 disabled={busy}
                 onPress={() => {
                   setShowBusinesses((current) => !current);
@@ -124,7 +131,10 @@ export default function Login() {
                   <Pressable
                     key={group}
                     accessibilityRole="radio"
-                    accessibilityState={{ checked: business === group, disabled: busy }}
+                    accessibilityState={{
+                      checked: business === group,
+                      disabled: busy,
+                    }}
                     disabled={busy}
                     onPress={() => {
                       setBusiness(group);
@@ -144,7 +154,10 @@ export default function Login() {
           )}
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ expanded: showRoles, disabled: busy || !visibleRoles.length }}
+            accessibilityState={{
+              expanded: showRoles,
+              disabled: busy || !visibleRoles.length,
+            }}
             disabled={busy || !visibleRoles.length}
             onPress={() => setShowRoles((current) => !current)}
             style={styles.roleChoice}
@@ -156,7 +169,10 @@ export default function Login() {
               <Pressable
                 key={role.id}
                 accessibilityRole="radio"
-                accessibilityState={{ checked: role.id === demoRole, disabled: busy }}
+                accessibilityState={{
+                  checked: role.id === demoRole,
+                  disabled: busy,
+                }}
                 disabled={busy}
                 onPress={() => {
                   setDemoRole(role.id);
@@ -246,7 +262,13 @@ const styles = StyleSheet.create({
     maxWidth: 560,
     alignSelf: "center",
   },
-  demoPanel: { borderWidth: 1, borderColor: colours.line, borderRadius: 14, padding: 14, gap: 8 },
+  demoPanel: {
+    borderWidth: 1,
+    borderColor: colours.line,
+    borderRadius: 14,
+    padding: 14,
+    gap: 8,
+  },
   demoTitle: { color: colours.ink, fontSize: 14, fontWeight: "700" },
   demoText: { color: colours.muted, fontSize: 13, lineHeight: 19 },
   roleChoice: {
@@ -258,10 +280,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 3,
   },
-  selectedRole: { borderColor: colours.brand, backgroundColor: colours.brandSoft },
+  selectedRole: {
+    borderColor: colours.brand,
+    backgroundColor: colours.brandSoft,
+  },
   brand: { alignSelf: "flex-start", marginBottom: 4 },
   title: { color: "#111", fontSize: 24, fontWeight: "800", marginBottom: 16 },
-  input: { borderWidth: 1, borderColor: "#d8d8d8", borderRadius: 12, padding: 14, fontSize: 16 },
+  input: {
+    borderWidth: 1,
+    borderColor: "#d8d8d8",
+    borderRadius: 12,
+    padding: 14,
+    fontSize: 16,
+  },
   button: {
     backgroundColor: "#bd2b1b",
     minHeight: 48,
@@ -271,5 +302,9 @@ const styles = StyleSheet.create({
   },
   buttonText: { color: "#fff", fontWeight: "800", fontSize: 16 },
   recovery: { minHeight: 48, justifyContent: "center", alignItems: "center" },
-  recoveryText: { color: "#a31024", fontSize: 16, textDecorationLine: "underline" },
+  recoveryText: {
+    color: "#a31024",
+    fontSize: 16,
+    textDecorationLine: "underline",
+  },
 });

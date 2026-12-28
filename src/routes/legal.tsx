@@ -1,3 +1,4 @@
+import { PublicHeader, PublicFooter } from "@/components/MarketingShell";
 import { createFileRoute, Link, Outlet, useLocation } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
 import { ArrowLeft } from "lucide-react";
@@ -21,23 +22,10 @@ function LegalLayout() {
   ];
   return (
     <div className="min-h-screen bg-white text-foreground">
-      <div className="bg-black text-white">
-        <div className="mx-auto max-w-[1400px] px-4 md:px-8 h-16 flex items-center justify-between">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 text-white/80 hover:text-white text-sm font-bold"
-          >
-            <ArrowLeft size={16} /> {t("legal.back")}
-          </Link>
-          <BrandLogo light imgClassName="h-10 w-auto" />
-          <span className="text-[10px] font-bold uppercase tracking-widest text-white/65">
-            UK legal
-          </span>
-        </div>
-      </div>
+      <PublicHeader />
 
       <div className="mx-auto grid max-w-[1180px] gap-8 px-4 py-10 md:px-8 md:py-14 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <aside className="lg:sticky lg:top-8 h-max">
+        <aside className="lg:sticky lg:top-24 h-max">
           <div className="text-xs font-black uppercase tracking-widest text-black/60">
             {t("legal.title")}
           </div>
@@ -64,6 +52,7 @@ function LegalLayout() {
           <Outlet />
         </main>
       </div>
+      <PublicFooter />
     </div>
   );
 }

@@ -245,8 +245,22 @@ export default function More() {
         {total} available tool{total === 1 ? "" : "s"}
       </Text>
       {total === 0 && (
-        <Text style={styles.intro}>No matching tools for your role. Try a different search.</Text>
+        <View style={{ padding: 20, backgroundColor: colours.card, borderRadius: 18, gap: 10 }}>
+          <Text style={styles.intro}>No matching tools for your role. Try a different search.</Text>
+          {!!query && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setQuery("")}
+              style={{ minHeight: 48, justifyContent: "center" }}
+            >
+              <Text style={{ fontWeight: "700", fontSize: 16, color: colours.brand }}>
+                Show all available tools
+              </Text>
+            </Pressable>
+          )}
+        </View>
       )}
+
       {visibleGroups.map(([name, items]) => (
         <View key={name} style={styles.group}>
           <Text style={styles.groupTitle}>{name}</Text>

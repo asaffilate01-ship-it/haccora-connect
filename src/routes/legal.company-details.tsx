@@ -9,7 +9,7 @@ export const Route = createFileRoute("/legal/company-details")({
       {
         name: "description",
         content:
-          "Company and contact details for Haccora, a trading name of iTechLounge: registered address, company number, email, phone and VAT/ICO registration.",
+          "Company and contact details for Haccora, a trading name of ITECHLOUNGE LTD: registered address, company number, email, phone and VAT/ICO registration.",
       },
       {
         name: "robots",
@@ -19,13 +19,22 @@ export const Route = createFileRoute("/legal/company-details")({
       {
         property: "og:description",
         content:
-          "Official company and contact details for Haccora (iTechLounge): address, registration number, email, phone and VAT/ICO information.",
+          "Official company and contact details for Haccora (ITECHLOUNGE LTD): address, registration number, email, phone and VAT/ICO information.",
       },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://haccora.co.uk/legal/company-details" },
-      { property: "og:image", content: "https://haccora.co.uk/og-haccora-v2.png" },
+      {
+        property: "og:url",
+        content: "https://haccora.co.uk/legal/company-details",
+      },
+      {
+        property: "og:image",
+        content: "https://haccora.co.uk/og-haccora-v2.png",
+      },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: "https://haccora.co.uk/og-haccora-v2.png" },
+      {
+        name: "twitter:image",
+        content: "https://haccora.co.uk/og-haccora-v2.png",
+      },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { property: "og:image:type", content: "image/png" },
@@ -33,7 +42,7 @@ export const Route = createFileRoute("/legal/company-details")({
       {
         name: "twitter:description",
         content:
-          "Company and contact details for Haccora, a trading name of iTechLounge: registered address, company number, email, phone and VAT/ICO registration.",
+          "Company and contact details for Haccora, a trading name of ITECHLOUNGE LTD: registered address, company number, email, phone and VAT/ICO registration.",
       },
     ],
     links: [{ rel: "canonical", href: "https://haccora.co.uk/legal/company-details" }],

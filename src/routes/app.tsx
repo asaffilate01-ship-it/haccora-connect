@@ -692,11 +692,17 @@ function AppShell() {
             {/* Breadcrumbs */}
             <div className="flex items-center gap-2 min-w-0">
               <Link
-                to="/"
-                className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground shrink-0"
+                to={(pathname === homeFor(user.role) ? "/" : homeFor(user.role)) as never}
+                aria-label={
+                  pathname === homeFor(user.role) ? "Haccora website" : "Back to dashboard"
+                }
+                className="inline-flex size-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground shrink-0"
               >
-                <ArrowLeft size={14} />
+                <ArrowLeft size={18} />
               </Link>
+              <span className="truncate text-sm font-bold sm:hidden">
+                {current ? t(current.key) : "Workspace"}
+              </span>
               <nav
                 aria-label="Breadcrumb"
                 className="hidden sm:flex items-center gap-1.5 text-sm min-w-0"
@@ -732,7 +738,7 @@ function AppShell() {
               {/* Mobile search */}
               <button
                 onClick={openPalette}
-                className="xl:hidden inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card active:scale-95 transition"
+                className="xl:hidden inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card active:scale-95 transition"
                 aria-label={t("nav.search")}
               >
                 <Search size={16} />
@@ -747,7 +753,7 @@ function AppShell() {
                       setNotifOpen((v) => !v);
                       setMenuOpen(false);
                     }}
-                    className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card hover:bg-secondary transition"
+                    className="relative inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card hover:bg-secondary transition"
                     aria-label={
                       alertPreview.total === null
                         ? `${t("notif.title")}, unread count unavailable`

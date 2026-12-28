@@ -57,7 +57,8 @@ test("public pricing, owner billing and platform labels use the reviewed commerc
     assert.match(source, /hasPlannedStandardRate/);
   }
   const billing = await read("src/routes/app.billing.tsx");
-  assert.match(billing, /plan\.checkout && canManageBilling/);
+  assert.match(billing, /plan\.checkout && checkoutEnabled/);
+  assert.match(billing, /checkoutEnabled = canManageBilling && paymentsConfigured\(\)/);
   const sql = await read("scripts/reconcile-commercial-catalogue.sql");
   assert.match(sql, /name = 'Essentials', included_seats = 7/);
   assert.match(sql, /'franchise','Franchise',14999,included_seats,5/);

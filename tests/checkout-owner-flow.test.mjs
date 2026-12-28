@@ -187,3 +187,34 @@ test("an interrupted response after expiration allows immediate retry", async ()
   assert.ok((await s.run("group")).clientSecret);
   assert.equal(s.history.filter((x) => x.status === "open").length, 1);
 });
+
+test("two devices choosing different plans can recover after an idempotency conflict", async () => {
+  const s = simulation();
+  const create = s.sessions.create;
+  const used = new Set();
+  s.sessions.create = (data, opts) => {
+    if (used.has(opts.idempotencyKey))
+      throw Object.assign(new Error("Concurrent request"), { code: "idempotency_key_in_use" });
+    used.add(opts.idempotencyKey);
+    return create(data, opts);
+  };
+  const results = await Promise.all([s.run("complete"), s.run("group")]);
+  assert.equal(results.filter((x) => x.clientSecret).length, 1);
+  assert.equal(s.history.length, 1);
+  const wanted = results[0].clientSecret ? "group" : "complete";
+  const retry = await s.run(wanted);
+  assert.ok(retry.clientSecret);
+  assert.equal(s.history[0].lookup, "haccora_" + wanted + "_monthly");
+  assert.equal(s.history.filter((x) => x.status === "open").length, 1);
+});
+test("lost checkout response resumes the existing unpaid session", async () => {
+  const s = simulation();
+  const create = s.sessions.create;
+  s.sessions.create = (...args) => {
+    create(...args);
+    throw Error("lost");
+  };
+  assert.ok((await s.run("complete")).error);
+  assert.equal((await s.run("complete")).clientSecret, s.history[0].client_secret);
+  assert.equal(s.history.length, 1);
+});

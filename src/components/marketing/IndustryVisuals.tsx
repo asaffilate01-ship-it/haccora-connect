@@ -127,8 +127,7 @@ export function WorkflowShowcase() {
           A working day, made clearer
         </h2>
         <p className="mt-3 max-w-2xl text-sm text-muted-foreground sm:text-base">
-          Product previews explain the intended journey. The private training workspace uses
-          fictional records to practise representative exercises.
+          Follow the steps from your first check to a record you can review at handover.
         </p>
         <div className="mt-8 grid gap-5 md:grid-cols-3">
           {workflow.map((step, index) => (
@@ -151,11 +150,11 @@ export function WorkflowShowcase() {
           ))}
         </div>
         <div className="mt-6 flex flex-wrap gap-3">
-          <a href="https://haccora.co.uk/practice" className="btn-red">
-            Open guided practice
-          </a>
-          <Link to="/contact" search={{ access: "demo" }} className="btn-red-outline">
-            Request private demo access
+          <Link to="/features" className="btn-red">
+            Explore features
+          </Link>
+          <Link to="/contact" search={{ interest: "trial" }} className="btn-red-outline">
+            Request a sector trial
           </Link>
         </div>
       </div>

@@ -133,7 +133,7 @@ export const Route = createFileRoute("/features")({
 function FeaturesPage() {
   return (
     <MarketingShell>
-      <section className="bg-black text-white">
+      <section className="bg-[#121315] text-white">
         <div className="mx-auto max-w-[1400px] px-4 md:px-8 py-16 md:py-24">
           <div className="eyebrow text-[color:var(--color-alert-red-on-dark)]">Features</div>
           <h1 className="mt-4 display-black text-3xl md:text-6xl max-w-4xl">
@@ -173,13 +173,13 @@ function FeaturesPage() {
         </div>
       </section>
 
-      <section className="alert-gradient text-white">
+      <section className="bg-[#121315] text-white">
         <div className="mx-auto max-w-[1400px] px-4 md:px-8 py-14 md:py-20 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <h2 className="display-black text-2xl md:text-4xl max-w-2xl">
             Request an approved two-month trial for your food business.
           </h2>
           <div className="flex flex-wrap gap-3">
-            <Link to="/contact" className="btn-primary">
+            <Link to="/contact" search={{ interest: "trial" }} className="btn-red">
               Request trial
             </Link>
             <Link to="/pricing" className="btn-red-outline">

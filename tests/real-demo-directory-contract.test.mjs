@@ -16,7 +16,8 @@ test("the actual demo shell exposes the same role-filtered tools as production n
   assert.match(shell, /A visit alone is not proof of completion/);
   const training = await read("src/routes/app.training.tsx");
   assert.match(training, /const demo = onDedicatedTrainingHost\(\)/);
-  assert.match(training, /!demo && \(/);
+  assert.doesNotMatch(training, /href="https:\/\/haccora\.co\.uk\/(demo|practice)/);
+  assert.match(training, /Fictional workspace/);
   const browser = await read("tests/e2e/full-application-demo.spec.ts");
   assert.match(browser, /real workspace route inventory/);
   assert.match(browser, /page\.goto\(origin \+ route\)/);

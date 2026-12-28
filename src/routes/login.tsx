@@ -1,3 +1,4 @@
+import { PublicHeader, PublicFooter } from "@/components/MarketingShell";
 import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useId, useState, type InputHTMLAttributes } from "react";
 import { useI18n } from "@/lib/i18n";
@@ -222,20 +223,7 @@ function LoginPage() {
 
   return (
     <div className="min-h-screen bg-white text-foreground">
-      <div className="bg-black text-white">
-        <div className="mx-auto max-w-[1400px] px-4 md:px-8 h-16 md:h-20 flex items-center justify-between gap-4">
-          <BrandLogo light imgClassName="h-14 md:h-16 w-auto" />
-
-          <div className="flex items-center gap-3">
-            <Link
-              to="/"
-              className="inline-flex min-h-11 items-center gap-1.5 text-sm text-white/80 hover:text-white"
-            >
-              <ArrowLeft size={14} /> {t("auth.back")}
-            </Link>
-          </div>
-        </div>
-      </div>
+      <PublicHeader />
 
       <div className="mx-auto grid max-w-[1100px] gap-5 px-4 py-6 sm:px-8 md:py-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:py-16">
         <div>
@@ -270,12 +258,12 @@ function LoginPage() {
               </a>
             </div>
           ) : (
-            <a
-              href="https://haccora.co.uk/demo"
-              className="mt-5 inline-flex min-h-11 items-center rounded-full border border-black/15 px-5 text-sm font-bold hover:bg-secondary"
+            <Link
+              to="/help"
+              className="mt-4 inline-flex min-h-11 items-center font-semibold underline"
             >
-              Open interactive demo
-            </a>
+              Get help signing in
+            </Link>
           )}
 
           <div className="mt-8 hidden gap-2 lg:grid lg:grid-cols-2 xl:grid-cols-3">

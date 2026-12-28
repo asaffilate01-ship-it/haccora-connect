@@ -4,7 +4,9 @@ import { CheckCircle2, Clock3, UserCheck } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/haccora-client";
 
-export const Route = createFileRoute("/app/inductions")({ component: InductionsPage });
+export const Route = createFileRoute("/app/inductions")({
+  component: InductionsPage,
+});
 
 type Person = { id: string; full_name: string | null };
 type Assignment = {
@@ -107,24 +109,6 @@ function InductionsPage() {
         <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-600">
           Assign site instructions and retain named, time-stamped acknowledgement evidence.
         </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <a
-            href="https://haccora.co.uk/practice"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 px-4 text-sm font-semibold"
-          >
-            Guided training practice
-          </a>
-          <a
-            href="https://haccora.co.uk/demo"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 px-4 text-sm font-semibold"
-          >
-            Open interactive demo
-          </a>
-        </div>
       </header>
 
       {manager && (

@@ -1,86 +1,142 @@
-import type { ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { Menu, X, ArrowRight } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
-import { FollowBar } from "@/components/SocialIcons";
 import { PUBLIC_CONFIG, TRADING_STATEMENT } from "@/lib/public-config";
+import { FollowBar } from "@/components/SocialIcons";
 
-interface MarketingShellProps {
-  children: ReactNode;
-}
-
-/**
- * Lightweight header/footer wrapper for standalone marketing pages
- * (free tools, comparisons, sector landing pages).
- */
-export function MarketingShell({ children }: MarketingShellProps) {
+const links = [
+  ["/home", "Product tour"],
+  ["/features", "Features"],
+  ["/pricing", "Pricing"],
+  ["/blog", "Resources"],
+  ["/help", "Help"],
+  ["/contact", "Contact"],
+] as const;
+export function PublicHeader() {
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const [open, toggle] = useState(false);
+  const [interactive, setInteractive] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    setInteractive(true);
+    toggle(false);
+  }, [path]);
+  const menu = links.map(([url, label]) => (
+    <Link
+      key={url}
+      to={url}
+      onClick={() => toggle(false)}
+      className="flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-white/85 hover:bg-white/10 hover:text-white"
+      activeProps={{
+        className: "bg-white/10 text-white underline decoration-red-400 underline-offset-8",
+      }}
+    >
+      {label}
+    </Link>
+  ));
   return (
-    <div className="min-h-screen bg-white text-foreground flex flex-col">
-      <header className="bg-black text-white">
-        <div className="mx-auto max-w-[1400px] px-4 md:px-8 min-h-16 md:h-20 flex flex-wrap items-center justify-between gap-3 py-3 md:py-0">
-          <BrandLogo light imgClassName="h-14 md:h-16 w-auto" />
-          <nav
-            aria-label="Primary"
-            className="order-3 w-full md:order-none md:w-auto flex items-center gap-4 md:gap-6 overflow-x-auto no-scrollbar text-[0.72rem] md:text-xs font-black uppercase tracking-widest text-white/70"
+    <header
+      className="sticky top-0 z-40 border-b border-white/10 bg-[#121315] text-white"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          toggle(false);
+          trigger.current?.focus();
+        }
+      }}
+    >
+      <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-2 px-4 py-2 md:px-8">
+        <BrandLogo light imgClassName="h-11 w-auto max-w-[34vw] lg:h-14" />
+        <nav aria-label="Primary" className="hidden xl:flex">
+          {menu}
+        </nav>
+        <div className="flex items-center gap-1 sm:gap-3">
+          <Link
+            to="/login"
+            className="inline-flex min-h-11 items-center px-2 text-sm font-bold hover:underline"
           >
-            <Link to="/features" className="shrink-0 hover:text-white">
-              Features
-            </Link>
-            <Link to="/pricing" className="shrink-0 hover:text-white">
-              Pricing
-            </Link>
-            <Link to="/help" className="shrink-0 hover:text-white">
-              Help
-            </Link>
-            <Link to="/blog" className="shrink-0 hover:text-white">
-              Blog
-            </Link>
-            <a href="https://haccora.co.uk/practice" className="shrink-0 hover:text-white">
-              Training
-            </a>
-            <Link to="/contact" className="shrink-0 hover:text-white">
-              Contact
-            </Link>
-          </nav>
-          <div className="flex items-center gap-3">
-            <FollowBar dark />
-            <Link
-              to="/login"
-              className="inline-flex min-h-11 items-center rounded-full bg-[color:var(--color-alert-red)] px-4 py-2 text-xs font-black uppercase tracking-widest text-white"
-            >
-              Sign in
-            </Link>
-          </div>
+            Sign in
+          </Link>
+          <Link
+            className="hidden min-h-11 items-center gap-2 rounded-xl bg-[#c8102e] px-4 text-sm font-bold text-white hover:bg-[#ab0c28] sm:inline-flex"
+            to="/contact"
+            search={{ interest: "trial" }}
+          >
+            Request trial <ArrowRight size={15} />
+          </Link>
+          <button
+            type="button"
+            disabled={!interactive}
+            ref={trigger}
+            aria-expanded={open}
+            aria-controls="site-menu"
+            aria-label={open ? "Close menu" : "Open menu"}
+            onClick={() => toggle(!open)}
+            className="grid size-11 place-items-center rounded-xl bg-white/10 xl:hidden"
+          >
+            {open ? <X /> : <Menu />}
+          </button>
         </div>
-      </header>
-
+      </div>
+      <nav
+        id="site-menu"
+        aria-label="Mobile navigation"
+        hidden={!open}
+        className="max-h-[75dvh] overflow-auto border-t border-white/10 p-4 xl:hidden"
+      >
+        {menu}
+        <Link
+          className="flex min-h-12 items-center justify-center rounded-xl bg-[#c8102e] text-sm font-bold text-white"
+          to="/contact"
+          search={{ interest: "trial" }}
+          onClick={() => toggle(false)}
+        >
+          Request two-month trial
+        </Link>
+      </nav>
+    </header>
+  );
+}
+export function PublicFooter() {
+  return (
+    <footer className="bg-[#121315] text-white/80">
+      <div className="mx-auto max-w-[1400px] px-5 py-10 md:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <BrandLogo light imgClassName="h-12 w-auto" />
+          <FollowBar dark />
+        </div>
+        <nav
+          aria-label="Footer"
+          className="mt-6 flex flex-wrap gap-x-6 border-y border-white/15 py-3 text-sm font-semibold"
+        >
+          {[
+            ...links,
+            ["/status", "Service status"],
+            ["/free-tools/haccp-plan-template", "Free HACCP template"],
+            ["/legal/company-details", "Company details"],
+            ["/legal/privacy", "Privacy"],
+            ["/legal/terms", "Terms"],
+          ].map(([to, title]) => (
+            <a href={to} key={to} className="inline-flex min-h-11 items-center hover:underline">
+              {title}
+            </a>
+          ))}
+        </nav>
+        <p className="mt-6 text-sm">
+          © {new Date().getFullYear()} {PUBLIC_CONFIG.legal.companyName}. {TRADING_STATEMENT}
+        </p>
+      </div>
+    </footer>
+  );
+}
+export function MarketingShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="marketing-shell flex min-h-screen flex-col bg-white text-foreground">
+      <PublicHeader />
       <main id="main-content" tabIndex={-1} className="flex-1">
         {children}
       </main>
-
-      <footer className="bg-black text-white/70">
-        <div className="mx-auto max-w-[1400px] px-4 md:px-8 py-10 flex flex-col gap-4 md:flex-row md:items-center md:justify-between text-sm">
-          <p className="text-white/50 text-xs">
-            © {new Date().getFullYear()} {PUBLIC_CONFIG.legal.companyName}. Food safety software for
-            UK food businesses.
-            <br />
-            {TRADING_STATEMENT}
-          </p>
-          <nav className="flex flex-wrap gap-4 text-xs uppercase tracking-widest font-black">
-            <Link to="/" className="hover:text-white">
-              Home
-            </Link>
-            <Link to="/blog" className="hover:text-white">
-              Blog
-            </Link>
-            <Link to="/free-tools/haccp-plan-template" className="hover:text-white">
-              Free HACCP template
-            </Link>
-            <Link to="/legal/privacy" className="hover:text-white">
-              Privacy
-            </Link>
-          </nav>
-        </div>
-      </footer>
+      <PublicFooter />
     </div>
   );
 }

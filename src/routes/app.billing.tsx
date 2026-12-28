@@ -109,6 +109,7 @@ function CompanyBilling() {
 
   const training = typeof window !== "undefined" && isTrainingHost(window.location.hostname);
   const canManageBilling = user?.role === "owner" && !training && loaded && !loadFailed;
+  const checkoutEnabled = canManageBilling && paymentsConfigured();
   const hasProviderSubscription = Boolean(subscription?.provider_subscription_id);
   return (
     <div className="p-5 md:p-10 space-y-6 max-w-5xl">
@@ -127,6 +128,17 @@ function CompanyBilling() {
           {"Entitlements come only from verified provider events."}
         </p>
       </div>
+      {canManageBilling && !checkoutEnabled && !hasProviderSubscription && (
+        <section className="surface p-5" role="status">
+          <h2 className="font-bold">Checkout is unavailable</h2>
+          <p className="mt-2 text-sm">
+            You can compare plans below. Your current plan has not changed.
+          </p>
+          <a href="/status" className="inline-flex min-h-11 items-center font-semibold underline">
+            Check service status
+          </a>
+        </section>
+      )}
       {loadFailed && (
         <p role="alert" className="surface p-4 text-sm">
           Billing evidence is unavailable. Checkout is disabled until it can be confirmed.
@@ -228,7 +240,7 @@ function CompanyBilling() {
                   <MapPin size={14} /> {plan.sites}
                 </div>
               </div>
-              {plan.checkout && canManageBilling && !hasProviderSubscription && subscription && (
+              {plan.checkout && checkoutEnabled && !hasProviderSubscription && subscription && (
                 <button
                   disabled={!!busy}
                   onClick={() => startCheckout(plan.code as keyof typeof HACCORA_PRICE_IDS)}

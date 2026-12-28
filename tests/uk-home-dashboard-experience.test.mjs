@@ -6,7 +6,7 @@ const read = (file) => readFile(new URL("../" + file, import.meta.url), "utf8");
 
 test("homepage presents an existing product screen and preserves the working trial and tour links", async () => {
   const home = await read("src/routes/index.tsx");
-  assert.match(home, /src=\{shotToday\}/);
+  assert.match(home, /src: shotToday/);
   assert.match(home, /Illustrative product screen; not live customer evidence/);
   assert.match(home, /href="#screens"/);
   assert.match(home, /Request two-month trial/);

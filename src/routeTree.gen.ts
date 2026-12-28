@@ -17,6 +17,7 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as FeaturesRouteImport } from './routes/features'
 import { Route as HealthDotjsonRouteImport } from './routes/health[.]json'
 import { Route as HelpRouteImport } from './routes/help'
+import { Route as StatusRouteImport } from './routes/status'
 import { Route as HomeRouteImport } from './routes/home'
 import { Route as LegalRouteImport } from './routes/legal'
 import { Route as LoginRouteImport } from './routes/login'
@@ -142,6 +143,11 @@ const HealthDotjsonRoute = HealthDotjsonRouteImport.update({
 const HelpRoute = HelpRouteImport.update({
   id: '/help',
   path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StatusRoute = StatusRouteImport.update({
+  id: '/status',
+  path: '/status',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HomeRoute = HomeRouteImport.update({
@@ -590,6 +596,7 @@ export interface FileRoutesByFullPath {
   '/features': typeof FeaturesRoute
   '/health.json': typeof HealthDotjsonRoute
   '/help': typeof HelpRoute
+  '/status': typeof StatusRoute
   '/home': typeof HomeRoute
   '/legal': typeof LegalRouteWithChildren
   '/login': typeof LoginRoute
@@ -684,6 +691,7 @@ export interface FileRoutesByTo {
   '/features': typeof FeaturesRoute
   '/health.json': typeof HealthDotjsonRoute
   '/help': typeof HelpRoute
+  '/status': typeof StatusRoute
   '/home': typeof HomeRoute
   '/legal': typeof LegalRouteWithChildren
   '/login': typeof LoginRoute
@@ -781,6 +789,7 @@ export interface FileRoutesById {
   '/features': typeof FeaturesRoute
   '/health.json': typeof HealthDotjsonRoute
   '/help': typeof HelpRoute
+  '/status': typeof StatusRoute
   '/home': typeof HomeRoute
   '/legal': typeof LegalRouteWithChildren
   '/login': typeof LoginRoute
@@ -879,6 +888,7 @@ export interface FileRouteTypes {
     | '/features'
     | '/health.json'
     | '/help'
+    | '/status'
     | '/home'
     | '/legal'
     | '/login'
@@ -973,6 +983,7 @@ export interface FileRouteTypes {
     | '/features'
     | '/health.json'
     | '/help'
+    | '/status'
     | '/home'
     | '/legal'
     | '/login'
@@ -1069,6 +1080,7 @@ export interface FileRouteTypes {
     | '/features'
     | '/health.json'
     | '/help'
+    | '/status'
     | '/home'
     | '/legal'
     | '/login'
@@ -1166,6 +1178,7 @@ export interface RootRouteChildren {
   FeaturesRoute: typeof FeaturesRoute
   HealthDotjsonRoute: typeof HealthDotjsonRoute
   HelpRoute: typeof HelpRoute
+  StatusRoute: typeof StatusRoute
   HomeRoute: typeof HomeRoute
   LegalRoute: typeof LegalRouteWithChildren
   LoginRoute: typeof LoginRoute
@@ -1245,6 +1258,13 @@ declare module '@tanstack/react-router' {
       path: '/help'
       fullPath: '/help'
       preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/status': {
+      id: '/status'
+      path: '/status'
+      fullPath: '/status'
+      preLoaderRoute: typeof StatusRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/home': {
@@ -2025,6 +2045,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeaturesRoute: FeaturesRoute,
   HealthDotjsonRoute: HealthDotjsonRoute,
   HelpRoute: HelpRoute,
+  StatusRoute: StatusRoute,
   HomeRoute: HomeRoute,
   LegalRoute: LegalRouteWithChildren,
   LoginRoute: LoginRoute,

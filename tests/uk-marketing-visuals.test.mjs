@@ -37,7 +37,8 @@ test("marketing galleries link existing industry pages and use local image dimen
   assert.match(visuals, /width=\{800\}/);
   assert.match(visuals, /height=\{520\}/);
   assert.match(visuals, /loading="lazy"/);
-  assert.match(visuals, /search=\{\{ access: "demo" \}\}/);
+  assert.match(visuals, /search=\{\{ interest: "trial" \}\}/);
   assert.doesNotMatch(visuals, /src="https?:\/\//);
-  assert.match(visuals, /fictional records/);
+  assert.match(visuals, /Explore features/);
+  assert.doesNotMatch(visuals, /access: "demo"/);
 });
