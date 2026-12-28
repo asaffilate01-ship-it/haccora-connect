@@ -1,6 +1,6 @@
 import { PublicHeader, PublicFooter } from "@/components/MarketingShell";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ArrowRight,
   Bell,
@@ -26,16 +26,13 @@ import {
   Minus,
 } from "lucide-react";
 
-import { BrandLogo } from "@/components/BrandLogo";
 import { MARKETING_FAQS } from "@/lib/marketing-faqs";
 import { COMMERCIAL_PLANS, formatPlanPrice, hasPlannedStandardRate } from "@/lib/commercial-plans";
-import { useI18n } from "@/lib/i18n";
 import { PUBLIC_CONFIG, TRADING_STATEMENT } from "@/lib/public-config";
 import { openCookieSettings } from "@/lib/cookie-consent";
 import { ProductTourDialog } from "@/components/marketing/ProductTourDialog";
 import { IndustryGallery } from "@/components/marketing/IndustryVisuals";
 import { SolutionDirectory } from "@/components/marketing/SolutionDirectory";
-import heroKitchen from "@/assets/promo-hero-kitchen.jpg";
 import shotToday from "@/assets/screenshot-today.jpg";
 import shotTemperature from "@/assets/screenshot-temperature.jpg";
 import shotInspection from "@/assets/screenshot-inspection.jpg";
@@ -435,8 +432,6 @@ const PROMO_ADVANTAGES = [
 ] as const;
 
 function PromoHome() {
-  const { t } = useI18n();
-
   return (
     <div className="marketing-shell min-h-screen bg-white text-foreground ">
       <PublicHeader />

@@ -175,19 +175,11 @@ function Landing() {
       <PublicHeader />
       <main id="main-content" tabIndex={-1}>
         <Hero />
-        <ChefsMarquee />
-        <OutcomesBand />
-        <Support360 />
-        <ModulePillars />
-        <IndustriesStrip />
-        <PlatformPillars />
-
         <ProductPreview />
         <InspectorBand />
+        <ModulePillars />
         <Regulation />
-        <Pricing />
         <ResourcesBand />
-        <FaqSection />
         <CtaFooter />
       </main>
       <PublicFooter />
@@ -222,72 +214,37 @@ function ChefsMarquee() {
 
 /* ────────────────────────────────────────────── sticky mobile CTA */
 function Hero() {
-  const { t } = useI18n();
   return (
-    <section className="relative overflow-hidden bg-black">
-      {/* photo layer */}
-      <div className="absolute inset-0">
-        <img
-          src={heroChef}
-          alt=""
-          width={1600}
-          height={1200}
-          className="w-full h-full object-cover object-[center_30%]"
-        />
-        {/* red-orange overlay bleeding from bottom-left */}
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "linear-gradient(105deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.25) 30%, rgba(255,90,40,0.55) 60%, rgba(255,60,25,0.92) 100%)",
-          }}
-        />
-        <div
-          className="absolute inset-x-0 bottom-0 h-1/2"
-          style={{
-            background:
-              "linear-gradient(180deg, rgba(255,60,25,0) 0%, rgba(255,60,25,0.85) 60%, rgba(255,50,15,1) 100%)",
-          }}
-        />
-      </div>
-
-      <div className="relative mx-auto max-w-[1400px] px-4 md:px-8 pt-10 md:pt-20 pb-14 md:pb-24">
-        <div className="grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-8 md:gap-16 items-start">
-          <div className="text-white">
-            <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/35 bg-black/35 px-3.5 py-1.5 text-[10px] leading-[1.35] md:text-[11px] font-black tracking-[0.16em] text-white uppercase backdrop-blur-sm">
-              {t("brand.tagline")}
-            </div>
-
-            <h1 lang="en-GB" className="hero-title mt-4 display-black">
-              {t("hero.title")}
-            </h1>
-            <p className="mt-5 md:mt-7 max-w-xl text-sm md:text-lg text-white/90 leading-relaxed [text-wrap:pretty]">
-              {t("hero.subtitle")}
-            </p>
-
-            <div className="mt-6 md:mt-8 flex flex-wrap items-center gap-3 md:gap-4">
-              <ProductTourDialog />
-              <div className="inline-flex items-center gap-2 rounded-2xl bg-white px-3 py-2.5 md:px-4 md:py-3 text-black text-[11px] md:text-xs font-bold">
-                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-black text-white text-[10px]">
-                  <ShieldCheck size={13} />
-                </span>
-                <span>{t("hero.review.readOur")}</span>
-                <span className="mx-1.5 md:mx-2 h-4 w-px bg-black/15" />
-                <span className="text-[color:var(--color-alert-red)]">
-                  {t("hero.review.stars")}
-                </span>
-              </div>
-            </div>
+    <section className="bg-[#121315] text-white">
+      <div className="mx-auto grid max-w-[1400px] items-center gap-10 px-5 py-14 md:px-8 lg:grid-cols-2 lg:py-20">
+        <div>
+          <p className="text-sm font-semibold text-white/75">Product tour</p>
+          <h1 className="mt-4 text-balance text-4xl font-black tracking-tight sm:text-6xl">
+            From opening checks to the last sign-off
+          </h1>
+          <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/80">
+            Follow a kitchen through its day. See where your team records checks, how managers
+            follow up and what an inspector can review.
+          </p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <a href="#product-preview" className="btn-red">
+              See a shift
+            </a>
+            <Link
+              to="/pricing"
+              className="inline-flex min-h-12 items-center px-4 font-bold underline"
+            >
+              Compare plans
+            </Link>
           </div>
-
-          <ContactCard />
+        </div>
+        <div>
+          <ProductTourDialog />
         </div>
       </div>
     </section>
   );
 }
-
-/* ────────────────────────────────────────────── 360° support (white cards on gradient) */
 function Support360() {
   const { t } = useI18n();
   const items = [
@@ -501,16 +458,19 @@ function Regulation() {
 function CtaFooter() {
   const { t } = useI18n();
   return (
-    <section className="alert-gradient text-white">
+    <section className="bg-[#151515] text-white">
       <div className="mx-auto max-w-[1400px] px-4 md:px-8 py-14 md:py-28 grid md:grid-cols-[minmax(0,1fr)_auto] gap-8 items-center">
         <h2 className="display-black text-3xl md:text-6xl">{t("cta.title")}</h2>
         <div className="flex flex-wrap gap-3">
-          <Link to="/app" className="btn-primary">
-            {t("cta.primary")} <ArrowRight size={16} />
+          <Link to="/contact" search={{ interest: "trial" }} className="btn-red">
+            Request two-month trial <ArrowRight size={16} />
           </Link>
-          <a href="#contact" className="btn-red-outline">
-            {t("cta.secondary")}
-          </a>
+          <Link
+            to="/pricing"
+            className="inline-flex items-center min-h-12 px-4 font-bold underline"
+          >
+            Pricing
+          </Link>
         </div>
       </div>
     </section>
@@ -871,7 +831,10 @@ function ProductPreview() {
                 </div>
               ))}
             </dl>
-            <a href="#contact" className="btn-red mt-5 w-full justify-center !py-2.5 !text-xs">
+            <a
+              href="/contact?interest=trial"
+              className="btn-red mt-5 w-full justify-center !py-2.5 !text-xs"
+            >
               See it on your own data <ArrowRight size={14} />
             </a>
           </div>

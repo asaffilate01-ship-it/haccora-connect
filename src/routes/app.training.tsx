@@ -307,6 +307,11 @@ function TrainingWorkspace() {
         </section>
       )}
 
+      {demo && (
+        <p role="status" className="surface p-4">
+          Fictional workspace. These records do not certify staff training.
+        </p>
+      )}
       {user && user.role !== "inspector" && (
         <FoodHygieneRegister key={`${user.id}:${user.organizationId}:${user.role}`} />
       )}

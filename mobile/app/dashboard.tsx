@@ -376,7 +376,7 @@ function SiteDashboard({ organizationId, locationId, userId }: SiteScope) {
       <View style={styles.grid}>
         {[
           ...(role === "owner" ? [["Sites", "/kitchens"]] : []),
-          ["Today", "/checks"],
+          ["Checks", "/checks"],
           ["Actions", "/actions"],
           ["Diary", "/diary"],
           ...(mayOrder(role, actionPermissions)
@@ -390,17 +390,19 @@ function SiteDashboard({ organizationId, locationId, userId }: SiteScope) {
             style={({ pressed }) => [
               {
                 minHeight: 50,
-                minWidth: 68,
+                minWidth: 76,
                 flexGrow: 1,
                 borderRadius: 14,
                 justifyContent: "center",
                 alignItems: "center",
-                backgroundColor: colours.ink,
+                backgroundColor: colours.card,
+                borderWidth: 1,
+                borderColor: colours.line,
               },
               pressed && styles.pressed,
             ]}
           >
-            <Text style={{ fontSize: 15, fontWeight: "700", color: "white" }}>{label}</Text>
+            <Text style={{ fontSize: 15, fontWeight: "700", color: colours.ink }}>{label}</Text>
           </Pressable>
         ))}
       </View>
