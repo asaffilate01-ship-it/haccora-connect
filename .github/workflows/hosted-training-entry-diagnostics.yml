@@ -3,18 +3,26 @@ name: Hosted training entry diagnostics
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+    - main
+    paths-ignore:
+    - README.md
+    - docs/**/*.md
   pull_request:
     paths:
-      - scripts/check-hosted-training-entry.mjs
-      - src/server.ts
-      - src/lib/training-host.ts
-      - src/lib/training-sandbox.html
-      - src/lib/training-sandbox.js
-      - .github/workflows/hosted-training-entry-diagnostics.yml
+    - scripts/check-hosted-training-entry.mjs
+    - src/server.ts
+    - src/lib/training-host.ts
+    - src/lib/training-sandbox.html
+    - src/lib/training-sandbox.js
+    - .github/workflows/hosted-training-entry-diagnostics.yml
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-hosted-training-entry-diagnostics-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   public-entry:
