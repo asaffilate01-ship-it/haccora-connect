@@ -1,3 +1,5 @@
+import { router } from "expo-router";
+import { mayOrder } from "@/lib/order-builder";
 import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -64,6 +66,7 @@ function StockView({
   locationId,
   locationName,
 }: StockScope & { locationName: string | null }) {
+  const { role, actionPermissions } = useSession();
   const { width } = useWindowDimensions();
   const [filter, setFilter] = useState<Filter>("attention");
   const [search, setSearch] = useState("");
@@ -250,6 +253,22 @@ function StockView({
                       ? ` · Short by ${shortfall} ${row.unit}`
                       : ""}
                   </Text>
+                  {shortfall !== null && shortfall > 0 && mayOrder(role, actionPermissions) && (
+                    <Pressable
+                      accessibilityRole="button"
+                      style={{ paddingVertical: 16 }}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/purchasing",
+                          params: { stock: row.id, scope: locationId },
+                        })
+                      }
+                    >
+                      <Text style={{ fontWeight: "700", color: colours.brand }}>
+                        Prepare replenishment →
+                      </Text>
+                    </Pressable>
+                  )}
                   <Pressable
                     accessibilityRole="button"
                     accessibilityState={{ expanded: movementItem === row.id }}
@@ -305,10 +324,20 @@ function StockView({
 
 const styles = StyleSheet.create({
   page: { ...screen, maxWidth: 960, gap: 12 },
-  eyebrow: { color: colours.brand, fontSize: 10, fontWeight: "900", letterSpacing: 1.4 },
+  eyebrow: {
+    color: colours.brand,
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.4,
+  },
   title: { color: colours.ink, fontSize: 23, fontWeight: "900" },
   detail: { color: colours.muted, fontSize: 13, lineHeight: 19 },
-  error: { color: colours.danger, fontSize: 13, fontWeight: "700", lineHeight: 19 },
+  error: {
+    color: colours.danger,
+    fontSize: 13,
+    fontWeight: "700",
+    lineHeight: 19,
+  },
   card: {
     gap: 8,
     borderColor: colours.line,

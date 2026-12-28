@@ -3,6 +3,7 @@ import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
 import { canAccess, useAuth, type NavKey, type Role } from "@/lib/auth";
+import { Kitchens } from "@/components/Kitchens";
 import { LiveMetrics } from "@/components/LiveMetrics";
 import { createRefreshQueue } from "@/lib/refresh-queue";
 import { supabase } from "@/integrations/supabase/haccora-client";
@@ -31,6 +32,7 @@ export const Route = createFileRoute("/app/")({
 });
 
 interface Task {
+  canComplete: boolean;
   id: string;
   title: string;
   kind: string;
@@ -46,6 +48,9 @@ interface LiveAction {
   created_at: string;
 }
 interface DashCounts {
+  checksTotal: number;
+  checksDone: number;
+  checksOverdue: number;
   alerts: number;
   incidentsHigh: number;
   tempOut: number;
@@ -63,12 +68,10 @@ interface DashCounts {
   shiftEnd: string | null;
 }
 
-function evidenceScore(counts: DashCounts, tasks: Task[]): number | null {
+function evidenceScore(counts: DashCounts): number | null {
   const scores: number[] = [];
   if (counts.tempTotal > 0) scores.push((counts.tempOk / counts.tempTotal) * 100);
-  if (tasks.length > 0) {
-    scores.push((tasks.filter((task) => task.status === "done").length / tasks.length) * 100);
-  }
+  if (counts.checksTotal > 0) scores.push((counts.checksDone / counts.checksTotal) * 100);
   return scores.length
     ? Math.round(scores.reduce((total, score) => total + score, 0) / scores.length)
     : null;
@@ -89,6 +92,9 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [counts, setCounts] = useState<DashCounts>({
+    checksDone: 0,
+    checksOverdue: 0,
+    checksTotal: 0,
     alerts: 0,
     incidentsHigh: 0,
     tempOut: 0,
@@ -118,7 +124,9 @@ function Dashboard() {
       const in7 = operationalDate(nowDate, "Europe/London", 7);
       let q = supabase
         .from("checks")
-        .select("id, title, kind, status, completed_at, created_at, user_id", { count: "exact" })
+        .select("id, title, kind, status, completed_at, created_at, user_id, location_id", {
+          count: "exact",
+        })
         .eq("organization_id", organizationId)
         .gte("created_at", day.start)
         .lt("created_at", day.end)
@@ -126,7 +134,24 @@ function Dashboard() {
         .order("id")
         .limit(20);
       if (user.role === "staff") q = q.eq("user_id", user.id);
-      const { data, count: totalTasks, error: taskError } = await q;
+      const checkCount = () => {
+        let count = supabase
+          .from("checks")
+          .select("id", { count: "exact", head: true })
+          .eq("organization_id", organizationId)
+          .gte("created_at", day.start)
+          .lt("created_at", day.end);
+        if (user.role === "staff") count = count.eq("user_id", user.id);
+        return count;
+      };
+      const [{ data, count: totalTasks, error: taskError }, completedQ, overdueQ] =
+        await Promise.all([
+          q,
+          checkCount().eq("status", "completed").not("completed_at", "is", null),
+          checkCount()
+            .eq("status", "pending")
+            .lt("created_at", new Date(nowDate.getTime() - 6 * 3600_000).toISOString()),
+        ]);
       const now = Date.now();
       const userIds = Array.from(new Set((data ?? []).map((r: any) => r.user_id).filter(Boolean)));
       const { data: profs } = userIds.length
@@ -143,6 +168,13 @@ function Dashboard() {
               : "pending";
         return {
           id: r.id,
+          canComplete:
+            user.serviceStatus === "active" &&
+            !!user.locationId &&
+            user.locationId === r.location_id &&
+            r.user_id === user.id &&
+            r.status === "pending" &&
+            !r.completed_at,
           title: r.title,
           kind: r.kind,
           time: created.toLocaleTimeString("en-GB", {
@@ -229,7 +261,7 @@ function Dashboard() {
           .from("purchase_orders")
           .select("id", { count: "exact", head: true })
           .eq("organization_id", organizationId)
-          .in("status", ["draft", "sent"]),
+          .in("status", ["draft", "sent", "partial"]),
         supabase
           .from("training_records")
           .select("id", { count: "exact", head: true })
@@ -268,6 +300,13 @@ function Dashboard() {
         taskError ||
         !Array.isArray(data) ||
         totalTasks === null ||
+        completedQ.error ||
+        overdueQ.error ||
+        completedQ.count === null ||
+        overdueQ.count === null ||
+        completedQ.count + overdueQ.count > totalTasks ||
+        rows.filter((r) => r.status === "done").length > completedQ.count ||
+        rows.filter((r) => r.status !== "done").length > totalTasks - completedQ.count ||
         totalTasks < rows.length ||
         aggregateResults.some((result) => result.error || result.count === null) ||
         !Array.isArray(shiftsQ.data) ||
@@ -279,10 +318,16 @@ function Dashboard() {
         );
         return;
       }
-      const shifts = (shiftsQ.data ?? []) as Array<{ start_time: string; end_time: string }>;
+      const shifts = (shiftsQ.data ?? []) as Array<{
+        start_time: string;
+        end_time: string;
+      }>;
       const tempOk = tempOkQ.count ?? 0;
       const tempOut = tempOutQ.count ?? 0;
       setCounts({
+        checksTotal: totalTasks,
+        checksDone: completedQ.count,
+        checksOverdue: overdueQ.count,
         alerts: alertsQ.count ?? 0,
         incidentsHigh: incHighQ.count ?? 0,
         tempOut,
@@ -346,17 +391,39 @@ function Dashboard() {
 
   const saving = useRef(new Set<string>());
   const done = async (id: string) => {
-    if (!organizationId || user?.role === "inspector" || saving.current.has(id)) return;
+    if (
+      !organizationId ||
+      !user?.locationId ||
+      user.serviceStatus !== "active" ||
+      user.role === "inspector" ||
+      !tasks.some((task) => task.id === id && task.canComplete) ||
+      saving.current.has(id)
+    )
+      return;
     saving.current.add(id);
     try {
-      let mutation = supabase
+      const mutation = supabase
         .from("checks")
         .update({ status: "completed", completed_at: new Date().toISOString() })
         .eq("organization_id", organizationId)
-        .eq("id", id);
-      if (user?.role === "staff") mutation = mutation.eq("user_id", user.id);
-      const { data, error } = await mutation.select("id").single();
-      if (error || !data) throw new Error("Check not saved");
+        .eq("id", id)
+        .eq("location_id", user.locationId)
+        .eq("user_id", user.id)
+        .eq("status", "pending")
+        .is("completed_at", null);
+      const { data, error } = await mutation
+        .select("id,location_id,user_id,status,completed_at")
+        .single();
+      if (
+        error ||
+        !data ||
+        data.id !== id ||
+        data.location_id !== user.locationId ||
+        data.user_id !== user.id ||
+        data.status !== "completed" ||
+        !data.completed_at
+      )
+        throw new Error("Check not saved");
       await load();
     } catch {
       setLoadError("The check could not be saved. Please try again.");
@@ -376,8 +443,8 @@ function Dashboard() {
   });
 
   const visibleTasks = tasks;
-  const pending = visibleTasks.filter((x) => x.status === "pending").length;
-  const overdue = visibleTasks.filter((x) => x.status === "overdue").length;
+  const overdue = counts.checksOverdue;
+  const pending = counts.checksTotal - counts.checksDone - overdue;
 
   return (
     <div className="p-4 md:p-8 lg:p-10 space-y-6 md:space-y-8">
@@ -391,6 +458,7 @@ function Dashboard() {
       )}
       {user.role !== "inspector" && <DashboardLaunchpad />}
       {user.role !== "inspector" && <LiveMetrics />}
+      {user.role === "owner" && organizationId && <Kitchens org={organizationId} actor={user.id} />}
 
       {loading && user.role !== "inspector" && (
         <div role="status" className="text-sm text-muted-foreground inline-flex items-center gap-2">
@@ -418,7 +486,7 @@ function Dashboard() {
           role="status"
         >
           <div className="min-w-0 space-y-1">
-            <p>{`Showing ${tasks.length} of ${taskCount ?? "unknown"} checks created today (Europe/London). Dashboard completion uses this sample.`}</p>
+            <p>{`Showing ${tasks.length} of ${taskCount ?? "unknown"} checks created today (Europe/London). Completion covers the full visible register for today.`}</p>
             <p className="text-xs text-muted-foreground">
               Figures cover permitted records in the current organisation, across premises. Any
               evidence percentage is not a statutory food hygiene rating.
@@ -428,7 +496,7 @@ function Dashboard() {
             to="/app/checks"
             className="inline-flex min-h-11 items-center rounded-lg border px-4 font-semibold"
           >
-            Open all checks
+            Selected kitchen checks
           </Link>
         </div>
       )}
@@ -465,6 +533,8 @@ function Dashboard() {
       )}
       {!loading && !loadError && user.role === "staff" && (
         <StaffView
+          completed={counts.checksDone}
+          overdue={counts.checksOverdue}
           tasks={visibleTasks}
           taskCount={taskCount ?? 0}
           done={done}
@@ -700,7 +770,7 @@ function OwnerView({
   dataAvailable: boolean;
 }) {
   const { t } = useI18n();
-  const complianceScore = dataAvailable ? evidenceScore(counts, tasks) : null;
+  const complianceScore = dataAvailable ? evidenceScore(counts) : null;
   return (
     <>
       <MetricRow
@@ -710,7 +780,11 @@ function OwnerView({
             v: complianceScore === null ? "—" : `${complianceScore}%`,
             icon: ShieldCheck,
           },
-          { l: t("owner.locations"), v: dataAvailable ? counts.locations : "—", icon: MapPin },
+          {
+            l: t("owner.locations"),
+            v: dataAvailable ? counts.locations : "—",
+            icon: MapPin,
+          },
           {
             l: "Unread alerts",
             v: dataAvailable ? counts.alerts : "—",
@@ -795,7 +869,7 @@ function ManagerView({
   dataAvailable: boolean;
 }) {
   const { t } = useI18n();
-  const score = dataAvailable ? evidenceScore(counts, tasks) : null;
+  const score = dataAvailable ? evidenceScore(counts) : null;
   const shiftSummary = !dataAvailable
     ? "Today's rota is temporarily unavailable."
     : counts.shiftsToday
@@ -823,7 +897,11 @@ function ManagerView({
             v: score === null ? "—" : `${score}%`,
             icon: ShieldCheck,
           },
-          { l: t("dash.metric.pending"), v: dataAvailable ? pending : "—", icon: Clock },
+          {
+            l: t("dash.metric.pending"),
+            v: dataAvailable ? pending : "—",
+            icon: Clock,
+          },
           {
             l: t("dash.metric.overdue"),
             v: dataAvailable ? overdue : "—",
@@ -958,6 +1036,8 @@ function ChefView({
 
 /* ---------------- Staff (focus view) ---------------- */
 function StaffView({
+  completed,
+  overdue,
   tasks,
   taskCount,
   done,
@@ -965,14 +1045,14 @@ function StaffView({
 }: {
   tasks: Task[];
   taskCount: number;
+  completed: number;
+  overdue: number;
   done: (id: string) => void;
   dataAvailable: boolean;
 }) {
   const { t } = useI18n();
-  const total = tasks.length;
-  const completed = tasks.filter((x) => x.status === "done").length;
+  const total = taskCount;
   const pending = total - completed;
-  const overdue = tasks.filter((x) => x.status === "overdue").length;
   const pct = total > 0 ? Math.round((completed / total) * 100) : null;
   return (
     <>
@@ -1029,10 +1109,9 @@ function StaffView({
         </div>
       ) : (
         <>
-          {taskCount > total && (
+          {taskCount > tasks.length && (
             <p className="text-sm text-muted-foreground">
-              Only the displayed checks are summarised. Open the full register to review remaining
-              records.
+              The list shows the first 20 records. Review remaining checks at each assigned kitchen.
             </p>
           )}
           <TasksCard tasks={tasks} done={done} big />
@@ -1084,7 +1163,12 @@ function InspectorView() {
 function MetricRow({
   items,
 }: {
-  items: Array<{ l: string; v: string | number; hint?: string; icon: typeof ShieldCheck }>;
+  items: Array<{
+    l: string;
+    v: string | number;
+    hint?: string;
+    icon: typeof ShieldCheck;
+  }>;
 }) {
   return (
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -1165,7 +1249,9 @@ function TasksCard({
                 {task.kind} · {task.who} · {task.time}
               </div>
             </div>
-            {task.status !== "done" ? (
+            {task.status !== "done" && !task.canComplete ? (
+              <span className="text-xs">Recorder review required at the assigned premises</span>
+            ) : task.status !== "done" ? (
               <button
                 onClick={() => done(task.id)}
                 className="min-h-11 shrink-0 text-sm font-semibold px-3 py-1.5 rounded-full bg-primary text-primary-foreground hover:brightness-110"
@@ -1366,7 +1452,10 @@ function StatusPill({ status }: { status: Task["status"] }) {
 function SeverityBadge({ sev }: { sev: "high" | "medium" | "low" }) {
   const { t } = useI18n();
   const map = {
-    high: { c: "bg-destructive/10 text-destructive", l: t("dash.severity.high") },
+    high: {
+      c: "bg-destructive/10 text-destructive",
+      l: t("dash.severity.high"),
+    },
     medium: {
       c: "bg-warning/15 text-warning-foreground border border-warning/40",
       l: t("dash.severity.medium"),

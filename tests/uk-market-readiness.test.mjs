@@ -109,7 +109,7 @@ test("web and native typography use compact operational sizes", () => {
   assert.match(css, /\.app-shell/);
   assert.match(css, /\.marketing-shell/);
   assert.match(read("mobile/app/dashboard.tsx"), /title: \{[^}]*fontSize: 23/);
-  assert.match(read("mobile/app/dashboard.tsx"), /quickTitle: \{[^}]*fontSize: 12\.5/);
+  assert.match(read("mobile/app/dashboard.tsx"), /quickTitle: \{[^}]*fontSize: 15/);
   assert.match(read("mobile/app/dashboard.tsx"), /flexWrap: "wrap"/);
 });
 test("PPDS warns when a controlled label no longer matches ingredient specifications", () => {

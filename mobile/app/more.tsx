@@ -1,3 +1,4 @@
+import { mayOrder } from "@/lib/order-builder";
 import { Redirect, router } from "expo-router";
 import { useRef, useState } from "react";
 import {
@@ -43,6 +44,7 @@ const groups: readonly Group[] = [
   [
     "Food safety",
     [
+      ["First seven shifts", "/first-week", ["owner", "manager"], BookOpenCheck],
       ["Safe methods", "/safe-methods", ALL_TENANT_ROLES, BookOpenCheck],
       ["Allergen lookup", "/allergens", ALL_TENANT_ROLES, ShieldCheck],
       ["PPDS labels", "/ppds", ALL_TENANT_ROLES, Tag],
@@ -53,6 +55,9 @@ const groups: readonly Group[] = [
   [
     "Inventory",
     [
+      ["Compare kitchens", "/kitchens", ["owner"], Truck],
+      ["Purchase orders", "/orders", ["owner", "manager", "chef"], Truck],
+      ["Purchase draft", "/purchasing", ["owner", "manager", "chef"], Truck],
       ["Stock & replenishment", "/stock", ALL_TENANT_ROLES, Boxes],
       ["Supplier review", "/suppliers", ["owner", "manager"], Truck],
       ["Waste records", "/waste", ALL_TENANT_ROLES, Trash2],
@@ -121,7 +126,9 @@ export default function More() {
                 }
                 const retain = keepTrainingCode && trainingIdentity;
                 if (!retain) nativeTrainingVault.clear();
-                const { error } = await supabase.auth.signOut({ scope: "local" });
+                const { error } = await supabase.auth.signOut({
+                  scope: "local",
+                });
                 if (error) throw error;
                 if (retain) nativeTrainingVault.permitSwitch(expectedUser);
                 if (router.canDismiss()) router.dismissAll();
@@ -150,6 +157,11 @@ export default function More() {
           name,
           items.filter(([label, route, roles]) => {
             if (!role || !roles.includes(role)) return false;
+            if (
+              (route === "/purchasing" || route === "/orders") &&
+              !mayOrder(role, workspace.actionPermissions)
+            )
+              return false;
             return matchesWorkspaceSearch(query, name, label, route);
           }),
         ] as const,
@@ -266,8 +278,18 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: -0.35,
   },
-  workspace: { color: colours.ink, fontSize: 12, fontWeight: "800", marginTop: -5 },
-  intro: { color: colours.muted, fontSize: 13, lineHeight: 19, marginBottom: 3 },
+  workspace: {
+    color: colours.ink,
+    fontSize: 12,
+    fontWeight: "800",
+    marginTop: -5,
+  },
+  intro: {
+    color: colours.muted,
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 3,
+  },
   account: {
     flexDirection: "row",
     alignItems: "center",
@@ -290,8 +312,18 @@ const styles = StyleSheet.create({
     backgroundColor: colours.card,
     paddingHorizontal: 14,
   },
-  input: { flex: 1, minHeight: 48, fontSize: typeScale.input, color: colours.ink },
-  clear: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  input: {
+    flex: 1,
+    minHeight: 48,
+    fontSize: typeScale.input,
+    color: colours.ink,
+  },
+  clear: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   resultCount: { color: colours.muted, fontSize: 12, fontWeight: "600" },
   group: {
     ...cardShadow,

@@ -1,3 +1,5 @@
+import { mayOrder } from "@/lib/order-builder";
+import { useWindowDimensions } from "react-native";
 import { operationalDay, operationalDate } from "@/lib/operational-day";
 import { Redirect, router, useFocusEffect } from "expo-router";
 import { useNetInfo } from "@react-native-community/netinfo";
@@ -70,8 +72,18 @@ const QUICK_TOOLS: QuickTool[] = [
     icon: Truck,
     permission: "purchasing.receive",
   },
-  { title: "Cleaning", body: "Complete the site schedule", route: "/cleaning", icon: Sparkles },
-  { title: "Allergens", body: "Check the live dish register", route: "/allergens", icon: Wheat },
+  {
+    title: "Cleaning",
+    body: "Complete the site schedule",
+    route: "/cleaning",
+    icon: Sparkles,
+  },
+  {
+    title: "Allergens",
+    body: "Check the live dish register",
+    route: "/allergens",
+    icon: Wheat,
+  },
   {
     title: "Scan equipment",
     body: "Open its trusted history",
@@ -344,11 +356,42 @@ function SiteDashboard({ organizationId, locationId, userId }: SiteScope) {
       <Text style={styles.title}>Good day, {firstName}.</Text>
       <View style={styles.locationRow}>
         <MapPin color={colours.subtle} size={14} strokeWidth={2.2} />
-        <Text numberOfLines={1} style={styles.location}>
+        <Text style={styles.location}>
           {[organizationName, locationName].filter(Boolean).join(" · ") || "Your Haccora workspace"}
         </Text>
       </View>
 
+      <View style={styles.grid}>
+        {[
+          ...(role === "owner" ? [["Sites", "/kitchens"]] : []),
+          ["Today", "/checks"],
+          ["Actions", "/actions"],
+          ["Diary", "/diary"],
+          ...(mayOrder(role, actionPermissions)
+            ? [["Order", "/purchasing"]]
+            : [["Log", "/quick-log"]]),
+        ].map(([label, to]) => (
+          <Pressable
+            accessibilityRole="button"
+            key={to}
+            onPress={() => router.push(to)}
+            style={({ pressed }) => [
+              {
+                minHeight: 50,
+                minWidth: 68,
+                flexGrow: 1,
+                borderRadius: 14,
+                justifyContent: "center",
+                alignItems: "center",
+                backgroundColor: colours.ink,
+              },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={{ fontSize: 15, fontWeight: "700", color: "white" }}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
       <View style={styles.roleFocus}>
         <Text style={styles.roleFocusLabel}>{focus.label}</Text>
         <Text style={styles.roleFocusBody}>{focus.body}</Text>
@@ -514,12 +557,19 @@ function SiteDashboard({ organizationId, locationId, userId }: SiteScope) {
 
 function QuickCard({ tool }: { tool: QuickTool }) {
   const Icon = tool.icon;
+  const { width, fontScale } = useWindowDimensions();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${tool.title}. ${tool.body}`}
       onPress={() => router.push(tool.route)}
-      style={({ pressed }) => [styles.quickCard, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.quickCard,
+        {
+          width: width / fontScale < 345 ? "100%" : width / fontScale >= 650 ? "32%" : "48%",
+        },
+        pressed && styles.pressed,
+      ]}
     >
       <View style={styles.quickIcon}>
         <Icon color={colours.brand} size={19} strokeWidth={2.4} />
@@ -556,30 +606,44 @@ const styles = StyleSheet.create({
   canvas: { backgroundColor: colours.canvas },
   page: { ...screen, gap: 12 },
   flex: { flex: 1 },
-  brandRow: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" },
+  brandRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
   rolePill: {
     backgroundColor: colours.brandSoft,
     borderRadius: 99,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
-  roleText: { color: colours.brand, fontSize: 9, fontWeight: "900", textTransform: "uppercase" },
+  roleText: {
+    color: colours.brand,
+    fontSize: 13,
+    fontWeight: "900",
+    textTransform: "uppercase",
+  },
   eyebrow: {
     color: colours.brand,
-    fontSize: 9,
+    fontSize: 13,
     fontWeight: "900",
     letterSpacing: 1.5,
     marginTop: 4,
   },
   title: {
     color: colours.ink,
-    fontSize: 23,
+    fontSize: 23.0,
     fontWeight: "900",
     letterSpacing: -0.5,
     lineHeight: 28,
   },
-  locationRow: { alignItems: "center", flexDirection: "row", gap: 5, marginTop: -5 },
-  location: { color: colours.muted, flex: 1, fontSize: 11.5, fontWeight: "600" },
+  locationRow: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 5,
+    marginTop: -5,
+  },
+  location: { color: colours.muted, flex: 1, fontSize: 13, fontWeight: "600" },
   roleFocus: {
     backgroundColor: colours.brandSoft,
     borderColor: `${colours.brand}24`,
@@ -590,11 +654,16 @@ const styles = StyleSheet.create({
   },
   roleFocusLabel: {
     color: colours.brand,
-    fontSize: 9,
+    fontSize: 13,
     fontWeight: "900",
     letterSpacing: 1.2,
   },
-  roleFocusBody: { color: colours.ink, fontSize: 11, fontWeight: "700", lineHeight: 16 },
+  roleFocusBody: {
+    color: colours.ink,
+    fontSize: 13,
+    fontWeight: "700",
+    lineHeight: 16,
+  },
   sync: {
     alignItems: "center",
     backgroundColor: colours.successSoft,
@@ -604,8 +673,13 @@ const styles = StyleSheet.create({
     padding: 11,
   },
   syncOffline: { backgroundColor: colours.warningSoft },
-  syncTitle: { color: colours.ink, fontSize: 11.5, fontWeight: "800" },
-  syncBody: { color: colours.muted, fontSize: 9.5, lineHeight: 14, marginTop: 1 },
+  syncTitle: { color: colours.ink, fontSize: 13, fontWeight: "800" },
+  syncBody: {
+    color: colours.muted,
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 1,
+  },
   dataError: {
     alignItems: "flex-start",
     backgroundColor: "#fff1f0",
@@ -616,8 +690,13 @@ const styles = StyleSheet.create({
     gap: 10,
     padding: 13,
   },
-  dataErrorTitle: { color: colours.danger, fontSize: 12, fontWeight: "900" },
-  dataErrorBody: { color: colours.muted, fontSize: 10.5, lineHeight: 15, marginTop: 2 },
+  dataErrorTitle: { color: colours.danger, fontSize: 13, fontWeight: "900" },
+  dataErrorBody: {
+    color: colours.muted,
+    fontSize: 13,
+    lineHeight: 15,
+    marginTop: 2,
+  },
   loadingCard: {
     ...cardShadow,
     backgroundColor: colours.card,
@@ -639,8 +718,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
   },
-  cardEyebrow: { color: colours.subtle, fontSize: 9, fontWeight: "900", letterSpacing: 1.2 },
-  progressTitle: { color: colours.ink, fontSize: 18, fontWeight: "900", marginTop: 3 },
+  cardEyebrow: {
+    color: colours.subtle,
+    fontSize: 13,
+    fontWeight: "900",
+    letterSpacing: 1.2,
+  },
+  progressTitle: {
+    color: colours.ink,
+    fontSize: 18.0,
+    fontWeight: "900",
+    marginTop: 3,
+  },
   doneBadge: {
     alignItems: "center",
     backgroundColor: colours.successSoft,
@@ -650,7 +739,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 6,
   },
-  doneText: { color: colours.success, fontSize: 10, fontWeight: "900" },
+  doneText: { color: colours.success, fontSize: 13, fontWeight: "900" },
   progressTrack: {
     backgroundColor: "#ecebe7",
     borderRadius: 99,
@@ -658,28 +747,56 @@ const styles = StyleSheet.create({
     marginTop: 14,
     overflow: "hidden",
   },
-  progressFill: { backgroundColor: colours.success, borderRadius: 99, height: "100%" },
-  progressMeta: { color: colours.muted, fontSize: 10, fontWeight: "600", marginTop: 8 },
-  priority: { ...cardShadow, backgroundColor: colours.ink, borderRadius: 17, padding: 16 },
+  progressFill: {
+    backgroundColor: colours.success,
+    borderRadius: 99,
+    height: "100%",
+  },
+  progressMeta: {
+    color: colours.muted,
+    fontSize: 13,
+    fontWeight: "600",
+    marginTop: 8,
+  },
+  priority: {
+    ...cardShadow,
+    backgroundColor: colours.ink,
+    borderRadius: 17,
+    padding: 16,
+  },
   pressed: { opacity: 0.78, transform: [{ scale: 0.99 }] },
-  priorityTop: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" },
-  priorityLabel: { color: "#ff9ca9", fontSize: 9, fontWeight: "900", letterSpacing: 1.3 },
+  priorityTop: {
+    alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  priorityLabel: {
+    color: "#ff9ca9",
+    fontSize: 13,
+    fontWeight: "900",
+    letterSpacing: 1.3,
+  },
   priorityTitle: {
     color: "#ffffff",
-    fontSize: 16,
+    fontSize: 16.0,
     fontWeight: "900",
     lineHeight: 21,
     marginTop: 7,
   },
-  priorityBody: { color: "#c9c7c2", fontSize: 10.5, lineHeight: 15, marginTop: 5 },
+  priorityBody: {
+    color: "#c9c7c2",
+    fontSize: 13,
+    lineHeight: 15,
+    marginTop: 5,
+  },
   sectionHeader: {
     alignItems: "baseline",
     flexDirection: "row",
     justifyContent: "space-between",
     marginTop: 3,
   },
-  sectionTitle: { color: colours.ink, fontSize: 14, fontWeight: "900" },
-  sectionLink: { color: colours.brand, fontSize: 10, fontWeight: "800" },
+  sectionTitle: { color: colours.ink, fontSize: 14.0, fontWeight: "900" },
+  sectionLink: { color: colours.brand, fontSize: 13, fontWeight: "800" },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   quickCard: {
     backgroundColor: colours.card,
@@ -699,8 +816,13 @@ const styles = StyleSheet.create({
     marginBottom: 9,
     width: 34,
   },
-  quickTitle: { color: colours.ink, fontSize: 12.5, fontWeight: "900" },
-  quickBody: { color: colours.muted, fontSize: 9.5, lineHeight: 13, marginTop: 3 },
+  quickTitle: { color: colours.ink, fontSize: 15, fontWeight: "900" },
+  quickBody: {
+    color: colours.muted,
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 3,
+  },
   metrics: { flexDirection: "row", gap: 7 },
   metric: {
     alignItems: "center",
@@ -712,10 +834,10 @@ const styles = StyleSheet.create({
     minHeight: 98,
     padding: 10,
   },
-  metricValue: { fontSize: 19, fontWeight: "900", marginTop: 4 },
+  metricValue: { fontSize: 19.0, fontWeight: "900", marginTop: 4 },
   metricLabel: {
     color: colours.muted,
-    fontSize: 8.5,
+    fontSize: 13,
     fontWeight: "700",
     lineHeight: 12,
     marginTop: 2,

@@ -91,6 +91,10 @@ export default function RootLayout() {
             <Stack.Screen name="inductions" options={{ title: "Staff induction" }} />
             <Stack.Screen name="fitness-to-work" options={{ title: "Fitness to work" }} />
             <Stack.Screen name="goods-in" options={{ title: "Delivery check" }} />
+            <Stack.Screen name="kitchens" options={{ title: "Kitchen comparison" }} />
+            <Stack.Screen name="first-week" options={{ title: "First seven shifts" }} />
+            <Stack.Screen name="orders" options={{ title: "Purchase orders" }} />
+            <Stack.Screen name="purchasing" options={{ title: "Purchase draft" }} />
             <Stack.Screen name="stock" options={{ title: "Stock & replenishment" }} />
             <Stack.Screen name="suppliers" options={{ title: "Supplier review" }} />
             <Stack.Screen name="waste" options={{ title: "Waste records" }} />

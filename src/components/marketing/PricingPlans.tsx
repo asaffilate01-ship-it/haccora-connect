@@ -61,7 +61,13 @@ export function Pricing() {
               </ul>
               <div className="mt-auto pt-7">
                 <a
-                  href={p.code === "franchise" ? "#franchise-heading" : "/contact"}
+                  href={
+                    p.code === "franchise"
+                      ? "#franchise-heading"
+                      : p.code === "enterprise"
+                        ? "/contact"
+                        : "/contact?interest=trial"
+                  }
                   className={`inline-flex w-full items-center justify-center rounded-full py-3 text-sm font-black tracking-wider uppercase transition ${
                     p.featured
                       ? "bg-[color:var(--color-alert-green)] text-white hover:brightness-110"

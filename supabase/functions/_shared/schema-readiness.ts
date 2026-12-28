@@ -10,6 +10,26 @@ export const schemaRequirements = [
   ],
   ["stock-ledger", "stock_movements", "id,balance_before,balance_after"],
   ["goods-in-stock", "goods_in_logs", "id,stock_posting_eligible"],
+  [
+    "purchase-drafts",
+    "purchase_draft_requests",
+    "request_id,order_id,supplier_id",
+  ],
+  [
+    "purchase-lines",
+    "purchase_order_lines",
+    "id,organization_id,purchase_order_id,quantity,unit_price_eur",
+  ],
+  [
+    "supplier-evidence",
+    "supplier_order_evidence",
+    "id,organization_id,location_id,supplier_id,order_id,kind,pence",
+  ],
+  [
+    "trial-tip-preferences",
+    "trial_tip_preferences",
+    "organization_id,user_id,enabled,changed_at",
+  ],
   ["purchase-receipts", "purchase_order_receipt_links", "id,receipt_id"],
   [
     "food-hygiene",

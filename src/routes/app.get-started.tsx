@@ -1,3 +1,5 @@
+import { TrialTipChoice } from "@/components/TrialTipChoice";
+import { weekCalendar, weekTips } from "@/lib/first-week";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CheckCircle2, Circle, Clock3, Rocket, ShieldCheck } from "lucide-react";
@@ -266,6 +268,44 @@ function SiteSetup() {
           advanced modules only when the core routine is working reliably.
         </p>
       </header>
+      {!loading && !error && user && ["owner", "manager"].includes(user.role) && (
+        <details className="surface p-5">
+          <summary className="cursor-pointer font-semibold">
+            Your first seven shifts · setup reminders
+          </summary>
+          <ol className="my-4 space-y-3">
+            {weekTips.map(([title, detail], i) => (
+              <li key={title}>
+                <strong>
+                  Day {i + 1} · {title}
+                </strong>
+                <p className="text-sm text-muted-foreground">{detail}</p>
+              </li>
+            ))}
+          </ol>
+          <button
+            className="btn-secondary min-h-12"
+            onClick={() => {
+              const now = new Date();
+              const calendar = weekCalendar(
+                now,
+                weekTips.map((_, i) => operationalDate(now, "Europe/London", i + 1)),
+              );
+              const link = document.createElement("a");
+              link.href = "data:text/calendar;charset=utf-8," + encodeURIComponent(calendar);
+              link.download = "Haccora-first-week.ics";
+              link.click();
+            }}
+          >
+            Download seven calendar reminders
+          </button>
+          <p className="mt-2 text-sm">
+            Import the file to start tomorrow at 09:00 in your calendar’s local time. Reminder
+            delivery depends on your calendar settings. No staff details are included.
+          </p>
+          {user.organizationId && <TrialTipChoice org={user.organizationId} actor={user.id} />}
+        </details>
+      )}
 
       {error && (
         <div

@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { LanguageProvider } from "@/lib/i18n";
 import { AuthProvider } from "@/lib/auth";
+import { TrialReminder } from "@/components/TrialReminder";
 import { CookieBanner } from "@/components/CookieBanner";
 import { RUNTIME_ENV_SCRIPT_ID, runtimeEnvScriptContent } from "@/lib/runtime-supabase-env";
 
@@ -161,6 +162,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <LanguageProvider>
         <AuthProvider>
+          <TrialReminder />
           <Outlet />
           <CookieBanner />
         </AuthProvider>

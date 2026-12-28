@@ -17,7 +17,11 @@ const DESCRIPTION =
 export const Route = createFileRoute("/contact")({
   validateSearch: (
     search: Record<string, unknown>,
-  ): { franchiseSites?: number; access?: TrainingAccessRequest; interest?: string } => ({
+  ): {
+    franchiseSites?: number;
+    access?: TrainingAccessRequest;
+    interest?: string;
+  } => ({
     franchiseSites: franchiseLocationCount(search.franchiseSites) ?? undefined,
     access: parseTrainingAccessRequest(search.access),
     interest: enquiryContext(search.interest),
@@ -30,9 +34,15 @@ export const Route = createFileRoute("/contact")({
       { property: "og:description", content: DESCRIPTION },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://haccora.co.uk/contact" },
-      { property: "og:image", content: "https://haccora.co.uk/og-haccora-v2.png" },
+      {
+        property: "og:image",
+        content: "https://haccora.co.uk/og-haccora-v2.png",
+      },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:image", content: "https://haccora.co.uk/og-haccora-v2.png" },
+      {
+        name: "twitter:image",
+        content: "https://haccora.co.uk/og-haccora-v2.png",
+      },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { property: "og:image:type", content: "image/png" },
@@ -54,12 +64,18 @@ function ContactPage() {
           <div>
             <div className="eyebrow">Contact</div>
             <h1 className="mt-4 display-black text-3xl md:text-5xl">
-              {access ? "Request private training access." : "Talk to the Haccora team."}
+              {access
+                ? "Request private training access."
+                : interest === "trial" && !franchiseSites
+                  ? "Request your two-month trial."
+                  : "Talk to the Haccora team."}
             </h1>
             <p className="mt-5 max-w-xl text-black/65">
               {access
                 ? "Tell us about your business and what you would like to practise. Access is reviewed by our team and provided privately if approved. Submitting a request does not create a login or unlock either portal."
-                : "Tell us about your sites and how you record food safety today. We will show you how Haccora replaces the paperwork and what your inspection pack will look like."}
+                : interest === "trial" && !franchiseSites
+                  ? "Enter your name and work email. We review each request before granting access. No payment is taken here."
+                  : "Tell us about your sites and how you record food safety today. We will show you how Haccora replaces the paperwork and what your inspection pack will look like."}
             </p>
 
             <ul className="mt-8 space-y-4 text-sm">

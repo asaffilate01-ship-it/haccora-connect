@@ -21,6 +21,7 @@ export function ContactCard({
   const [error, setError] = useState("");
   const interest =
     !initialAccess && !initialFranchiseSites ? enquiryDetails(initialInterest) : null;
+  const trial = !!interest && initialInterest === "trial";
   const messagePrefix = trainingRequestPrefix(initialAccess) + (interest?.prefix ?? "");
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -110,59 +111,72 @@ export function ContactCard({
           placeholder={t("contact.email") ?? "Email Address"}
           className="fld"
         />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <select
-            name="enquiryType"
-            aria-label="How can we help?"
-            required
-            defaultValue={
-              initialAccess ? "demo" : initialFranchiseSites ? "sales" : (interest?.type ?? "")
-            }
-            disabled={Boolean(initialAccess)}
-            className="fld"
-          >
-            <option value="" disabled>
-              How can we help?
-            </option>
-            <option value="demo">Product walkthrough or private training access</option>
-            <option value="migration">Move from paper or another system</option>
-            <option value="sales">Plans and pricing</option>
-            <option value="partnership">Partnership or integration</option>
-            <option value="support">Existing-customer support</option>
-            <option value="general">Something else</option>
-          </select>
+        {trial ? (
+          <input type="hidden" name="enquiryType" value="sales" />
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <select
+                name="enquiryType"
+                aria-label="How can we help?"
+                required
+                defaultValue={
+                  initialAccess ? "demo" : initialFranchiseSites ? "sales" : (interest?.type ?? "")
+                }
+                disabled={Boolean(initialAccess)}
+                className="fld"
+              >
+                <option value="" disabled>
+                  How can we help?
+                </option>
+                <option value="demo">Product walkthrough or private training access</option>
+                <option value="migration">Move from paper or another system</option>
+                <option value="sales">Plans and pricing</option>
+                <option value="partnership">Partnership or integration</option>
+                <option value="support">Existing-customer support</option>
+                <option value="general">Something else</option>
+              </select>
+              <input
+                name="siteCount"
+                aria-label="Number of premises"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={10000}
+                defaultValue={initialFranchiseSites}
+                placeholder="Number of premises"
+                className="fld"
+              />
+            </div>
+            <textarea
+              name="message"
+              aria-label="Tell us what you need"
+              required
+              minLength={10}
+              maxLength={2000 - messagePrefix.length}
+              rows={3}
+              defaultValue={
+                !initialAccess && initialFranchiseSites
+                  ? "I would like to discuss Haccora Franchise early access for my network."
+                  : undefined
+              }
+              placeholder={
+                initialAccess
+                  ? "Tell us your business type, intended learners and what you want to practise."
+                  : "Tell us what you need, how you record food safety today and any timescale."
+              }
+              className="fld min-h-24 resize-y"
+            />
+          </>
+        )}
+        {trial && (
           <input
-            name="siteCount"
-            aria-label="Number of premises"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={10000}
-            defaultValue={initialFranchiseSites}
-            placeholder="Number of premises"
-            className="fld"
+            type="hidden"
+            name="message"
+            value="Please review my application and email me the next steps."
           />
-        </div>
-        <textarea
-          name="message"
-          aria-label="Tell us what you need"
-          required
-          minLength={10}
-          maxLength={2000 - messagePrefix.length}
-          rows={3}
-          defaultValue={
-            !initialAccess && initialFranchiseSites
-              ? "I would like to discuss Haccora Franchise early access for my network."
-              : undefined
-          }
-          placeholder={
-            initialAccess
-              ? "Tell us your business type, intended learners and what you want to practise."
-              : "Tell us what you need, how you record food safety today and any timescale."
-          }
-          className="fld min-h-24 resize-y"
-        />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        )}
+        <div className={trial ? "hidden" : "grid grid-cols-1 gap-3 sm:grid-cols-2"}>
           <input
             name="phone"
             aria-label={t("contact.phone") ?? "Phone Number"}
@@ -218,13 +232,17 @@ export function ContactCard({
           ? "Sending…"
           : initialAccess
             ? "Request access"
-            : (t("contact.cta") ?? "Get In Touch")}
+            : trial
+              ? "Request two-month trial"
+              : (t("contact.cta") ?? "Get In Touch")}
       </button>
       {state === "sent" && (
         <p role="status" className="mt-3 text-sm text-success text-center">
           {initialAccess
             ? "Request received. Our team will review it. No access has been granted yet."
-            : "Thank you. We will be in touch shortly."}
+            : trial
+              ? "Application received. We will email you after review. Your trial has not started."
+              : "Thank you. We will be in touch shortly."}
         </p>
       )}
       {state === "error" && (

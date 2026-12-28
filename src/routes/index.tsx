@@ -53,7 +53,10 @@ export const Route = createFileRoute("/")({
         content:
           "Run your UK food safety management system with HACCP, daily checks, allergens, PPDS, equipment, traceability and inspection evidence in Haccora.",
       },
-      { property: "og:title", content: "UK Food Safety Management & HACCP Software | Haccora" },
+      {
+        property: "og:title",
+        content: "UK Food Safety Management & HACCP Software | Haccora",
+      },
       {
         property: "og:description",
         content:
@@ -66,18 +69,27 @@ export const Route = createFileRoute("/")({
           "UK food safety software, HACCP software, SFBB digital diary, allergen management, PPDS labelling, EHO inspection, food traceability, hospitality compliance",
       },
       { property: "og:url", content: "https://haccora.co.uk/" },
-      { property: "og:image", content: "https://haccora.co.uk/og-haccora-v2.png" },
+      {
+        property: "og:image",
+        content: "https://haccora.co.uk/og-haccora-v2.png",
+      },
       { property: "og:image:type", content: "image/png" },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "UK Food Safety Management & HACCP Software | Haccora" },
+      {
+        name: "twitter:title",
+        content: "UK Food Safety Management & HACCP Software | Haccora",
+      },
       {
         name: "twitter:description",
         content:
           "Run your UK food safety management system with HACCP, daily checks, allergens, PPDS, equipment, traceability and inspection evidence in Haccora.",
       },
-      { name: "twitter:image", content: "https://haccora.co.uk/og-haccora-v2.png" },
+      {
+        name: "twitter:image",
+        content: "https://haccora.co.uk/og-haccora-v2.png",
+      },
     ],
     links: [{ rel: "canonical", href: "https://haccora.co.uk/" }],
     scripts: [
@@ -630,7 +642,11 @@ function PromoHome() {
                 premises.
               </p>
               <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                <Link to="/contact" className="btn-red w-full sm:w-auto">
+                <Link
+                  to="/contact"
+                  search={{ interest: "trial" }}
+                  className="btn-red w-full sm:w-auto"
+                >
                   Request two-month trial <ArrowRight size={16} />
                 </Link>
                 <ProductTourDialog />
@@ -913,6 +929,11 @@ function PromoHome() {
                   <div className="mt-auto pt-6">
                     <Link
                       to={plan.code === "franchise" ? "/pricing" : "/contact"}
+                      search={
+                        plan.code === "franchise" || plan.code === "enterprise"
+                          ? {}
+                          : { interest: "trial" }
+                      }
                       className={`inline-flex w-full items-center justify-center rounded-full py-3 text-sm font-black uppercase tracking-wider transition ${
                         plan.featured
                           ? "bg-[color:var(--color-alert-green)] text-white hover:brightness-110"

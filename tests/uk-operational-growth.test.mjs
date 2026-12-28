@@ -98,8 +98,8 @@ test("expiry priority preserves historical associations and does not alter evide
   assert.equal(rows[0].id, "late");
 });
 test("public solution catalog is unique and worksheets contain blank headers only", () => {
-  assert.equal(SOLUTIONS.length, 12);
-  assert.equal(new Set(SOLUTIONS.map((item) => item.slug)).size, 12);
+  assert.equal(SOLUTIONS.length, 22);
+  assert.equal(new Set(SOLUTIONS.map((item) => item.slug)).size, 22);
   assert.equal(getSolution("__proto__"), undefined);
   for (const item of SOLUTIONS) {
     assert.equal(getSolution(item.slug), item);

@@ -26,7 +26,10 @@ export const Route = createFileRoute("/blog/")({
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://haccora.co.uk/blog" },
       { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:image", content: "https://haccora.co.uk/og-haccora-v2.png" },
+      {
+        property: "og:image",
+        content: "https://haccora.co.uk/og-haccora-v2.png",
+      },
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { property: "og:image:type", content: "image/png" },
@@ -36,7 +39,10 @@ export const Route = createFileRoute("/blog/")({
         content:
           "HACCP, Food-handler health, food hygiene and daily operations — practical guides for UK food businesses.",
       },
-      { name: "twitter:image", content: "https://haccora.co.uk/og-haccora-v2.png" },
+      {
+        name: "twitter:image",
+        content: "https://haccora.co.uk/og-haccora-v2.png",
+      },
     ],
     links: [{ rel: "canonical", href: "https://haccora.co.uk/blog" }],
   }),
@@ -82,6 +88,26 @@ function BlogIndex() {
       </section>
 
       {/* featured */}
+      <section className="mx-auto max-w-6xl space-y-4 px-5 py-10">
+        <h2 className="text-2xl font-bold">Free printable kitchen records</h2>
+        <p>Print, save as PDF or download a blank CSV. No sign-up required.</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            ["opening-checklist", "Opening checklist"],
+            ["allergen-matrix", "Allergen matrix"],
+            ["temperature-logs", "Temperature log"],
+          ].map(([slug, label]) => (
+            <Link
+              className="rounded-xl border p-5 font-bold"
+              key={slug}
+              to="/solutions/$slug"
+              params={{ slug }}
+            >
+              {label} →
+            </Link>
+          ))}
+        </div>
+      </section>
       <section className="bg-white">
         <div className="mx-auto max-w-[1400px] px-4 md:px-8 py-10">
           <Link
