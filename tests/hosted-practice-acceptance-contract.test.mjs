@@ -24,7 +24,7 @@ test("main-branch public diagnostics check the actual pushed release without pri
     new URL("../.github/workflows/hosted-training-entry-diagnostics.yml", import.meta.url),
     "utf8",
   );
-  assert.match(workflow, /push:\n    branches: \[main\]/);
+  assert.match(workflow, /push:\n    branches:(?: \[main\]|\n\s*- main\s*\n)/);
   assert.match(workflow, /github\.event\.pull_request\.base\.sha \|\| github\.sha/);
   assert.match(workflow, /node scripts\/check-hosted-training-entry\.mjs/);
   assert.doesNotMatch(workflow, /secrets\.|environment: production|check-hosted-training\.mjs/);

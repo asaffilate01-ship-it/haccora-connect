@@ -97,6 +97,7 @@ function harness(
     if (name === "react/jsx-runtime") return { jsx, jsxs: jsx };
     if (name === "./workspace-cache") return cache;
     if (name === "./supabase" || name === "@/lib/supabase") return { supabase };
+    if (name === "@/components/vendor-orders") return { assignedOrders: async () => [] };
     if (name === "@/lib/session") return { useSession: () => screenSession };
     if (name === "@/lib/theme")
       return {

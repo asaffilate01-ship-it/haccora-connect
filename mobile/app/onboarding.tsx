@@ -49,13 +49,15 @@ export default function Onboarding() {
   if (workspaceReady) return <Redirect href="/dashboard" />;
   return (
     <View style={styles.page}>
-      <Pressable
-        accessibilityRole="button"
-        style={{ minHeight: 48 }}
-        onPress={() => router.push("/supplier")}
-      >
-        <Text style={{ fontWeight: "700" }}>Supplier orders →</Text>
-      </Pressable>
+      {!workspaceError && (
+        <Pressable
+          accessibilityRole="button"
+          style={{ minHeight: 48 }}
+          onPress={() => router.push("/supplier")}
+        >
+          <Text style={{ fontWeight: "700" }}>Supplier orders →</Text>
+        </Pressable>
+      )}
       <Text style={styles.title}>
         {workspaceError ? "Workspace unavailable" : "Approval-only access"}
       </Text>
