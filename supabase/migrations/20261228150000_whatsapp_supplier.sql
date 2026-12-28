@@ -8,8 +8,16 @@ create table public.wa_supplier_orders(
  code uuid unique not null default gen_random_uuid(),
  released timestamptz not null default now(), expires timestamptz not null default now()+interval '24 hours',
  state text not null default 'released' check(state in ('released','requested','acknowledged','declined','revoked')),
+ notice_state text check(notice_state in ('claimed','accepted','review')),notice_at timestamptz,provider_sid text,
  snapshot text not null, response_at timestamptz
 );
+create table public.wa_supplier_consent(
+ org uuid not null, site uuid not null, vendor uuid not null, phone text not null,
+ enabled boolean not null, changed_at timestamptz not null default now(),source_sid text not null,
+ primary key(org,site,vendor,phone)
+);
+alter table public.wa_supplier_consent enable row level security;
+revoke all on public.wa_supplier_consent from public,anon,authenticated;
 create table public.wa_inbound_receipts(
  sid text primary key, received_at timestamptz not null default now()
 );
@@ -51,13 +59,13 @@ begin
    then raise exception 'Release unavailable'; end if;
    insert into public.wa_supplier_orders(order_id,org,site,vendor,approver,phone,snapshot)
    values(p_order,p_org,p_site,v,p_actor,p_phone,msg)
-   on conflict(order_id) do update set phone=excluded.phone,code=excluded.code,approver=excluded.approver,released=now(),expires=excluded.expires,state='released',snapshot=excluded.snapshot,response_at=null returning * into r;
+   on conflict(order_id) do update set phone=excluded.phone,code=excluded.code,approver=excluded.approver,released=now(),expires=excluded.expires,state='released',notice_state=null,notice_at=null,provider_sid=null,snapshot=excluded.snapshot,response_at=null returning * into r;
  elsif p_action='revoke' and r.state in ('released','requested') then
    update public.wa_supplier_orders set state='revoked',response_at=now() where order_id=p_order returning * into r;
  elsif p_action is distinct from 'view' then raise exception 'Invalid action'; end if;
  return jsonb_build_object('order',p_order,'org',p_org,'site',p_site,'actor',p_actor,'preview',msg,
  'status',case when r.expires<=now() and r.state in ('released','requested') then 'expired' else coalesce(r.state,'draft') end,
- 'suffix',right(r.phone,4),'expires',r.expires,'code',case when r.expires>now() and r.state in ('released','requested') then r.code end);
+ 'notice',r.notice_state,'suffix',right(r.phone,4),'expires',r.expires,'code',case when r.expires>now() and r.state in ('released','requested') then r.code end);
 end $$;
 revoke all on function public.wa_release(uuid,uuid,uuid,uuid,text,text,text) from public,anon;
 grant execute on function public.wa_release(uuid,uuid,uuid,uuid,text,text,text) to authenticated;
@@ -70,8 +78,9 @@ begin
  insert into public.wa_inbound_receipts(sid) values(p_sid) on conflict do nothing;
  if not found then return null; end if;
  if p_action='STOP' then
+  update public.wa_supplier_consent set enabled=false,changed_at=now(),source_sid=p_sid where org=p_org and phone=p_phone;
   update public.wa_supplier_orders set state='revoked',response_at=now() where org=p_org and phone=p_phone and state in ('released','requested');
-  return 'Open WhatsApp order links have been cancelled.';
+  return 'Order alerts stopped and open links cancelled.';
  end if;
  select order_id into target from public.wa_supplier_orders where org=p_org and code=p_code and phone=p_phone;
  if not found then return fallback; end if;
@@ -85,7 +94,12 @@ begin
  then return fallback; end if;
  if p_action='ORDER' then
   update public.wa_supplier_orders set state='requested' where order_id=target;
-  return r.snapshot||E'\nReply ACK '||p_code||' or DECLINE '||p_code||'. STOP cancels open links.';
+  return r.snapshot||E'\nReply ACK '||p_code||' or DECLINE '||p_code||'. For future WhatsApp order alerts from this kitchen reply SUBSCRIBE '||p_code||'. STOP cancels alerts and open links.';
+ elsif p_action='SUBSCRIBE' and r.state='requested' then
+  insert into public.wa_supplier_consent(org,site,vendor,phone,enabled,source_sid)
+  values(r.org,r.site,r.vendor,p_phone,true,p_sid)
+  on conflict(org,site,vendor,phone) do update set enabled=true,changed_at=now(),source_sid=p_sid;
+  return 'Future order alerts enabled for this kitchen. Reply STOP at any time.';
  elsif p_action in ('ACK','DECLINE') and r.state='requested' then
   update public.wa_supplier_orders set state=case when p_action='ACK' then 'acknowledged' else 'declined' end,response_at=now() where order_id=target;
   if p_action='ACK' then
@@ -100,4 +114,32 @@ begin
 end $$;
 revoke all on function public.wa_receive(uuid,text,text,text,uuid) from public,anon,authenticated;
 grant execute on function public.wa_receive(uuid,text,text,text,uuid) to service_role;
+-- A notice contains only a code for a previously opted-in supplier.
+-- Never recycle a claim after an ambiguous provider result.
+create function public.wa_claim_notice(p_org uuid) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
+declare target public.wa_supplier_orders%rowtype;
+begin
+ select w.* into target from public.wa_supplier_orders w
+ join public.wa_supplier_consent c on c.org=w.org and c.site=w.site and c.vendor=w.vendor and c.phone=w.phone
+ join public.organization_memberships m on m.user_id=w.approver and m.organization_id=w.org
+ join public.profiles p on p.id=m.user_id and p.deactivated_at is null
+ where w.org=p_org and w.state='released' and w.expires>now()+interval '5 minutes' and w.notice_state is null
+ and c.enabled and c.changed_at<w.released and m.status='active' and m.role in ('owner','manager')
+ and (m.role_profile_id is null or exists(select 1 from public.organization_roles a where a.id=m.role_profile_id and a.organization_id=w.org and a.base_role=m.role and a.active and 'purchasing.approvePO'=any(a.action_permissions)))
+ and public.wa_order_text(w.order_id)=w.snapshot
+ order by w.released,w.order_id limit 1 for update of w skip locked;
+ if not found then return null;end if;
+ update public.wa_supplier_orders set notice_state='claimed',notice_at=now() where order_id=target.order_id;
+ return jsonb_build_object('phone',target.phone,'code',target.code);
+end $$;
+create function public.wa_finish_notice(p_org uuid,p_code uuid,p_sid text)
+returns boolean language plpgsql security definer set search_path=public,pg_temp as $$
+begin
+ if p_sid is not null and p_sid !~ '^(SM|MM)[A-Fa-f0-9]{32}$' then raise exception 'Invalid provider reference';end if;
+ update public.wa_supplier_orders set notice_state=case when p_sid is null then 'review' else 'accepted' end,provider_sid=p_sid
+ where org=p_org and code=p_code and notice_state='claimed';
+ return found;
+end $$;
+revoke all on function public.wa_claim_notice(uuid),public.wa_finish_notice(uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.wa_claim_notice(uuid),public.wa_finish_notice(uuid,uuid,text) to service_role;
 commit;

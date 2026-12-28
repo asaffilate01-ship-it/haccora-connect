@@ -5,6 +5,7 @@ type Ticket = {
   site: string;
   actor: string;
   order: string;
+  notice: string | null;
   preview: string | null;
   code: string | null;
   expires: string | null;
@@ -35,7 +36,7 @@ export function SupplierWhatsApp({
     if (
       action === "release" &&
       !window.confirm(
-        "I checked the order, supplier’s WhatsApp number and permission to share these details. Release this order?",
+        "I checked the order, supplier’s WhatsApp number and permission to share these details. Release this order and allow an alert for an opted-in supplier?",
       )
     )
       return;
@@ -95,6 +96,16 @@ export function SupplierWhatsApp({
             <strong>
               {ticket.status} {ticket.suffix ? "· number ending " + ticket.suffix : ""}
             </strong>
+            {ticket.notice && (
+              <p>
+                Order alert ·{" "}
+                {ticket.notice === "accepted"
+                  ? "Accepted by Twilio, delivery unconfirmed"
+                  : ticket.notice === "claimed"
+                    ? "Processing, check before resending"
+                    : "Check delivery manually"}
+              </p>
+            )}
             {ticket.preview && (
               <pre className="whitespace-pre-wrap break-words rounded-xl bg-muted p-3">
                 {ticket.preview}

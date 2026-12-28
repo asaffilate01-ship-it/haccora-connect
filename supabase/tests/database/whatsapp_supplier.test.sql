@@ -47,7 +47,8 @@ select is(public.wa_receive('fb000000-0000-0000-0000-000000000002','SM'||repeat(
 select is(public.wa_receive('fb000000-0000-0000-0000-000000000001','SM'||repeat('c',32),'+447700900111','ACK',current_setting('test.code')::uuid),'This order is unavailable. Contact the kitchen.','cannot accept unseen');
 select ok(position('Rice' in public.wa_receive('fb000000-0000-0000-0000-000000000001','SM'||repeat('d',32),'+447700900111','ORDER',current_setting('test.code')::uuid))>0,'confirmed number reads order');
 select is(public.wa_receive('fb000000-0000-0000-0000-000000000001','SM'||repeat('d',32),'+447700900111','ORDER',current_setting('test.code')::uuid),null::text,'retry suppressed');
-select is(public.wa_receive('fb000000-0000-0000-0000-000000000001','SM'||repeat('e',32),'+447700900111','STOP',null),'Open WhatsApp order links have been cancelled.','opt out');
+select is(public.wa_receive('fb000000-0000-0000-0000-000000000001','SM'||repeat('8',32),'+447700900111','SUBSCRIBE',current_setting('test.code')::uuid),'Future order alerts enabled for this kitchen. Reply STOP at any time.','explicit opt-in');
+select is(public.wa_receive('fb000000-0000-0000-0000-000000000001','SM'||repeat('e',32),'+447700900111','STOP',null),'Order alerts stopped and open links cancelled.','opt out');
 select is(public.wa_receive('fb000000-0000-0000-0000-000000000001','SM'||repeat('f',32),'+447700900111','ACK',current_setting('test.code')::uuid),'This order is unavailable. Contact the kitchen.','revoked');
 reset role;
 set local role authenticated;
@@ -56,6 +57,14 @@ select set_config('test.code',public.wa_release(public.current_organization_id()
 reset role;
 select set_config('request.jwt.claim.sub','',true);
 set local role service_role;
+select is(public.wa_claim_notice('fb000000-0000-0000-0000-000000000001'),null::jsonb,'withdrawn consent suppresses notice');
+reset role;
+update public.wa_supplier_consent set enabled=true,changed_at=now()-interval '1 day';
+set local role service_role;
+select is(public.wa_claim_notice('fb000000-0000-0000-0000-000000000002'),null::jsonb,'other business cannot claim');
+select is(public.wa_claim_notice('fb000000-0000-0000-0000-000000000001')->>'code',current_setting('test.code'),'opted in before release');
+select is(public.wa_claim_notice('fb000000-0000-0000-0000-000000000001'),null::jsonb,'no second claim');
+select ok(public.wa_finish_notice('fb000000-0000-0000-0000-000000000001',current_setting('test.code')::uuid,'SM'||repeat('9',32)),'provider acceptance recorded');
 select ok(position('Milk' in public.wa_receive('fb000000-0000-0000-0000-000000000001','SM'||repeat('1',32),'+447700900111','ORDER',current_setting('test.code')::uuid))>0,'new release');
 select is(public.wa_receive('fb000000-0000-0000-0000-000000000001','SM'||repeat('2',32),'+447700900111','ACK',current_setting('test.code')::uuid),'Acknowledgement recorded. No receipt or payment has been recorded.','supplier accepts');
 reset role;

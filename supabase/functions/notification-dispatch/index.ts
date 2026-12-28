@@ -1,3 +1,4 @@
+import { sendNotice } from "../_shared/wa-supplier.ts";
 import { trialTipPayload } from "../_shared/trial-tips.ts";
 import {
   constantTimeEqual,
@@ -726,6 +727,48 @@ Deno.serve(async (request) => {
   let qualificationsQueued = 0;
   let receiptSummary = { checked: 0, delivered: 0, failed: 0 };
   let generationFailures = 0;
+  if (
+    Deno.env.get("HACCORA_WA_ENABLED") === "true" &&
+    Deno.env.get("HACCORA_WA_NOTICES_ENABLED") === "true"
+  ) {
+    try {
+      const org = env("HACCORA_WA_ORG"),
+        account = env("HACCORA_TWILIO_ACCOUNT_SID"),
+        secret = env("HACCORA_TWILIO_AUTH_TOKEN"),
+        sender = env("HACCORA_WA_SENDER"),
+        template = env("HACCORA_WA_TEMPLATE");
+      const job = await supabase.rpc("wa_claim_notice", { p_org: org });
+      if (job.error) throw job.error;
+      if (job.data) {
+        let receipt: string | null = null;
+        try {
+          receipt = await sendNotice(
+            job.data.phone,
+            job.data.code,
+            account,
+            secret,
+            sender,
+            template,
+          );
+        } catch {
+          receipt = null;
+        }
+        {
+          const saved = await supabase.rpc("wa_finish_notice", {
+            p_org: org,
+            p_code: job.data.code,
+            p_sid: receipt,
+          });
+          if (!receipt || saved.error || saved.data !== true) {
+            throw Error("Alert requires review");
+          }
+        }
+      }
+    } catch {
+      generationFailures++;
+      console.error("wa_notice_review_required");
+    }
+  }
   if (tipsEnabled) {
     try {
       const result = await supabase.rpc("enqueue_trial_tips");
