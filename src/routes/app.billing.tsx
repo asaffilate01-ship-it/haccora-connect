@@ -87,7 +87,16 @@ function BillingPage() {
       toast.error("Payments are not configured for this build yet.");
       return;
     }
+    if (
+      checkoutPlan &&
+      checkoutPlan !== plan &&
+      !window.confirm(
+        "Switch plans and close the previous unpaid checkout? You will need to enter payment details again.",
+      )
+    )
+      return;
     setCheckoutPlan(plan);
+    requestAnimationFrame(() => document.getElementById("billing-checkout")?.focus());
   };
 
   const training = typeof window !== "undefined" && isTrainingHost(window.location.hostname);
@@ -217,7 +226,11 @@ function BillingPage() {
                   onClick={() => startCheckout(plan.code as keyof typeof HACCORA_PRICE_IDS)}
                   className="btn-alert-solid mt-5 min-h-11 w-full text-sm"
                 >
-                  {checkoutPlan === plan.code ? "Selected below" : "Start paid subscription"}
+                  {checkoutPlan === plan.code
+                    ? "View selected checkout"
+                    : checkoutPlan
+                      ? "Switch to " + plan.name
+                      : "Start paid subscription"}
                 </button>
               )}
               {!plan.checkout && !training && (
@@ -233,16 +246,22 @@ function BillingPage() {
         </div>
       </section>
       {canManageBilling && checkoutPlan && (
-        <section className="surface p-4 md:p-6">
+        <section id="billing-checkout" tabIndex={-1} className="surface p-4 md:p-6 scroll-mt-24">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-2xl">Secure checkout</h2>
+            <h2 className="font-display text-2xl">
+              Secure checkout · {commercialPlanName(checkoutPlan)}
+            </h2>
             <button
               onClick={() => setCheckoutPlan(null)}
               className="min-h-11 rounded-xl border border-border px-4 text-sm font-bold"
             >
-              Cancel
+              Close checkout
             </button>
           </div>
+          <p className="mt-2 text-sm">
+            Select another plan above to replace an unpaid checkout. Closing this panel keeps the
+            current checkout available.
+          </p>
           <div className="mt-4">
             <StripeEmbeddedCheckout
               key={checkoutPlan}

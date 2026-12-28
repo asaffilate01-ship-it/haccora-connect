@@ -1,3 +1,4 @@
+import { ShiftPractice } from "@/components/ShiftPractice";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
@@ -664,6 +665,12 @@ function PromoHome() {
                 Request private training or demo access <ArrowRight size={14} />
               </a>
               <a
+                href="#practice"
+                className="mt-4 mr-4 inline-flex min-h-12 items-center gap-2 text-sm font-semibold text-white underline underline-offset-4"
+              >
+                Try a shift without signing in <ArrowRight size={16} />
+              </a>
+              <a
                 href="#screens"
                 className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-white underline underline-offset-4"
               >
@@ -776,6 +783,7 @@ function PromoHome() {
           </p>
         </section>
 
+        <ShiftPractice />
         {/* Screenshots */}
         <section id="screens" className="bg-black text-white scroll-mt-32">
           <div className="mx-auto max-w-[1400px] px-4 py-12 sm:py-16 md:px-8 md:py-24">

@@ -48,6 +48,7 @@ export default function Coach() {
 function SiteCoach({ organizationId, locationId }: { organizationId: string; locationId: string }) {
   const { role, organizationName, locationName } = useSession();
   const [priorities, setPriorities] = useState<Priority[]>([]);
+  const [handover, showHandover] = useState(false);
   const [checks, setChecks] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -58,6 +59,7 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
   const available = !loading && !error && loadedDay === day;
 
   const refreshEvidence = useCallback(() => {
+    showHandover(false);
     setLoading(true);
     setLoadedDay("");
     setDay(operationalDate(new Date(), "Europe/London"));
@@ -270,6 +272,39 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
         <Text style={styles.summaryValue}>{available ? checks : "—"}</Text>
         <Text style={styles.summaryLabel}>open checks today</Text>
       </View>
+      {available && priorities.length > 0 && (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: handover }}
+            onPress={() => showHandover((v) => !v)}
+            style={styles.refresh}
+          >
+            <Text style={styles.cardTitle}>
+              {handover ? "Hide handover" : "Prepare shift handover"}
+            </Text>
+          </Pressable>
+          {handover && (
+            <View
+              style={{ padding: 18, gap: 12, backgroundColor: colours.brandSoft, borderRadius: 16 }}
+            >
+              <Text style={{ fontSize: 19, fontWeight: "800", color: colours.ink }}>
+                Review with the next shift
+              </Text>
+              <Text selectable style={{ fontSize: 16, lineHeight: 24, color: colours.ink }}>
+                {[
+                  day + " · " + (locationName || "Selected kitchen"),
+                  ...priorities.map((p, i) => i + 1 + ". " + p.label + " — " + p.detail),
+                ].join("\n")}
+              </Text>
+              <Text style={{ fontSize: 14 }}>
+                Up to five current priorities. Open each source below and agree who will follow up.
+                This local draft changes no records.
+              </Text>
+            </View>
+          )}
+        </>
+      )}
       <Text style={styles.section}>PRIORITIES NOW</Text>
       {loading && <ActivityIndicator accessibilityLabel="Loading evidence" />}
       {!loading && !available && (

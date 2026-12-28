@@ -40,7 +40,11 @@ export function BottomNav() {
   const insets = useSafeAreaInsets();
   const { role, loading, workspaceReady } = useSession();
   if (loading || !workspaceReady) return null;
-  if (["/", "/login", "/onboarding", "/platform-access", "/account-status"].includes(pathname)) {
+  if (
+    ["/", "/practice", "/login", "/onboarding", "/platform-access", "/account-status"].includes(
+      pathname,
+    )
+  ) {
     return null;
   }
   const items = role === "inspector" ? inspectorItems : operationsItems;
@@ -50,7 +54,29 @@ export function BottomNav() {
       accessibilityRole="tablist"
     >
       {items.map((item) => {
-        const active = pathname === item.path;
+        const active =
+          pathname === item.path ||
+          (item.path === "/more" &&
+            [
+              "/stock",
+              "/orders",
+              "/purchasing",
+              "/suppliers",
+              "/coach",
+              "/kitchens",
+              "/billing",
+              "/first-week",
+              "/settings",
+              "/workspaces",
+              "/training",
+              "/documents",
+              "/waste",
+              "/safe-methods",
+              "/ppds",
+              "/allergens",
+              "/staff-compliance",
+            ].includes(pathname)) ||
+          (item.path === "/assets" && pathname.startsWith("/assets/"));
         const Icon = item.icon;
         return (
           <Pressable
@@ -66,7 +92,7 @@ export function BottomNav() {
               style={[styles.icon, active && styles.iconActive, item.primary && styles.primaryIcon]}
             >
               <Icon
-                color={item.primary ? "#ffffff" : active ? colours.brand : colours.subtle}
+                color={item.primary ? "#ffffff" : active ? colours.brand : colours.muted}
                 size={item.primary ? 23 : 20}
                 strokeWidth={active || item.primary ? 2.7 : 2.1}
               />
@@ -101,7 +127,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     width: "100%",
   },
-  item: { alignItems: "center", flex: 1, gap: 2, minHeight: 49 },
+  item: { alignItems: "center", flex: 1, gap: 2, minHeight: 54 },
   pressed: { opacity: 0.7 },
   icon: { alignItems: "center", borderRadius: 10, height: 29, justifyContent: "center", width: 36 },
   iconActive: { backgroundColor: colours.brandSoft },
@@ -112,7 +138,7 @@ const styles = StyleSheet.create({
     marginTop: -13,
     width: 48,
   },
-  label: { color: colours.subtle, fontSize: typeScale.micro, fontWeight: "700" },
+  label: { color: colours.muted, fontSize: typeScale.body, fontWeight: "700" },
   labelActive: { color: colours.ink, fontWeight: "900" },
   primaryLabel: { color: colours.brand, fontWeight: "900", marginTop: -1 },
 });
