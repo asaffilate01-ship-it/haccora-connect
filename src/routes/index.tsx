@@ -514,7 +514,7 @@ function PromoHome() {
           className="mx-auto max-w-[1400px] scroll-mt-32 px-4 py-12 sm:py-16 md:px-8 md:py-24"
         >
           <p className="eyebrow">The platform</p>
-          <h2 className="mt-3 font-black tracking-tight text-balance text-3xl sm:text-4xl lg:text-5xl">
+          <h2 className="mt-3 font-black tracking-tight text-balance text-2xl sm:text-3xl md:text-4xl">
             Connected food safety, kitchen operations and business management
           </h2>
           <div className="mt-8 grid gap-4 sm:mt-10 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
