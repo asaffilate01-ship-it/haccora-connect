@@ -1,3 +1,4 @@
+import { inspectorDestination } from "@/lib/inspector-access";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import * as Linking from "expo-linking";
@@ -48,10 +49,22 @@ type DokuveraEvidence = {
 };
 
 export default function Documents() {
-  const { session, organizationId, locationId, role, loading, workspaceReady, serviceStatus } =
-    useSession();
+  const {
+    inspectorScopes,
+    platformRole,
+    session,
+    organizationId,
+    locationId,
+    role,
+    loading,
+    workspaceReady,
+    serviceStatus,
+  } = useSession();
   if (loading) return null;
   if (!session) return <Redirect href="/login" />;
+  if (platformRole) return <Redirect href="/platform-access" />;
+  if (role === "inspector" && !inspectorDestination("/documents", inspectorScopes, locationId))
+    return <Redirect href="/inspection-readiness" />;
   if (!workspaceReady || !organizationId) return <Redirect href="/onboarding" />;
   if (serviceStatus !== "active") return <Redirect href="/account-status" />;
   return <EvidenceWorkspace key={`${session.user.id}:${organizationId}:${locationId}:${role}`} />;

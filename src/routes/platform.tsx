@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -46,7 +46,7 @@ export const Route = createFileRoute("/platform")({
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),
-  component: PlatformOperations,
+  component: ScopedPlatform,
 });
 
 type Dashboard = {
@@ -190,9 +190,17 @@ type MfaFactor = { id: string; status: string };
 type PlatformSection =
   "overview" | "customers" | "credit_control" | "sales" | "operations" | "administration";
 
+function ScopedPlatform() {
+  const { user } = useAuth();
+  return <PlatformOperations key={JSON.stringify([user?.id, user?.platformRole])} />;
+}
+
 function PlatformOperations() {
+  const version = useRef({ id: 0 });
+  const [loadFailed, setLoadFailed] = useState(false);
   const { user, hydrated, signOut } = useAuth();
-  const canAuditPlatform = user?.platformRole !== "platform_support";
+  const canAuditPlatform =
+    user?.platformRole === "platform_owner" || user?.platformRole === "platform_auditor";
   const navigate = useNavigate();
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -235,95 +243,119 @@ function PlatformOperations() {
 
   const load = useCallback(async () => {
     if (!user?.platformRole) return;
+    const request = ++version.current.id;
     setLoading(true);
     setError("");
-    const [
-      dashboardResult,
-      customersResult,
-      plansResult,
-      operatorsResult,
-      auditResult,
-      enquiriesResult,
-      creditCasesResult,
-      readinessResult,
-      assuranceResult,
-      factorsResult,
-    ] = await Promise.all([
-      (supabase as any).rpc("get_platform_dashboard"),
-      (supabase as any).rpc("get_platform_customers_v2"),
-      (supabase as any).rpc("get_platform_plans"),
-      canAuditPlatform
-        ? (supabase as any).rpc("get_platform_operators")
-        : Promise.resolve({ data: [], error: null }),
-      canAuditPlatform
-        ? (supabase as any)
-            .from("platform_audit_events")
-            .select("id,event_type,occurred_at")
-            .order("occurred_at", { ascending: false })
-            .limit(20)
-        : Promise.resolve({ data: [], error: null }),
-      (supabase as any)
-        .from("contact_requests")
-        .select(
-          "id,first_name,last_name,email,phone,business_name,enquiry_type,site_count,message,status,created_at",
-        )
-        .order("created_at", { ascending: false })
-        .limit(100),
-      (supabase as any).rpc("get_platform_credit_control_cases"),
-      canAuditPlatform
-        ? supabase.functions.invoke("platform-readiness", { body: {} })
-        : Promise.resolve({ data: null, error: null }),
-      supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
-      supabase.auth.mfa.listFactors(),
-    ]);
-    const failure =
-      dashboardResult.error ||
-      customersResult.error ||
-      plansResult.error ||
-      operatorsResult.error ||
-      auditResult.error ||
-      enquiriesResult.error;
-    const loadFailure = failure || creditCasesResult.error;
-    if (loadFailure) {
-      setError(loadFailure.message ?? "The audited platform control plane could not be loaded.");
-    }
-    if (!dashboardResult.error) {
-      setDashboard(dashboardResult.data as Dashboard);
-    }
-    if (!customersResult.error) {
-      setCustomers((customersResult.data ?? []) as Customer[]);
-    }
-    if (!plansResult.error) {
-      setPlans((plansResult.data ?? []) as Plan[]);
-    }
-    if (!operatorsResult.error) {
-      setOperators((operatorsResult.data ?? []) as Operator[]);
-    }
-    if (!auditResult.error) {
-      setAuditEvents((auditResult.data ?? []) as AuditEvent[]);
-    }
-    if (!enquiriesResult.error) {
-      setEnquiries((enquiriesResult.data ?? []) as ContactEnquiry[]);
-    }
-    if (!creditCasesResult.error) {
-      setCreditCases((creditCasesResult.data ?? []) as CreditControlCase[]);
-    }
-    if (readinessResult.error) {
+    try {
+      const [
+        dashboardResult,
+        customersResult,
+        plansResult,
+        operatorsResult,
+        auditResult,
+        enquiriesResult,
+        creditCasesResult,
+        readinessResult,
+        assuranceResult,
+        factorsResult,
+      ] = await Promise.all([
+        (supabase as any).rpc("get_platform_dashboard"),
+        (supabase as any).rpc("get_platform_customers_v2"),
+        (supabase as any).rpc("get_platform_plans"),
+        canAuditPlatform
+          ? (supabase as any).rpc("get_platform_operators")
+          : Promise.resolve({ data: [], error: null }),
+        canAuditPlatform
+          ? (supabase as any)
+              .from("platform_audit_events")
+              .select("id,event_type,occurred_at")
+              .order("occurred_at", { ascending: false })
+              .limit(20)
+          : Promise.resolve({ data: [], error: null }),
+        user.platformRole === "platform_auditor"
+          ? Promise.resolve({ data: [], error: null })
+          : (supabase as any)
+              .from("contact_requests")
+              .select(
+                "id,first_name,last_name,email,phone,business_name,enquiry_type,site_count,message,status,created_at",
+              )
+              .order("created_at", { ascending: false })
+              .limit(100),
+        (supabase as any).rpc("get_platform_credit_control_cases"),
+        canAuditPlatform
+          ? supabase.functions.invoke("platform-readiness", { body: {} })
+          : Promise.resolve({ data: null, error: null }),
+        supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+        supabase.auth.mfa.listFactors(),
+      ]);
+      if (request !== version.current.id) return;
+      const failure =
+        dashboardResult.error ||
+        customersResult.error ||
+        plansResult.error ||
+        operatorsResult.error ||
+        auditResult.error ||
+        enquiriesResult.error;
+      const loadFailure = failure || creditCasesResult.error;
+      if (loadFailure || !dashboardResult.data) throw new Error("Platform data unavailable");
+      setLoadFailed(false);
+      if (!dashboardResult.error) {
+        setDashboard(dashboardResult.data as Dashboard);
+      }
+      if (!customersResult.error) {
+        setCustomers((customersResult.data ?? []) as Customer[]);
+      }
+      if (!plansResult.error) {
+        setPlans((plansResult.data ?? []) as Plan[]);
+      }
+      if (!operatorsResult.error) {
+        setOperators((operatorsResult.data ?? []) as Operator[]);
+      }
+      if (!auditResult.error) {
+        setAuditEvents((auditResult.data ?? []) as AuditEvent[]);
+      }
+      if (!enquiriesResult.error) {
+        setEnquiries((enquiriesResult.data ?? []) as ContactEnquiry[]);
+      }
+      if (!creditCasesResult.error) {
+        setCreditCases((creditCasesResult.data ?? []) as CreditControlCase[]);
+      }
+      if (readinessResult.error) {
+        setReadiness(null);
+        setReadinessError(
+          "Launch telemetry is unavailable until the platform-readiness function is deployed.",
+        );
+      } else {
+        setReadiness((readinessResult.data ?? null) as PlatformReadiness | null);
+        setReadinessError("");
+      }
+      setMfaLevel(assuranceResult.data?.currentLevel ?? "aal1");
+      setMfaFactors((factorsResult.data?.totp ?? []) as MfaFactor[]);
+    } catch {
+      if (request !== version.current.id) return;
+      setDashboard(null);
+      setCustomers([]);
+      setPlans([]);
+      setOperators([]);
+      setAuditEvents([]);
+      setEnquiries([]);
+      setCreditCases([]);
       setReadiness(null);
-      setReadinessError(
-        "Launch telemetry is unavailable until the platform-readiness function is deployed.",
+      setLoadFailed(true);
+      setError(
+        "Platform data could not be verified. Check your connection and access, then refresh.",
       );
-    } else {
-      setReadiness((readinessResult.data ?? null) as PlatformReadiness | null);
-      setReadinessError("");
+    } finally {
+      if (request === version.current.id) setLoading(false);
     }
-    setMfaLevel(assuranceResult.data?.currentLevel ?? "aal1");
-    setMfaFactors((factorsResult.data?.totp ?? []) as MfaFactor[]);
-    setLoading(false);
   }, [canAuditPlatform, user?.platformRole]);
 
   useEffect(() => {
     void load();
+    const requests = version.current;
+    return () => {
+      requests.id++;
+    };
   }, [load]);
 
   const owner = user?.platformRole === "platform_owner";
@@ -690,813 +722,819 @@ function PlatformOperations() {
           </div>
         )}
 
-        {activeSection === "operations" && canAuditPlatform && (
-          <section className="surface overflow-hidden">
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border p-5 md:p-6">
-              <div>
-                <div className="flex items-center gap-2">
-                  <ServerCog size={20} />
-                  <h2 className="font-display text-xl">Launch centre</h2>
-                </div>
-                <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-                  Protected environment, scheduler, queue, legal-channel and operator-security
-                  signals. Shape-valid configuration is not proof that a provider or accountable
-                  review has passed.
-                </p>
-              </div>
-              <span
-                className={`rounded-full px-3 py-1.5 text-xs font-black uppercase tracking-wider ${
-                  launchConfigurationReady
-                    ? "bg-success/10 text-success"
-                    : "bg-warning/15 text-warning-foreground"
-                }`}
-              >
-                {launchConfigurationReady ? "Configured for evidence" : "Action required"}
-              </span>
-            </div>
-
-            {readinessError && (
-              <div className="m-5 rounded-xl bg-warning/15 p-4 text-sm text-warning-foreground">
-                {readinessError}
-              </div>
-            )}
-
-            <div className="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-4 md:p-6">
-              <ReadinessMetric
-                label="Scheduled operations"
-                value={
-                  readiness
-                    ? `${readiness.operations.jobs.filter((job) => !job.overdue).length}/4`
-                    : "—"
-                }
-                detail={
-                  deadLetterCount === null
-                    ? "Queue evidence unavailable"
-                    : `${deadLetterCount} dead letters`
-                }
-                ready={readiness?.operations.status === "healthy" && deadLetterCount === 0}
-              />
-              <ReadinessMetric
-                label="Server configuration"
-                value={
-                  readiness
-                    ? `${readiness.configuration.configuredCount}/${readiness.configuration.totalCount}`
-                    : "—"
-                }
-                detail="Shape-valid · verification required"
-                ready={readiness?.status === "configured"}
-              />
-              <ReadinessMetric
-                label="Public and legal"
-                value={`${publicReadyCount}/${publicSignals.length}`}
-                detail="Identity, approval and service channels"
-                ready={publicReadyCount === publicSignals.length}
-              />
-              <ReadinessMetric
-                label="Operator assurance"
-                value={mfaLevel.toUpperCase()}
-                detail="AAL2 required for governed changes"
-                ready={mfaLevel === "aal2"}
-              />
-            </div>
-
-            <div className="grid border-t border-border xl:grid-cols-3">
-              <div className="p-5 md:p-6 xl:border-r xl:border-border">
-                <h3 className="text-sm font-black">Scheduler and queue evidence</h3>
-                <div className="mt-3 space-y-2">
-                  {readiness?.operations.jobs.map((job) => (
-                    <SignalRow
-                      key={job.jobName}
-                      label={job.jobName.replaceAll("-", " ")}
-                      ready={!job.overdue}
-                      detail={
-                        job.ageMinutes === null
-                          ? "No successful run"
-                          : `${job.ageMinutes} min ago · limit ${job.maximumAgeMinutes}`
-                      }
-                    />
-                  ))}
-                  {!readiness && <EmptySignal />}
-                </div>
-              </div>
-              <div className="border-t border-border p-5 md:p-6 xl:border-r xl:border-t-0">
-                <h3 className="text-sm font-black">Production configuration</h3>
-                <div className="mt-3 space-y-2">
-                  {readiness?.configuration.items.map((item) => (
-                    <SignalRow
-                      key={item.key}
-                      label={item.label}
-                      ready={item.configured}
-                      detail={
-                        item.configured ? "Shape-valid · test evidence due" : "Invalid or missing"
-                      }
-                    />
-                  ))}
-                  {!readiness && <EmptySignal />}
-                </div>
-              </div>
-              <div className="border-t border-border p-5 md:p-6 xl:border-t-0">
-                <h3 className="text-sm font-black">Public launch controls</h3>
-                <div className="mt-3 space-y-2">
-                  {publicSignals.map((signal) => (
-                    <SignalRow
-                      key={signal.label}
-                      label={signal.label}
-                      ready={signal.ready}
-                      detail={signal.ready ? "Configured" : "Required before publication"}
-                    />
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="border-t border-border p-5 md:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="text-sm font-black">Live backend schema</h3>
-                <span className="text-xs font-semibold">
-                  {readiness?.schema
-                    ? `${readiness.schema.availableCount}/${readiness.schema.totalCount} available`
-                    : "Not verified"}
-                </span>
-              </div>
-              <p className="mt-2 text-sm text-muted-foreground">
-                These checks confirm the deployed Data API shape without reading customer records.
-                Function signatures, database policies, permissions and end-to-end workflows still
-                require separate catalogue and operational verification.
-              </p>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                {readiness?.schema?.items.map((item) => (
-                  <SignalRow
-                    key={item.key}
-                    label={item.key.replaceAll("-", " ")}
-                    ready={item.available}
-                    detail={item.available ? "Schema accessible" : "Missing or inaccessible"}
-                  />
-                ))}
-                {!readiness?.schema && <EmptySignal />}
-              </div>
-            </div>
-
-            <div className="border-t border-border p-5 md:p-6">
-              <h3 className="text-sm font-black">Private training and demo</h3>
-              <p className="mt-2 text-sm text-muted-foreground">
-                The same-project simulation shares the guided practice gate. An enabled gate does
-                not verify a specific access code, the public entry or hosted workflows.
-              </p>
-              <div className="mt-3 grid gap-2 md:grid-cols-2">
-                <SignalRow
-                  label="Training database gate"
-                  ready={readiness?.training?.gate === "enabled"}
-                  detail={
-                    readiness?.training?.gate === "enabled"
-                      ? "Enabled · authentication verification required"
-                      : readiness?.training?.gate === "disabled"
-                        ? "Disabled or not configured"
-                        : "Status unavailable"
-                  }
-                />
-                <SignalRow
-                  label="Hosted training acceptance"
-                  ready={false}
-                  detail="Check the protected release acceptance evidence before issuing access"
-                />
-              </div>
-            </div>
-
-            <div className="border-t border-border p-5 md:p-6">
-              <h3 className="text-sm font-black">Payment providers</h3>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Stripe subscriptions remain separate from Adyen platform onboarding and settlement.
-                A test connection is not approval to collect live funds.
-              </p>
-              <div className="mt-3 grid gap-2 md:grid-cols-2">
-                <SignalRow
-                  label="Stripe subscription configuration"
-                  ready={
-                    readiness?.configuration.items.some(
-                      (item) => item.key === "billing" && item.configured,
-                    ) === true
-                  }
-                  detail="Provider lifecycle acceptance required"
-                />
-                <SignalRow
-                  label="Adyen test balance platform"
-                  ready={readiness?.adyen?.status === "test_connected"}
-                  detail={
-                    readiness?.adyen?.status === "test_connected"
-                      ? "Test API connection verified"
-                      : "Not configured or unavailable"
-                  }
-                />
-              </div>
-            </div>
-
-            {owner && mfaLevel !== "aal2" && (
-              <div className="border-t border-border bg-secondary/35 p-5 md:p-6">
-                <div className="flex flex-wrap items-start justify-between gap-4">
+        {loading && !dashboard && (
+          <p role="status">Checking your platform access and loading records…</p>
+        )}
+        {!loadFailed && dashboard && (
+          <>
+            {" "}
+            {activeSection === "operations" && canAuditPlatform && (
+              <section className="surface overflow-hidden">
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border p-5 md:p-6">
                   <div>
-                    <div className="flex items-center gap-2 font-black">
-                      <KeyRound size={17} /> Secure SaaS-owner actions
+                    <div className="flex items-center gap-2">
+                      <ServerCog size={20} />
+                      <h2 className="font-display text-xl">Launch centre</h2>
                     </div>
-                    <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-                      Tenant lifecycle, subscription and SaaS staff changes fail closed until this
-                      session reaches AAL2 with a TOTP authenticator.
+                    <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+                      Protected environment, scheduler, queue, legal-channel and operator-security
+                      signals. Shape-valid configuration is not proof that a provider or accountable
+                      review has passed.
                     </p>
                   </div>
-                  {mfaFactors.every((factor) => factor.status !== "verified") && !mfaEnrolment && (
-                    <button
-                      onClick={() => void startMfa()}
-                      disabled={busy === "mfa-enrol"}
-                      className="btn-secondary min-h-11 text-sm"
-                    >
-                      {busy === "mfa-enrol" ? (
-                        <Loader2 className="animate-spin" size={15} />
-                      ) : (
-                        <KeyRound size={15} />
-                      )}{" "}
-                      Enrol authenticator
-                    </button>
-                  )}
-                </div>
-                {mfaEnrolment && (
-                  <div className="mt-4 grid gap-4 rounded-xl border border-border bg-card p-4 sm:grid-cols-[150px_1fr]">
-                    <img
-                      src={mfaEnrolment.qr}
-                      alt="Authenticator enrolment QR code"
-                      className="h-36 w-36 rounded-lg bg-white p-2"
-                    />
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold">Scan with your authenticator app</div>
-                      <p className="mt-1 break-all text-xs text-muted-foreground">
-                        Manual key: {mfaEnrolment.secret}
-                      </p>
-                    </div>
-                  </div>
-                )}
-                {(mfaEnrolment || mfaFactors.some((factor) => factor.status === "verified")) && (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <input
-                      aria-label="Six-digit authenticator code"
-                      className="field max-w-48"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      maxLength={6}
-                      value={mfaCode}
-                      onChange={(event) =>
-                        setMfaCode(event.target.value.replace(/\D/g, "").slice(0, 6))
-                      }
-                      placeholder="Six-digit code"
-                    />
-                    <button
-                      onClick={() => void verifyMfa()}
-                      disabled={busy === "mfa-verify" || mfaCode.length !== 6}
-                      className="btn-alert-solid min-h-11 text-sm"
-                    >
-                      {busy === "mfa-verify" ? (
-                        <Loader2 className="animate-spin" size={15} />
-                      ) : (
-                        <ShieldCheck size={15} />
-                      )}{" "}
-                      Verify and unlock
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
-        )}
-
-        {activeSection === "overview" && (
-          <section
-            aria-label="Commercial metrics"
-            className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6"
-          >
-            {financialAccess ? (
-              <Metric
-                icon={Banknote}
-                label="MRR"
-                value={money(dashboard?.mrr_pence)}
-                detail={`${money(dashboard?.arr_pence)} ARR`}
-              />
-            ) : (
-              <Metric
-                icon={Building2}
-                label="All tenants"
-                value={dashboard?.tenants_total}
-                detail="Support view"
-              />
-            )}
-            <Metric
-              icon={CreditCard}
-              label="Paid subscriptions"
-              value={dashboard?.subscriptions_active}
-              detail={`${dashboard?.trials_active ?? 0} trials`}
-            />
-            <Metric
-              icon={Building2}
-              label="Active tenants"
-              value={dashboard?.tenants_active}
-              detail={`${dashboard?.tenants_frozen ?? 0} frozen`}
-            />
-            <Metric
-              icon={MapPin}
-              label="Premises"
-              value={dashboard?.locations_active}
-              detail="Active UK sites"
-            />
-            <Metric
-              icon={Users}
-              label="Tenant users"
-              value={dashboard?.members_active}
-              detail="Active memberships"
-            />
-            <Metric
-              icon={Activity}
-              label="Evidence volume"
-              value={totalEvidence}
-              detail="Last 30 days"
-            />
-          </section>
-        )}
-
-        {activeSection === "sales" && owner && !onDedicatedTrainingHost() && (
-          <section className="surface p-5">
-            <div className="flex items-center gap-2">
-              <KeyRound size={20} />
-              <h2 className="font-display text-xl">Training access codes</h2>
-            </div>
-            {mfaLevel === "aal2" ? (
-              <TrainingCodePreparation />
-            ) : (
-              <p className="mt-3 text-sm text-muted-foreground">
-                Complete owner MFA step-up in Service health to prepare private access codes.
-              </p>
-            )}
-          </section>
-        )}
-
-        {activeSection === "sales" && canManageProspects && (
-          <section className="surface overflow-hidden">
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-5">
-              <div>
-                <div className="flex items-center gap-2">
-                  <MessageSquareText size={19} />
-                  <h2 className="font-display text-xl">Website enquiries</h2>
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Consent-backed requests submitted through the public website. Only SaaS operators
-                  can read this queue; status changes require an owner at AAL2.
-                </p>
-              </div>
-              <span className="rounded-full bg-secondary px-3 py-1.5 text-xs font-black uppercase tracking-wider">
-                {enquiries.filter((enquiry) => enquiry.status === "new").length} new
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-3 border-b border-border p-5">
-              <label htmlFor="enquiry-view" className="text-sm font-semibold">
-                Request type
-              </label>
-              <select
-                id="enquiry-view"
-                className="field min-h-11 w-full sm:w-auto"
-                value={enquiryView}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  if (value === "all" || value === "practice" || value === "demo") {
-                    setEnquiryView(value);
-                  }
-                }}
-              >
-                <option value="all">All website enquiries</option>
-                <option value="practice">Private guided practice requests</option>
-                <option value="demo">Private interactive demo requests</option>
-              </select>
-              <p className="w-full text-xs text-muted-foreground">
-                Review training requests before providing access privately. Enquiry status changes
-                do not issue, approve or revoke credentials.
-              </p>
-            </div>
-            {visibleEnquiries.length ? (
-              <div className="grid gap-3 p-5 lg:grid-cols-2">
-                {visibleEnquiries.map((enquiry) => (
-                  <article key={enquiry.id} className="rounded-xl border border-border p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <h3 className="font-semibold">
-                          {enquiry.first_name} {enquiry.last_name}
-                        </h3>
-                        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                          <a
-                            className="inline-flex items-center gap-1 hover:underline"
-                            href={`mailto:${enquiry.email}`}
-                          >
-                            <Mail size={12} /> {enquiry.email}
-                          </a>
-                          {enquiry.phone && (
-                            <a
-                              href={`tel:${enquiry.phone.replace(/\s/g, "")}`}
-                              className="hover:underline"
-                            >
-                              {enquiry.phone}
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                      <select
-                        aria-label={`Status for ${enquiry.first_name} ${enquiry.last_name}`}
-                        className="field h-9 w-auto min-w-32 py-1 text-xs capitalize"
-                        value={enquiry.status}
-                        disabled={!owner || busy === `enquiry-${enquiry.id}`}
-                        onChange={(event) =>
-                          void manageEnquiry(
-                            enquiry,
-                            event.target.value as ContactEnquiry["status"],
-                          )
-                        }
-                      >
-                        <option value="new">New</option>
-                        <option value="contacted">Contacted</option>
-                        <option value="closed">Closed</option>
-                        <option value="spam">Spam</option>
-                      </select>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                      <span className="rounded-full bg-secondary px-2 py-1">
-                        {classifyTrainingEnquiry(enquiry.enquiry_type, enquiry.message) ===
-                        "practice"
-                          ? "Guided practice request"
-                          : classifyTrainingEnquiry(enquiry.enquiry_type, enquiry.message) ===
-                              "demo"
-                            ? "Interactive demo request"
-                            : enquiry.enquiry_type.replaceAll("_", " ")}
-                      </span>
-                      {enquiry.business_name && (
-                        <span className="rounded-full bg-secondary px-2 py-1">
-                          {enquiry.business_name}
-                        </span>
-                      )}
-                      {enquiry.site_count && (
-                        <span className="rounded-full bg-secondary px-2 py-1">
-                          {enquiry.site_count} {enquiry.site_count === 1 ? "site" : "sites"}
-                        </span>
-                      )}
-                      <span className="rounded-full bg-secondary px-2 py-1">
-                        {new Date(enquiry.created_at).toLocaleString("en-GB")}
-                      </span>
-                    </div>
-                    <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-foreground/80">
-                      {enquiry.message ?? "No enquiry detail was recorded."}
-                    </p>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <p className="p-5 text-sm text-muted-foreground">
-                {enquiryView === "all"
-                  ? "No website enquiries yet."
-                  : "No matching access requests."}
-              </p>
-            )}
-          </section>
-        )}
-
-        {activeSection === "overview" && (
-          <div className="grid gap-5 xl:grid-cols-[1.25fr_0.75fr]">
-            <section className="surface p-5">
-              <div className="flex items-center gap-2">
-                <Gauge size={20} />
-                <h2 className="font-display text-xl">Product volume</h2>
-              </div>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <SmallMetric label="Active assets" value={dashboard?.assets_active} />
-                <SmallMetric label="QR scans · 30d" value={dashboard?.asset_scans_30d} />
-                <SmallMetric label="Asset records · 30d" value={dashboard?.asset_events_30d} />
-                <SmallMetric
-                  label="Compliance logs · 30d"
-                  value={(dashboard?.temperature_logs_30d ?? 0) + (dashboard?.checks_30d ?? 0)}
-                />
-              </div>
-            </section>
-            <section className="surface p-5">
-              <div className="flex items-center gap-2">
-                <LockKeyhole size={20} />
-                <h2 className="font-display text-xl">
-                  {financialAccess ? "Revenue risk" : "Support access"}
-                </h2>
-              </div>
-              {financialAccess ? (
-                <div className="mt-4 flex items-end justify-between">
-                  <div>
-                    <div className="text-2xl font-black">
-                      {money(dashboard?.past_due_mrr_pence)}
-                    </div>
-                    <div className="text-xs text-muted-foreground">Past-due monthly value</div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-2xl font-black">
-                      {dashboard?.subscriptions_past_due ?? 0}
-                    </div>
-                    <div className="text-xs text-muted-foreground">Past-due accounts</div>
-                  </div>
-                </div>
-              ) : (
-                <p className="mt-4 text-sm text-muted-foreground">
-                  Revenue and operator audit data are restricted to SaaS owners and auditors.
-                </p>
-              )}
-            </section>
-          </div>
-        )}
-
-        {activeSection === "credit_control" && (
-          <section className="surface overflow-hidden">
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-5 md:p-6">
-              <div>
-                <div className="flex items-center gap-2">
-                  <PhoneCall size={19} />
-                  <h2 className="font-display text-xl">Credit-control queue</h2>
-                </div>
-                <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-                  Missed payments create an automatic case and notify the tenant owner and Haccora
-                  operators. Existing access has a seven-day grace period; records are retained if
-                  access is later restricted.
-                </p>
-              </div>
-              <span className="rounded-full bg-warning/15 px-3 py-1.5 text-xs font-black uppercase tracking-wider text-warning-foreground">
-                {
-                  creditCases.filter(
-                    (creditCase) => !["resolved", "written_off"].includes(creditCase.status),
-                  ).length
-                }{" "}
-                pending
-              </span>
-            </div>
-            {creditCases.length ? (
-              <div className="grid gap-3 p-4 md:p-6 lg:grid-cols-2">
-                {creditCases.map((creditCase) => {
-                  const isBusy = busy === `credit-${creditCase.id}`;
-                  const closed = ["resolved", "written_off"].includes(creditCase.status);
-                  return (
-                    <article
-                      key={creditCase.id}
-                      className={`rounded-2xl border p-4 ${
-                        creditCase.status === "restricted"
-                          ? "border-destructive/35 bg-destructive/5"
-                          : closed
-                            ? "border-border bg-secondary/25"
-                            : "border-warning/35 bg-warning/5"
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <h3 className="font-semibold">{creditCase.organization_name}</h3>
-                          <div className="mt-1 text-xs capitalize text-muted-foreground">
-                            Subscription {creditCase.subscription_status.replaceAll("_", " ")}
-                          </div>
-                        </div>
-                        <span className="rounded-full bg-card px-2.5 py-1 text-[10px] font-black uppercase tracking-wider">
-                          {creditCase.status.replaceAll("_", " ")}
-                        </span>
-                      </div>
-                      <dl className="mt-4 grid gap-2 text-xs sm:grid-cols-2">
-                        <div>
-                          <dt className="text-muted-foreground">Payment failed</dt>
-                          <dd className="mt-0.5 font-semibold">
-                            {creditCase.payment_failed_at
-                              ? new Date(creditCase.payment_failed_at).toLocaleString("en-GB")
-                              : "Not recorded"}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-muted-foreground">Grace deadline</dt>
-                          <dd className="mt-0.5 font-semibold">
-                            {creditCase.grace_ends_at
-                              ? new Date(creditCase.grace_ends_at).toLocaleString("en-GB")
-                              : "Immediate restriction"}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-muted-foreground">Last automatic notice</dt>
-                          <dd className="mt-0.5 font-semibold capitalize">
-                            {creditCase.last_notified_stage?.replaceAll("_", " ") ?? "Queued"}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="text-muted-foreground">Next action</dt>
-                          <dd className="mt-0.5 font-semibold">
-                            {creditCase.next_action_at
-                              ? new Date(creditCase.next_action_at).toLocaleString("en-GB")
-                              : "None scheduled"}
-                          </dd>
-                        </div>
-                      </dl>
-                      {creditCase.internal_note && (
-                        <p className="mt-3 rounded-xl bg-card p-3 text-xs leading-5 text-foreground/80">
-                          {creditCase.internal_note}
-                        </p>
-                      )}
-                      {canManageCreditControl && !closed && (
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => void manageCreditCase(creditCase, "contacted")}
-                            className="rounded-lg border border-border bg-card px-3 py-2 text-xs font-bold"
-                          >
-                            Mark contacted
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => void manageCreditCase(creditCase, "promise_to_pay")}
-                            className="rounded-lg border border-border bg-card px-3 py-2 text-xs font-bold"
-                          >
-                            Promise to pay
-                          </button>
-                          {owner && (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => void manageCreditCase(creditCase, "written_off")}
-                              className="rounded-lg border border-destructive/30 px-3 py-2 text-xs font-bold text-destructive"
-                            >
-                              Write off case
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="p-8 text-center text-sm text-muted-foreground">
-                No missed-payment cases have been recorded.
-              </div>
-            )}
-          </section>
-        )}
-
-        {activeSection === "customers" && owner && (
-          <TenantSetupPanel
-            plans={plans}
-            requireMfa={requireMfa}
-            unlocked={mfaLevel === "aal2"}
-            onLaunched={load}
-          />
-        )}
-
-        {activeSection === "customers" && (
-          <section className="surface overflow-hidden">
-            <div className="border-b border-border p-5">
-              <h2 className="font-display text-xl">Tenants & subscriptions</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Freeze is immediate and fail-closed. Close is a retained soft closure, not
-                destructive deletion.
-              </p>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[980px] text-left text-xs">
-                <thead className="bg-secondary/60 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                  <tr>
-                    <th className="px-5 py-3">Tenant</th>
-                    <th className="px-3 py-3">Lifecycle</th>
-                    <th className="px-3 py-3">Subscription</th>
-                    <th className="px-3 py-3">MRR</th>
-                    <th className="px-3 py-3">Volume</th>
-                    <th className="px-3 py-3">Limits</th>
-                    <th className="px-5 py-3">Governed actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {customers.length ? (
-                    customers.map((customer) => (
-                      <CustomerRow
-                        key={customer.organization_id}
-                        customer={customer}
-                        plans={plans}
-                        owner={owner}
-                        financialAccess={financialAccess}
-                        busy={busy === customer.organization_id}
-                        onAction={manageTenant}
-                      />
-                    ))
-                  ) : (
-                    <tr>
-                      <td
-                        colSpan={7}
-                        className="px-5 py-10 text-center text-sm text-muted-foreground"
-                      >
-                        No customer workspaces are available in this view.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )}
-
-        {activeSection === "administration" && canAuditPlatform && (
-          <div className="grid gap-6 xl:grid-cols-[1fr_0.8fr]">
-            <section className="surface p-5">
-              <div className="flex items-center gap-2">
-                <ShieldCheck size={19} />
-                <h2 className="font-display text-xl">SaaS staff</h2>
-              </div>
-              <div className="mt-4 space-y-2">
-                {operators.map((operator) => (
-                  <div
-                    key={operator.user_id}
-                    className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-3 text-sm"
+                  <span
+                    className={`rounded-full px-3 py-1.5 text-xs font-black uppercase tracking-wider ${
+                      launchConfigurationReady
+                        ? "bg-success/10 text-success"
+                        : "bg-warning/15 text-warning-foreground"
+                    }`}
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="font-semibold">{operator.display_name}</div>
-                      <div className="truncate text-xs text-muted-foreground">
-                        {operator.email} · {operator.role.replace("platform_", "")}
-                      </div>
+                    {launchConfigurationReady ? "Configured for evidence" : "Action required"}
+                  </span>
+                </div>
+
+                {readinessError && (
+                  <div className="m-5 rounded-xl bg-warning/15 p-4 text-sm text-warning-foreground">
+                    {readinessError}
+                  </div>
+                )}
+
+                <div className="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-4 md:p-6">
+                  <ReadinessMetric
+                    label="Scheduled operations"
+                    value={
+                      readiness
+                        ? `${readiness.operations.jobs.filter((job) => !job.overdue).length}/4`
+                        : "—"
+                    }
+                    detail={
+                      deadLetterCount === null
+                        ? "Queue evidence unavailable"
+                        : `${deadLetterCount} dead letters`
+                    }
+                    ready={readiness?.operations.status === "healthy" && deadLetterCount === 0}
+                  />
+                  <ReadinessMetric
+                    label="Server configuration"
+                    value={
+                      readiness
+                        ? `${readiness.configuration.configuredCount}/${readiness.configuration.totalCount}`
+                        : "—"
+                    }
+                    detail="Shape-valid · verification required"
+                    ready={readiness?.status === "configured"}
+                  />
+                  <ReadinessMetric
+                    label="Public and legal"
+                    value={`${publicReadyCount}/${publicSignals.length}`}
+                    detail="Identity, approval and service channels"
+                    ready={publicReadyCount === publicSignals.length}
+                  />
+                  <ReadinessMetric
+                    label="Operator assurance"
+                    value={mfaLevel.toUpperCase()}
+                    detail="AAL2 required for governed changes"
+                    ready={mfaLevel === "aal2"}
+                  />
+                </div>
+
+                <div className="grid border-t border-border xl:grid-cols-3">
+                  <div className="p-5 md:p-6 xl:border-r xl:border-border">
+                    <h3 className="text-sm font-black">Scheduler and queue evidence</h3>
+                    <div className="mt-3 space-y-2">
+                      {readiness?.operations.jobs.map((job) => (
+                        <SignalRow
+                          key={job.jobName}
+                          label={job.jobName.replaceAll("-", " ")}
+                          ready={!job.overdue}
+                          detail={
+                            job.ageMinutes === null
+                              ? "No successful run"
+                              : `${job.ageMinutes} min ago · limit ${job.maximumAgeMinutes}`
+                          }
+                        />
+                      ))}
+                      {!readiness && <EmptySignal />}
                     </div>
-                    <span className="rounded-full bg-secondary px-2 py-1 text-xs font-bold capitalize">
-                      {operator.status}
+                  </div>
+                  <div className="border-t border-border p-5 md:p-6 xl:border-r xl:border-t-0">
+                    <h3 className="text-sm font-black">Production configuration</h3>
+                    <div className="mt-3 space-y-2">
+                      {readiness?.configuration.items.map((item) => (
+                        <SignalRow
+                          key={item.key}
+                          label={item.label}
+                          ready={item.configured}
+                          detail={
+                            item.configured
+                              ? "Shape-valid · test evidence due"
+                              : "Invalid or missing"
+                          }
+                        />
+                      ))}
+                      {!readiness && <EmptySignal />}
+                    </div>
+                  </div>
+                  <div className="border-t border-border p-5 md:p-6 xl:border-t-0">
+                    <h3 className="text-sm font-black">Public launch controls</h3>
+                    <div className="mt-3 space-y-2">
+                      {publicSignals.map((signal) => (
+                        <SignalRow
+                          key={signal.label}
+                          label={signal.label}
+                          ready={signal.ready}
+                          detail={signal.ready ? "Configured" : "Required before publication"}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t border-border p-5 md:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="text-sm font-black">Live backend schema</h3>
+                    <span className="text-xs font-semibold">
+                      {readiness?.schema
+                        ? `${readiness.schema.availableCount}/${readiness.schema.totalCount} available`
+                        : "Not verified"}
                     </span>
-                    {owner && operator.user_id !== user.id && (
-                      <button
-                        disabled={busy === operator.user_id}
-                        onClick={() =>
-                          void manageOperator(
-                            operator,
-                            operator.status === "active" ? "suspended" : "active",
-                          )
-                        }
-                        className="rounded-lg border border-border px-3 py-2 text-xs font-bold"
-                      >
-                        {operator.status === "active" ? "Suspend" : "Activate"}
-                      </button>
+                  </div>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    These checks confirm the deployed Data API shape without reading customer
+                    records. Function signatures, database policies, permissions and end-to-end
+                    workflows still require separate catalogue and operational verification.
+                  </p>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                    {readiness?.schema?.items.map((item) => (
+                      <SignalRow
+                        key={item.key}
+                        label={item.key.replaceAll("-", " ")}
+                        ready={item.available}
+                        detail={item.available ? "Schema accessible" : "Missing or inaccessible"}
+                      />
+                    ))}
+                    {!readiness?.schema && <EmptySignal />}
+                  </div>
+                </div>
+
+                <div className="border-t border-border p-5 md:p-6">
+                  <h3 className="text-sm font-black">Private training and demo</h3>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    The same-project simulation shares the guided practice gate. An enabled gate
+                    does not verify a specific access code, the public entry or hosted workflows.
+                  </p>
+                  <div className="mt-3 grid gap-2 md:grid-cols-2">
+                    <SignalRow
+                      label="Training database gate"
+                      ready={readiness?.training?.gate === "enabled"}
+                      detail={
+                        readiness?.training?.gate === "enabled"
+                          ? "Enabled · authentication verification required"
+                          : readiness?.training?.gate === "disabled"
+                            ? "Disabled or not configured"
+                            : "Status unavailable"
+                      }
+                    />
+                    <SignalRow
+                      label="Hosted training acceptance"
+                      ready={false}
+                      detail="Check the protected release acceptance evidence before issuing access"
+                    />
+                  </div>
+                </div>
+
+                <div className="border-t border-border p-5 md:p-6">
+                  <h3 className="text-sm font-black">Payment providers</h3>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Stripe subscriptions remain separate from Adyen platform onboarding and
+                    settlement. A test connection is not approval to collect live funds.
+                  </p>
+                  <div className="mt-3 grid gap-2 md:grid-cols-2">
+                    <SignalRow
+                      label="Stripe subscription configuration"
+                      ready={
+                        readiness?.configuration.items.some(
+                          (item) => item.key === "billing" && item.configured,
+                        ) === true
+                      }
+                      detail="Provider lifecycle acceptance required"
+                    />
+                    <SignalRow
+                      label="Adyen test balance platform"
+                      ready={readiness?.adyen?.status === "test_connected"}
+                      detail={
+                        readiness?.adyen?.status === "test_connected"
+                          ? "Test API connection verified"
+                          : "Not configured or unavailable"
+                      }
+                    />
+                  </div>
+                </div>
+
+                {owner && mfaLevel !== "aal2" && (
+                  <div className="border-t border-border bg-secondary/35 p-5 md:p-6">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div>
+                        <div className="flex items-center gap-2 font-black">
+                          <KeyRound size={17} /> Secure SaaS-owner actions
+                        </div>
+                        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+                          Tenant lifecycle, subscription and SaaS staff changes fail closed until
+                          this session reaches AAL2 with a TOTP authenticator.
+                        </p>
+                      </div>
+                      {mfaFactors.every((factor) => factor.status !== "verified") &&
+                        !mfaEnrolment && (
+                          <button
+                            onClick={() => void startMfa()}
+                            disabled={busy === "mfa-enrol"}
+                            className="btn-secondary min-h-11 text-sm"
+                          >
+                            {busy === "mfa-enrol" ? (
+                              <Loader2 className="animate-spin" size={15} />
+                            ) : (
+                              <KeyRound size={15} />
+                            )}{" "}
+                            Enrol authenticator
+                          </button>
+                        )}
+                    </div>
+                    {mfaEnrolment && (
+                      <div className="mt-4 grid gap-4 rounded-xl border border-border bg-card p-4 sm:grid-cols-[150px_1fr]">
+                        <img
+                          src={mfaEnrolment.qr}
+                          alt="Authenticator enrolment QR code"
+                          className="h-36 w-36 rounded-lg bg-white p-2"
+                        />
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold">Scan with your authenticator app</div>
+                          <p className="mt-1 break-all text-xs text-muted-foreground">
+                            Manual key: {mfaEnrolment.secret}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                    {(mfaEnrolment ||
+                      mfaFactors.some((factor) => factor.status === "verified")) && (
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <input
+                          aria-label="Six-digit authenticator code"
+                          className="field max-w-48"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          maxLength={6}
+                          value={mfaCode}
+                          onChange={(event) =>
+                            setMfaCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+                          }
+                          placeholder="Six-digit code"
+                        />
+                        <button
+                          onClick={() => void verifyMfa()}
+                          disabled={busy === "mfa-verify" || mfaCode.length !== 6}
+                          className="btn-alert-solid min-h-11 text-sm"
+                        >
+                          {busy === "mfa-verify" ? (
+                            <Loader2 className="animate-spin" size={15} />
+                          ) : (
+                            <ShieldCheck size={15} />
+                          )}{" "}
+                          Verify and unlock
+                        </button>
+                      </div>
                     )}
                   </div>
-                ))}
-              </div>
-              {owner && (
-                <form
-                  onSubmit={inviteOperator}
-                  className="mt-4 grid gap-2 md:grid-cols-[1fr_1fr_11rem_auto]"
-                >
-                  <input
-                    required
-                    className="field"
-                    minLength={2}
-                    value={operatorName}
-                    onChange={(event) => setOperatorName(event.target.value)}
-                    placeholder="Full name"
+                )}
+              </section>
+            )}
+            {activeSection === "overview" && (
+              <section
+                aria-label="Commercial metrics"
+                className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6"
+              >
+                {financialAccess ? (
+                  <Metric
+                    icon={Banknote}
+                    label="MRR"
+                    value={money(dashboard?.mrr_pence)}
+                    detail={`${money(dashboard?.arr_pence)} ARR`}
                   />
-                  <input
-                    required
-                    className="field"
-                    type="email"
-                    value={operatorEmail}
-                    onChange={(event) => setOperatorEmail(event.target.value)}
-                    placeholder="staff@haccora.co.uk"
+                ) : (
+                  <Metric
+                    icon={Building2}
+                    label="All tenants"
+                    value={dashboard?.tenants_total}
+                    detail="Support view"
                   />
-                  <select
-                    className="field"
-                    value={operatorRole}
-                    onChange={(event) => setOperatorRole(event.target.value as Operator["role"])}
-                  >
-                    <option value="platform_support">Support</option>
-                    <option value="platform_auditor">Auditor</option>
-                    <option value="platform_owner">Owner</option>
-                  </select>
-                  <button
-                    disabled={busy === "operator-create"}
-                    className="btn-secondary min-h-11 text-sm"
-                  >
-                    <UserPlus size={14} /> Invite
-                  </button>
-                </form>
-              )}
-            </section>
-            <section className="surface p-5">
-              <div className="flex items-center gap-2">
-                <Database size={19} />
-                <h2 className="font-display text-xl">Recent platform audit</h2>
-              </div>
-              <div className="mt-4 space-y-2">
-                {auditEvents.map((event) => (
-                  <div
-                    key={event.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2 text-xs"
-                  >
-                    <span className="font-semibold capitalize">
-                      {event.event_type.replaceAll("_", " ")}
-                    </span>
-                    <span className="text-muted-foreground">
-                      {new Date(event.occurred_at).toLocaleString("en-GB")}
-                    </span>
+                )}
+                <Metric
+                  icon={CreditCard}
+                  label="Paid subscriptions"
+                  value={dashboard?.subscriptions_active}
+                  detail={`${dashboard?.trials_active ?? 0} trials`}
+                />
+                <Metric
+                  icon={Building2}
+                  label="Active tenants"
+                  value={dashboard?.tenants_active}
+                  detail={`${dashboard?.tenants_frozen ?? 0} frozen`}
+                />
+                <Metric
+                  icon={MapPin}
+                  label="Premises"
+                  value={dashboard?.locations_active}
+                  detail="Active UK sites"
+                />
+                <Metric
+                  icon={Users}
+                  label="Tenant users"
+                  value={dashboard?.members_active}
+                  detail="Active memberships"
+                />
+                <Metric
+                  icon={Activity}
+                  label="Evidence volume"
+                  value={totalEvidence}
+                  detail="Last 30 days"
+                />
+              </section>
+            )}
+            {activeSection === "sales" && owner && !onDedicatedTrainingHost() && (
+              <section className="surface p-5">
+                <div className="flex items-center gap-2">
+                  <KeyRound size={20} />
+                  <h2 className="font-display text-xl">Training access codes</h2>
+                </div>
+                {mfaLevel === "aal2" ? (
+                  <TrainingCodePreparation />
+                ) : (
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    Complete owner MFA step-up in Service health to prepare private access codes.
+                  </p>
+                )}
+              </section>
+            )}
+            {activeSection === "sales" && canManageProspects && (
+              <section className="surface overflow-hidden">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-5">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <MessageSquareText size={19} />
+                      <h2 className="font-display text-xl">Website enquiries</h2>
+                    </div>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Consent-backed requests submitted through the public website. Only SaaS
+                      operators can read this queue; status changes require an owner at AAL2.
+                    </p>
                   </div>
-                ))}
+                  <span className="rounded-full bg-secondary px-3 py-1.5 text-xs font-black uppercase tracking-wider">
+                    {enquiries.filter((enquiry) => enquiry.status === "new").length} new
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 border-b border-border p-5">
+                  <label htmlFor="enquiry-view" className="text-sm font-semibold">
+                    Request type
+                  </label>
+                  <select
+                    id="enquiry-view"
+                    className="field min-h-11 w-full sm:w-auto"
+                    value={enquiryView}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      if (value === "all" || value === "practice" || value === "demo") {
+                        setEnquiryView(value);
+                      }
+                    }}
+                  >
+                    <option value="all">All website enquiries</option>
+                    <option value="practice">Private guided practice requests</option>
+                    <option value="demo">Private interactive demo requests</option>
+                  </select>
+                  <p className="w-full text-xs text-muted-foreground">
+                    Review training requests before providing access privately. Enquiry status
+                    changes do not issue, approve or revoke credentials.
+                  </p>
+                </div>
+                {visibleEnquiries.length ? (
+                  <div className="grid gap-3 p-5 lg:grid-cols-2">
+                    {visibleEnquiries.map((enquiry) => (
+                      <article key={enquiry.id} className="rounded-xl border border-border p-4">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <h3 className="font-semibold">
+                              {enquiry.first_name} {enquiry.last_name}
+                            </h3>
+                            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                              <a
+                                className="inline-flex items-center gap-1 hover:underline"
+                                href={`mailto:${enquiry.email}`}
+                              >
+                                <Mail size={12} /> {enquiry.email}
+                              </a>
+                              {enquiry.phone && (
+                                <a
+                                  href={`tel:${enquiry.phone.replace(/\s/g, "")}`}
+                                  className="hover:underline"
+                                >
+                                  {enquiry.phone}
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                          <select
+                            aria-label={`Status for ${enquiry.first_name} ${enquiry.last_name}`}
+                            className="field h-9 w-auto min-w-32 py-1 text-xs capitalize"
+                            value={enquiry.status}
+                            disabled={!owner || busy === `enquiry-${enquiry.id}`}
+                            onChange={(event) =>
+                              void manageEnquiry(
+                                enquiry,
+                                event.target.value as ContactEnquiry["status"],
+                              )
+                            }
+                          >
+                            <option value="new">New</option>
+                            <option value="contacted">Contacted</option>
+                            <option value="closed">Closed</option>
+                            <option value="spam">Spam</option>
+                          </select>
+                        </div>
+                        <div className="mt-3 flex flex-wrap gap-2 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                          <span className="rounded-full bg-secondary px-2 py-1">
+                            {classifyTrainingEnquiry(enquiry.enquiry_type, enquiry.message) ===
+                            "practice"
+                              ? "Guided practice request"
+                              : classifyTrainingEnquiry(enquiry.enquiry_type, enquiry.message) ===
+                                  "demo"
+                                ? "Interactive demo request"
+                                : enquiry.enquiry_type.replaceAll("_", " ")}
+                          </span>
+                          {enquiry.business_name && (
+                            <span className="rounded-full bg-secondary px-2 py-1">
+                              {enquiry.business_name}
+                            </span>
+                          )}
+                          {enquiry.site_count && (
+                            <span className="rounded-full bg-secondary px-2 py-1">
+                              {enquiry.site_count} {enquiry.site_count === 1 ? "site" : "sites"}
+                            </span>
+                          )}
+                          <span className="rounded-full bg-secondary px-2 py-1">
+                            {new Date(enquiry.created_at).toLocaleString("en-GB")}
+                          </span>
+                        </div>
+                        <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-foreground/80">
+                          {enquiry.message ?? "No enquiry detail was recorded."}
+                        </p>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="p-5 text-sm text-muted-foreground">
+                    {enquiryView === "all"
+                      ? "No website enquiries yet."
+                      : "No matching access requests."}
+                  </p>
+                )}
+              </section>
+            )}
+            {activeSection === "overview" && (
+              <div className="grid gap-5 xl:grid-cols-[1.25fr_0.75fr]">
+                <section className="surface p-5">
+                  <div className="flex items-center gap-2">
+                    <Gauge size={20} />
+                    <h2 className="font-display text-xl">Product volume</h2>
+                  </div>
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <SmallMetric label="Active assets" value={dashboard?.assets_active} />
+                    <SmallMetric label="QR scans · 30d" value={dashboard?.asset_scans_30d} />
+                    <SmallMetric label="Asset records · 30d" value={dashboard?.asset_events_30d} />
+                    <SmallMetric
+                      label="Compliance logs · 30d"
+                      value={(dashboard?.temperature_logs_30d ?? 0) + (dashboard?.checks_30d ?? 0)}
+                    />
+                  </div>
+                </section>
+                <section className="surface p-5">
+                  <div className="flex items-center gap-2">
+                    <LockKeyhole size={20} />
+                    <h2 className="font-display text-xl">
+                      {financialAccess ? "Revenue risk" : "Support access"}
+                    </h2>
+                  </div>
+                  {financialAccess ? (
+                    <div className="mt-4 flex items-end justify-between">
+                      <div>
+                        <div className="text-2xl font-black">
+                          {money(dashboard?.past_due_mrr_pence)}
+                        </div>
+                        <div className="text-xs text-muted-foreground">Past-due monthly value</div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-2xl font-black">
+                          {dashboard?.subscriptions_past_due ?? 0}
+                        </div>
+                        <div className="text-xs text-muted-foreground">Past-due accounts</div>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mt-4 text-sm text-muted-foreground">
+                      Revenue and operator audit data are restricted to SaaS owners and auditors.
+                    </p>
+                  )}
+                </section>
               </div>
-            </section>
-          </div>
+            )}
+            {activeSection === "credit_control" && (
+              <section className="surface overflow-hidden">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-5 md:p-6">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <PhoneCall size={19} />
+                      <h2 className="font-display text-xl">Credit-control queue</h2>
+                    </div>
+                    <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+                      Missed payments create an automatic case and notify the tenant owner and
+                      Haccora operators. Existing access has a seven-day grace period; records are
+                      retained if access is later restricted.
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-warning/15 px-3 py-1.5 text-xs font-black uppercase tracking-wider text-warning-foreground">
+                    {
+                      creditCases.filter(
+                        (creditCase) => !["resolved", "written_off"].includes(creditCase.status),
+                      ).length
+                    }{" "}
+                    pending
+                  </span>
+                </div>
+                {creditCases.length ? (
+                  <div className="grid gap-3 p-4 md:p-6 lg:grid-cols-2">
+                    {creditCases.map((creditCase) => {
+                      const isBusy = busy === `credit-${creditCase.id}`;
+                      const closed = ["resolved", "written_off"].includes(creditCase.status);
+                      return (
+                        <article
+                          key={creditCase.id}
+                          className={`rounded-2xl border p-4 ${
+                            creditCase.status === "restricted"
+                              ? "border-destructive/35 bg-destructive/5"
+                              : closed
+                                ? "border-border bg-secondary/25"
+                                : "border-warning/35 bg-warning/5"
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <h3 className="font-semibold">{creditCase.organization_name}</h3>
+                              <div className="mt-1 text-xs capitalize text-muted-foreground">
+                                Subscription {creditCase.subscription_status.replaceAll("_", " ")}
+                              </div>
+                            </div>
+                            <span className="rounded-full bg-card px-2.5 py-1 text-[10px] font-black uppercase tracking-wider">
+                              {creditCase.status.replaceAll("_", " ")}
+                            </span>
+                          </div>
+                          <dl className="mt-4 grid gap-2 text-xs sm:grid-cols-2">
+                            <div>
+                              <dt className="text-muted-foreground">Payment failed</dt>
+                              <dd className="mt-0.5 font-semibold">
+                                {creditCase.payment_failed_at
+                                  ? new Date(creditCase.payment_failed_at).toLocaleString("en-GB")
+                                  : "Not recorded"}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="text-muted-foreground">Grace deadline</dt>
+                              <dd className="mt-0.5 font-semibold">
+                                {creditCase.grace_ends_at
+                                  ? new Date(creditCase.grace_ends_at).toLocaleString("en-GB")
+                                  : "Immediate restriction"}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="text-muted-foreground">Last automatic notice</dt>
+                              <dd className="mt-0.5 font-semibold capitalize">
+                                {creditCase.last_notified_stage?.replaceAll("_", " ") ?? "Queued"}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="text-muted-foreground">Next action</dt>
+                              <dd className="mt-0.5 font-semibold">
+                                {creditCase.next_action_at
+                                  ? new Date(creditCase.next_action_at).toLocaleString("en-GB")
+                                  : "None scheduled"}
+                              </dd>
+                            </div>
+                          </dl>
+                          {creditCase.internal_note && (
+                            <p className="mt-3 rounded-xl bg-card p-3 text-xs leading-5 text-foreground/80">
+                              {creditCase.internal_note}
+                            </p>
+                          )}
+                          {canManageCreditControl && !closed && (
+                            <div className="mt-4 flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void manageCreditCase(creditCase, "contacted")}
+                                className="rounded-lg border border-border bg-card px-3 py-2 text-xs font-bold"
+                              >
+                                Mark contacted
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void manageCreditCase(creditCase, "promise_to_pay")}
+                                className="rounded-lg border border-border bg-card px-3 py-2 text-xs font-bold"
+                              >
+                                Promise to pay
+                              </button>
+                              {owner && (
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void manageCreditCase(creditCase, "written_off")}
+                                  className="rounded-lg border border-destructive/30 px-3 py-2 text-xs font-bold text-destructive"
+                                >
+                                  Write off case
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="p-8 text-center text-sm text-muted-foreground">
+                    No missed-payment cases have been recorded.
+                  </div>
+                )}
+              </section>
+            )}
+            {activeSection === "customers" && owner && (
+              <TenantSetupPanel
+                plans={plans}
+                requireMfa={requireMfa}
+                unlocked={mfaLevel === "aal2"}
+                onLaunched={load}
+              />
+            )}
+            {activeSection === "customers" && (
+              <section className="surface overflow-hidden">
+                <div className="border-b border-border p-5">
+                  <h2 className="font-display text-xl">Tenants & subscriptions</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Freeze is immediate and fail-closed. Close is a retained soft closure, not
+                    destructive deletion.
+                  </p>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[980px] text-left text-xs">
+                    <thead className="bg-secondary/60 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                      <tr>
+                        <th className="px-5 py-3">Tenant</th>
+                        <th className="px-3 py-3">Lifecycle</th>
+                        <th className="px-3 py-3">Subscription</th>
+                        <th className="px-3 py-3">MRR</th>
+                        <th className="px-3 py-3">Volume</th>
+                        <th className="px-3 py-3">Limits</th>
+                        <th className="px-5 py-3">Governed actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {customers.length ? (
+                        customers.map((customer) => (
+                          <CustomerRow
+                            key={customer.organization_id}
+                            customer={customer}
+                            plans={plans}
+                            owner={owner}
+                            financialAccess={financialAccess}
+                            busy={busy === customer.organization_id}
+                            onAction={manageTenant}
+                          />
+                        ))
+                      ) : (
+                        <tr>
+                          <td
+                            colSpan={7}
+                            className="px-5 py-10 text-center text-sm text-muted-foreground"
+                          >
+                            No customer workspaces are available in this view.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+            {activeSection === "administration" && canAuditPlatform && (
+              <div className="grid gap-6 xl:grid-cols-[1fr_0.8fr]">
+                <section className="surface p-5">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck size={19} />
+                    <h2 className="font-display text-xl">SaaS staff</h2>
+                  </div>
+                  <div className="mt-4 space-y-2">
+                    {operators.map((operator) => (
+                      <div
+                        key={operator.user_id}
+                        className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-3 text-sm"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="font-semibold">{operator.display_name}</div>
+                          <div className="truncate text-xs text-muted-foreground">
+                            {operator.email} · {operator.role.replace("platform_", "")}
+                          </div>
+                        </div>
+                        <span className="rounded-full bg-secondary px-2 py-1 text-xs font-bold capitalize">
+                          {operator.status}
+                        </span>
+                        {owner && operator.user_id !== user.id && (
+                          <button
+                            disabled={busy === operator.user_id}
+                            onClick={() =>
+                              void manageOperator(
+                                operator,
+                                operator.status === "active" ? "suspended" : "active",
+                              )
+                            }
+                            className="rounded-lg border border-border px-3 py-2 text-xs font-bold"
+                          >
+                            {operator.status === "active" ? "Suspend" : "Activate"}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  {owner && (
+                    <form
+                      onSubmit={inviteOperator}
+                      className="mt-4 grid gap-2 md:grid-cols-[1fr_1fr_11rem_auto]"
+                    >
+                      <input
+                        required
+                        className="field"
+                        minLength={2}
+                        value={operatorName}
+                        onChange={(event) => setOperatorName(event.target.value)}
+                        placeholder="Full name"
+                      />
+                      <input
+                        required
+                        className="field"
+                        type="email"
+                        value={operatorEmail}
+                        onChange={(event) => setOperatorEmail(event.target.value)}
+                        placeholder="staff@haccora.co.uk"
+                      />
+                      <select
+                        className="field"
+                        value={operatorRole}
+                        onChange={(event) =>
+                          setOperatorRole(event.target.value as Operator["role"])
+                        }
+                      >
+                        <option value="platform_support">Support</option>
+                        <option value="platform_auditor">Auditor</option>
+                        <option value="platform_owner">Owner</option>
+                      </select>
+                      <button
+                        disabled={busy === "operator-create"}
+                        className="btn-secondary min-h-11 text-sm"
+                      >
+                        <UserPlus size={14} /> Invite
+                      </button>
+                    </form>
+                  )}
+                </section>
+                <section className="surface p-5">
+                  <div className="flex items-center gap-2">
+                    <Database size={19} />
+                    <h2 className="font-display text-xl">Recent platform audit</h2>
+                  </div>
+                  <div className="mt-4 space-y-2">
+                    {auditEvents.map((event) => (
+                      <div
+                        key={event.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2 text-xs"
+                      >
+                        <span className="font-semibold capitalize">
+                          {event.event_type.replaceAll("_", " ")}
+                        </span>
+                        <span className="text-muted-foreground">
+                          {new Date(event.occurred_at).toLocaleString("en-GB")}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              </div>
+            )}
+          </>
         )}
       </main>
     </div>

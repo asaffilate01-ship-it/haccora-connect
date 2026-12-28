@@ -1,3 +1,4 @@
+import { evidenceScopes } from "@/lib/inspector-access";
 import { useCallback } from "react";
 import { Pressable, Text } from "react-native";
 import { ComplianceCard, CompliancePage, complianceStyles } from "@/components/compliance-list";
@@ -9,9 +10,25 @@ import { useFocusedEvidence } from "@/lib/use-focused-evidence";
 type Evidence = { label: string; count: number; attention?: boolean };
 
 export default function InspectionReadiness() {
-  const { session, workspaceReady, organizationId, locationId, locationName, role, serviceStatus } =
-    useSession();
-  if (!session || !workspaceReady || !organizationId || serviceStatus !== "active") {
+  const {
+    session,
+    inspectorScopes,
+    platformRole,
+    workspaceReady,
+    organizationId,
+    locationId,
+    locationName,
+    role,
+    serviceStatus,
+  } = useSession();
+  if (
+    !session ||
+    platformRole ||
+    !role ||
+    !workspaceReady ||
+    !organizationId ||
+    serviceStatus !== "active"
+  ) {
     return (
       <CompliancePage
         eyebrow="INSPECTION PREPARATION"
@@ -24,7 +41,8 @@ export default function InspectionReadiness() {
   }
   return (
     <EvidenceView
-      key={`${session.user.id}:${organizationId}:${locationId}:${role}`}
+      key={JSON.stringify([session.user.id, organizationId, locationId, role, inspectorScopes])}
+      grants={role === "inspector" ? inspectorScopes : null}
       organizationId={organizationId}
       locationId={locationId}
       locationName={locationName}
@@ -33,10 +51,12 @@ export default function InspectionReadiness() {
 }
 
 function EvidenceView({
+  grants,
   organizationId,
   locationId,
   locationName,
 }: {
+  grants: string[] | null;
   organizationId: string;
   locationId: string | null;
   locationName: string | null;
@@ -54,40 +74,77 @@ function EvidenceView({
           .eq("organization_id", organizationId);
         return locationId ? query.eq("location_id", locationId) : query;
       };
-      const results = await Promise.all([
-        scope("temperature_logs").gte("logged_at", since).lt("logged_at", today.end),
-        scope("checks")
-          .eq("status", "completed")
-          .gte("completed_at", since)
-          .lt("completed_at", today.end),
-        scope("training_records").not("verified_at", "is", null),
-        (() => {
-          const query = supabase
-            .from("recipes")
-            .select("id", { count: "exact", head: true })
-            .eq("organization_id", organizationId);
-          return locationId ? query.or(`location_id.eq.${locationId},location_id.is.null`) : query;
-        })(),
-        scope("corrective_actions").not("status", "in", '("verified","closed")'),
-      ]);
-      if (!isCurrent()) throw new Error("Inspection evidence request expired");
-      if (results.some((result) => result.error || result.count === null)) {
-        throw new Error("Inspection evidence is incomplete");
+      if (grants) {
+        const verify = await supabase.rpc("get_my_context");
+        const live = verify.data;
+        if (
+          !isCurrent() ||
+          verify.error ||
+          live?.role !== "inspector" ||
+          live.organization_id !== organizationId ||
+          live.location_id !== locationId ||
+          JSON.stringify(evidenceScopes(live.evidence_scopes)) !== JSON.stringify(grants)
+        )
+          throw Error("Inspector access changed");
       }
-      const [temperatures, checks, training, recipes, actions] = results;
-      return [
-        { label: "Temperature records (90 UK days)", count: temperatures.count ?? 0 },
-        { label: "Completed checks (90 UK days)", count: checks.count ?? 0 },
-        { label: "Verified training records", count: training.count ?? 0 },
-        { label: "Recipes and allergen records", count: recipes.count ?? 0 },
-        {
-          label: "Open corrective actions",
-          count: actions.count ?? 0,
-          attention: (actions.count ?? 0) > 0,
-        },
-      ];
+      const allowed = (key: string) => grants === null || grants.includes(key);
+      const tasks: Promise<Evidence>[] = [];
+      function add(
+        label: string,
+        query: PromiseLike<{ error: unknown; count: number | null }>,
+        attention = false,
+      ) {
+        tasks.push(
+          Promise.resolve(query).then((result) => {
+            if (result.error || result.count === null)
+              throw Error("Inspection evidence is incomplete");
+            if (!isCurrent() || !Number.isSafeInteger(result.count) || result.count < 0)
+              throw Error("Inspection evidence is incomplete");
+            return {
+              label,
+              count: result.count,
+              attention: attention ? result.count > 0 : undefined,
+            };
+          }),
+        );
+      }
+      if (allowed("temperature"))
+        add(
+          "Temperature records (90 UK days)",
+          scope("temperature_logs").gte("logged_at", since).lt("logged_at", today.end),
+        );
+      if (allowed("cleaning"))
+        add(
+          "Completed checks (90 UK days)",
+          scope("checks")
+            .eq("status", "completed")
+            .gte("completed_at", since)
+            .lt("completed_at", today.end),
+        );
+      if (allowed("training"))
+        add("Verified training records", scope("training_records").not("verified_at", "is", null));
+      if (allowed("allergens")) {
+        const query = supabase
+          .from("recipes")
+          .select("id", { count: "exact", head: true })
+          .eq("organization_id", organizationId);
+        add(
+          "Recipes and allergen records",
+          locationId ? query.or(`location_id.eq.${locationId},location_id.is.null`) : query,
+        );
+      }
+      if (!grants)
+        add(
+          "Open corrective actions",
+          scope("corrective_actions").not("status", "in", '("verified","closed")'),
+          true,
+        );
+      if (grants && allowed("equipment")) add("Equipment", scope("assets"));
+      if (grants && allowed("documents"))
+        add("Evidence documents", scope("documents").is("archived_at", null));
+      return Promise.all(tasks);
     },
-    [organizationId, locationId],
+    [organizationId, locationId, grants],
   );
   const { data: evidence, status, refresh } = useFocusedEvidence(load);
   const loading = status === "loading";
@@ -105,6 +162,12 @@ function EvidenceView({
       loading={loading}
       footer="Record counts reflect your access and do not establish compliance or predict a hygiene rating."
     >
+      {status === "ready" && evidence.length === 0 && (
+        <ComplianceCard
+          title="No summary available"
+          detail="Your access does not include these registers. Confirm your inspection scope with the business owner."
+        />
+      )}
       {error ? (
         <ComplianceCard
           title="Evidence unavailable"

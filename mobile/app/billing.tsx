@@ -1,7 +1,7 @@
 import * as Linking from "expo-linking";
 import { Redirect } from "expo-router";
 import { CreditCard, ExternalLink, Mail } from "lucide-react-native";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { useSession } from "@/lib/session";
 import { colours } from "@/lib/theme";
@@ -12,12 +12,15 @@ const webAppUrl = (process.env.EXPO_PUBLIC_WEB_APP_URL || "https://app.haccora.c
 );
 
 export default function Billing() {
-  const { role, organizationName, loading } = useSession();
+  const { role, organizationName, loading, session, workspaceReady, platformRole } = useSession();
   if (loading) return null;
+  if (!session) return <Redirect href="/login" />;
+  if (platformRole) return <Redirect href="/platform-access" />;
+  if (!workspaceReady) return <Redirect href="/onboarding" />;
   if (role !== "owner") return <Redirect href="/more" />;
 
   return (
-    <View style={styles.page}>
+    <ScrollView contentContainerStyle={styles.page}>
       <View style={styles.icon}>
         <CreditCard color={colours.brand} size={26} />
       </View>
@@ -30,7 +33,14 @@ export default function Billing() {
       </Text>
       <Pressable
         accessibilityRole="link"
-        onPress={() => Linking.openURL(`${webAppUrl}/app/billing`)}
+        onPress={() =>
+          Linking.openURL(`${webAppUrl}/app/billing`).catch(() =>
+            Alert.alert(
+              "Unable to open billing",
+              "Open haccora.co.uk/app/billing in your browser and confirm your company.",
+            ),
+          )
+        }
         style={styles.primary}
       >
         <ExternalLink color="#fff" size={17} />
@@ -39,7 +49,9 @@ export default function Billing() {
       <Pressable
         accessibilityRole="link"
         onPress={() =>
-          Linking.openURL("mailto:support@haccora.co.uk?subject=Haccora%20billing%20support")
+          Linking.openURL("mailto:support@haccora.co.uk?subject=Haccora%20billing%20support").catch(
+            () => Alert.alert("Mail unavailable", "Email support@haccora.co.uk for billing help."),
+          )
         }
         style={styles.secondary}
       >
@@ -50,14 +62,14 @@ export default function Billing() {
         Haccora retains your food-safety records if access is restricted. Payment recovery is
         confirmed by Stripe before access is restored automatically.
       </Text>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   page: {
     backgroundColor: colours.canvas,
-    flex: 1,
+    flexGrow: 1,
     gap: 13,
     justifyContent: "center",
     padding: 24,

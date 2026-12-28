@@ -1,3 +1,4 @@
+import { inspectorDestination } from "@/lib/inspector-access";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { AssetWorkspacePanel } from "@/components/asset-workspace-panel";
 import { useCallback, useEffect, useState } from "react";
@@ -72,6 +73,35 @@ type Schedule = {
 
 export default function AssetDetail() {
   const { assetId, scanId } = useLocalSearchParams<{ assetId: string; scanId?: string }>();
+  const {
+    session,
+    role,
+    organizationId,
+    locationId,
+    inspectorScopes,
+    platformRole,
+    serviceStatus,
+    loading,
+    workspaceReady,
+  } = useSession();
+  if (loading) return null;
+  if (!session) return <Redirect href="/login" />;
+  if (platformRole) return <Redirect href="/platform-access" />;
+  if (role === "inspector" && !inspectorDestination("/assets", inspectorScopes, locationId))
+    return <Redirect href="/inspection-readiness" />;
+  if (!workspaceReady || !organizationId || !locationId || !role)
+    return <Redirect href="/onboarding" />;
+  if (serviceStatus !== "active") return <Redirect href="/account-status" />;
+  return (
+    <SiteAssetDetail
+      key={JSON.stringify([session.user.id, role, organizationId, locationId, assetId, scanId])}
+      org={organizationId}
+      site={locationId}
+    />
+  );
+}
+function SiteAssetDetail({ org, site }: { org: string; site: string }) {
+  const { assetId, scanId } = useLocalSearchParams<{ assetId: string; scanId?: string }>();
   const { session, loading, role, actionPermissions, organizationId, locationId, serviceStatus } =
     useSession();
   const [asset, setAsset] = useState<Asset | null>(null);
@@ -96,6 +126,8 @@ export default function AssetDetail() {
       .select(
         "id,organization_id,location_id,asset_code,name,category,location,manufacturer,model,serial,last_service_at,next_service_at,notes,status,retired_at",
       )
+      .eq("organization_id", org)
+      .eq("location_id", site)
       .eq("qr_token", assetId)
       .maybeSingle();
     const next = result.data as Asset | null;
@@ -132,7 +164,7 @@ export default function AssetDetail() {
       setActiveScan((scanResult.data ?? null) as Scan | null);
     }
     setRefreshing(false);
-  }, [assetId, scanConsumed, scanId]);
+  }, [assetId, scanConsumed, scanId, org, site]);
   useEffect(() => {
     if (session) void load();
   }, [load, session]);

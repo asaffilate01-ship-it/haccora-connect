@@ -1,3 +1,4 @@
+import { evidenceScopes } from "./inspector-access";
 import { workspaceCacheKey, decodeWorkspaceCache } from "./workspace-cache";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Session } from "@supabase/supabase-js";
@@ -26,6 +27,7 @@ type SessionContextValue = {
   role: string | null;
   roleName: string | null;
   displayName: string | null;
+  inspectorScopes: string[];
   actionPermissions: string[];
   serviceStatus: "active" | "frozen" | "closed";
   platformRole: string | null;
@@ -44,6 +46,7 @@ const SessionContext = createContext<SessionContextValue>({
   role: null,
   roleName: null,
   displayName: null,
+  inspectorScopes: [],
   actionPermissions: [],
   serviceStatus: "active",
   platformRole: null,
@@ -68,6 +71,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const [role, setRole] = useState<string | null>(null);
   const [roleName, setRoleName] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState<string | null>(null);
+  const [inspectorScopes, setInspectorScopes] = useState<string[]>([]);
   const [actionPermissions, setActionPermissions] = useState<string[]>([]);
   const [serviceStatus, setServiceStatus] = useState<"active" | "frozen" | "closed">("active");
   const [platformRole, setPlatformRole] = useState<string | null>(null);
@@ -82,6 +86,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     setRole(null);
     setRoleName(null);
     setDisplayName(null);
+    setInspectorScopes([]);
     setActionPermissions([]);
     setServiceStatus("active");
     setPlatformRole(null);
@@ -132,6 +137,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
           serviceStatus?: "active" | "frozen" | "closed";
           platformRole?: string | null;
         } = decoded ?? {};
+        setInspectorScopes([]);
         setWorkspaceError(decoded === null);
         setOrganizationId(context.organizationId ?? null);
         setOrganizationName(context.organizationName ?? null);
@@ -192,6 +198,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
       setRole(nextRole);
       setRoleName(nextRoleName);
       setDisplayName(nextDisplayName);
+      setInspectorScopes(nextRole === "inspector" ? evidenceScopes(context.evidence_scopes) : []);
       setActionPermissions(nextActionPermissions);
       setServiceStatus(nextServiceStatus);
       setPlatformRole(nextPlatformRole);
@@ -346,6 +353,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
         role,
         roleName,
         displayName,
+        inspectorScopes,
         actionPermissions,
         serviceStatus,
         platformRole,

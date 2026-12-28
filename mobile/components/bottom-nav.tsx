@@ -1,3 +1,4 @@
+import { inspectorDestination } from "@/lib/inspector-access";
 import { router, usePathname } from "expo-router";
 import {
   Bell,
@@ -38,16 +39,36 @@ const inspectorItems: NavItem[] = [
 export function BottomNav() {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
-  const { role, loading, workspaceReady } = useSession();
+  const {
+    role,
+    inspectorScopes,
+    locationId,
+    loading,
+    workspaceReady,
+    platformRole,
+    serviceStatus,
+    session,
+  } = useSession();
   if (loading || !workspaceReady) return null;
+  if (!session || platformRole || serviceStatus !== "active") return null;
   if (
-    ["/", "/practice", "/login", "/onboarding", "/platform-access", "/account-status"].includes(
-      pathname,
-    )
+    [
+      "/",
+      "/practice",
+      "/login",
+      "/onboarding",
+      "/forgot-password",
+      "/reset-password",
+      "/platform-access",
+      "/account-status",
+    ].includes(pathname)
   ) {
     return null;
   }
-  const items = role === "inspector" ? inspectorItems : operationsItems;
+  const roleItems = role === "inspector" ? inspectorItems : operationsItems;
+  const items = roleItems.filter(
+    (item) => role !== "inspector" || inspectorDestination(item.path, inspectorScopes, locationId),
+  );
   return (
     <View
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 7) }]}
@@ -57,6 +78,7 @@ export function BottomNav() {
         const active =
           pathname === item.path ||
           (item.path === "/more" &&
+            !items.some((entry) => entry.path === pathname) &&
             [
               "/stock",
               "/orders",
@@ -75,6 +97,13 @@ export function BottomNav() {
               "/ppds",
               "/allergens",
               "/staff-compliance",
+              "/fitness-to-work",
+              "/inductions",
+              "/sync",
+              "/actions",
+              "/incidents",
+              "/business-network",
+              "/inspection-readiness",
             ].includes(pathname)) ||
           (item.path === "/assets" && pathname.startsWith("/assets/"));
         const Icon = item.icon;
