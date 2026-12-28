@@ -167,6 +167,7 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
           );
         }
       }
+      const selectedPrice = data.priceId;
       const confirmScope = async () => {
         const scope = await requireBillingOwner(context);
         if (
@@ -175,7 +176,7 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
           scope.subscription.provider_subscription_id ||
           (scope.subscription.provider_customer_id &&
             scope.subscription.provider_customer_id !== customerId) ||
-          !approvedCheckoutPrice(scope.subscription, data.priceId)
+          !approvedCheckoutPrice(scope.subscription, selectedPrice)
         )
           throw new BillingReviewRequired(
             "Your billing account changed. Refresh and review the current plan.",
