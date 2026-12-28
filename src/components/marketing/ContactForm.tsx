@@ -11,10 +11,12 @@ export function ContactCard({
   initialFranchiseSites,
   initialAccess,
   initialInterest,
+  selectedPlan,
 }: {
   initialFranchiseSites?: number;
   initialAccess?: TrainingAccessRequest;
   initialInterest?: string;
+  selectedPlan?: string;
 } = {}) {
   const { t, lang } = useI18n();
   const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
@@ -22,7 +24,10 @@ export function ContactCard({
   const interest =
     !initialAccess && !initialFranchiseSites ? enquiryDetails(initialInterest) : null;
   const trial = !!interest && initialInterest === "trial";
-  const messagePrefix = trainingRequestPrefix(initialAccess) + (interest?.prefix ?? "");
+  const messagePrefix =
+    trainingRequestPrefix(initialAccess) +
+    (interest?.prefix ?? "") +
+    (selectedPlan ? `Selected plan: ${selectedPlan}\n` : "");
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -74,6 +79,11 @@ export function ContactCard({
             : "Request interactive demo access"
           : (t("contact.title") ?? "Get More Information")}
       </h3>
+      {selectedPlan && (
+        <p className="my-3 text-sm">
+          Selected plan <strong>{selectedPlan}</strong>
+        </p>
+      )}
       {interest && (
         <p className="mt-3 text-sm text-black/75 text-center">
           Enquiring about: <strong>{interest.label}</strong>. This topic is included with your

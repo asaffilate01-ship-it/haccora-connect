@@ -713,9 +713,11 @@ function PromoHome() {
                     <Link
                       to={plan.code === "franchise" ? "/pricing" : "/contact"}
                       search={
-                        plan.code === "franchise" || plan.code === "enterprise"
+                        plan.code === "franchise"
                           ? {}
-                          : { interest: "trial" }
+                          : plan.code === "enterprise"
+                            ? { plan: plan.code }
+                            : { interest: "trial", plan: plan.code }
                       }
                       className={`inline-flex w-full items-center justify-center rounded-full py-3 text-sm font-black uppercase tracking-wider transition ${
                         plan.featured

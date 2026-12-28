@@ -20,7 +20,7 @@ create table public.vendor_order_updates (
 alter table public.vendor_order_access enable row level security;
 alter table public.vendor_order_updates enable row level security;
 revoke all on public.vendor_order_access,public.vendor_order_updates from public,anon,authenticated;
-
+--> statement-breakpoint
 create function public.vendor_orders(p_actor uuid,p_order uuid default null,p_event text default null,p_detail text default '',p_buyer boolean default false)
 returns jsonb language plpgsql security definer set search_path=public,pg_temp as $$
 declare result jsonb; item jsonb; prior text;

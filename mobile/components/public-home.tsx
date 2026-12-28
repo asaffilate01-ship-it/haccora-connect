@@ -375,7 +375,12 @@ export function PublicHome() {
                   title={
                     selected.checkout ? "Request two-month trial" : "Discuss your requirements"
                   }
-                  go={() => open(selected.checkout ? "/contact?interest=trial" : "/contact")}
+                  go={() =>
+                    open(
+                      (selected.checkout ? "/contact?interest=trial&plan=" : "/contact?plan=") +
+                        selected.code,
+                    )
+                  }
                 />
                 <Row label="Full pricing and franchise calculator" path="/pricing" />
               </View>
