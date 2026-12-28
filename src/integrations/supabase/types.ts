@@ -7815,6 +7815,10 @@ export type Database = {
         Args: { p_org: string; p_actor: string; p_enable?: boolean }
         Returns: boolean
       }
+      wa_release: {
+        Args: { p_org: string; p_site: string; p_actor: string; p_order: string; p_action: string; p_phone?: string; p_preview?: string }
+        Returns: Json
+      }
       supplier_evidence: {
         Args: { p_org: string; p_site: string; p_actor: string; p_order: string; p_kind?: string; p_reference?: string; p_pence?: number }
         Returns: Json
