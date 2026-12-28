@@ -1,3 +1,4 @@
+import { SupplierWhatsApp } from "@/components/SupplierWhatsApp";
 import { SupplierRecord } from "@/components/SupplierRecord";
 import { ItemisedDraft } from "@/components/ItemisedDraft";
 import { GovernedReviewCard } from "@/components/GovernedReviewCard";
@@ -510,6 +511,14 @@ function SitePurchasing({
                     </button>
                   )}
                 </div>
+                {canApprove && ["draft", "sent"].includes(order.status) && (
+                  <SupplierWhatsApp
+                    org={organizationId}
+                    site={locationId}
+                    actor={userId}
+                    order={order.id}
+                  />
+                )}
                 {canApprove && ["sent", "partial", "received"].includes(order.status) && (
                   <SupplierRecord
                     org={organizationId}

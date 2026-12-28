@@ -1,7 +1,13 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Link } from "@tanstack/react-router";
 import { roles, actions, steps, perform, initialShift, type Role } from "@/lib/shift-practice";
+const subscribe = () => () => {};
 export function ShiftPractice() {
+  const ready = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
   const [role, pick] = useState<Role>("Staff"),
     [shift, set] = useState(initialShift);
   const done = steps(shift),
@@ -46,6 +52,7 @@ export function ShiftPractice() {
           <div className="flex flex-wrap gap-2">
             {roles.map((r) => (
               <button
+                disabled={!ready}
                 key={r}
                 aria-pressed={role === r}
                 onClick={() => pick(r)}
@@ -68,6 +75,7 @@ export function ShiftPractice() {
           {next ? (
             next.roles.some((r) => r === role) ? (
               <button
+                disabled={!ready}
                 className="btn-red min-h-12"
                 onClick={() => set((v) => perform(v, role, index))}
               >
@@ -84,6 +92,7 @@ export function ShiftPractice() {
             </Link>
           )}
           <button
+            disabled={!ready}
             className="min-h-12 self-start underline"
             onClick={() => {
               pick("Staff");

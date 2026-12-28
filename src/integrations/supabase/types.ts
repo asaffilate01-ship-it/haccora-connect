@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.15"
   }
   public: {
     Tables: {
@@ -27,6 +27,7 @@ export type Database = {
           organization_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -89,6 +90,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -153,6 +155,7 @@ export type Database = {
           scopes: string[]
           secret_hash: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string
@@ -209,6 +212,7 @@ export type Database = {
           organization_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           asset_id: string
@@ -304,6 +308,7 @@ export type Database = {
           schedule_id: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           asset_id: string
           corrective_action?: string | null
@@ -416,6 +421,7 @@ export type Database = {
           scanner_user_id: string
           source: string
         }
+        ComputedFields: never
         Insert: {
           accuracy_metres?: number | null
           asset_id: string
@@ -504,6 +510,7 @@ export type Database = {
           updated_at: string
           warranty_expires_at: string | null
         }
+        ComputedFields: never
         Insert: {
           asset_code: string
           category?: string | null
@@ -591,6 +598,7 @@ export type Database = {
           previous_hash: string | null
           record_hash: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -659,6 +667,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           audit_type?: string
           created_at?: string
@@ -729,6 +738,7 @@ export type Database = {
           status: string
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -777,7 +787,7 @@ export type Database = {
           livemode: boolean
           occurred_at: string
           organization_id: string | null
-          payload: Json
+          payload: NonNullable<Json>
           payload_sha256: string
           processed_at: string | null
           processing_error: string | null
@@ -785,6 +795,7 @@ export type Database = {
           provider: string
           provider_event_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_type: string
@@ -792,7 +803,7 @@ export type Database = {
           livemode?: boolean
           occurred_at: string
           organization_id?: string | null
-          payload: Json
+          payload: NonNullable<Json>
           payload_sha256: string
           processed_at?: string | null
           processing_error?: string | null
@@ -807,7 +818,7 @@ export type Database = {
           livemode?: boolean
           occurred_at?: string
           organization_id?: string | null
-          payload?: Json
+          payload?: NonNullable<Json>
           payload_sha256?: string
           processed_at?: string | null
           processing_error?: string | null
@@ -846,6 +857,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deviation_c?: number | null
@@ -924,6 +936,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -994,6 +1007,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           ghs_pictograms?: string[] | null
@@ -1070,6 +1084,7 @@ export type Database = {
           task_area_snapshot: string
           task_id: string | null
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string
           completed_by: string
@@ -1150,6 +1165,7 @@ export type Database = {
           organization_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           area: string
@@ -1224,6 +1240,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           channel?: string | null
           closed_at?: string | null
@@ -1288,7 +1305,7 @@ export type Database = {
       }
       compliance_content_versions: {
         Row: {
-          body: Json
+          body: NonNullable<Json>
           content_key: string
           created_at: string
           id: string
@@ -1302,8 +1319,9 @@ export type Database = {
           title: string
           version: string
         }
+        ComputedFields: never
         Insert: {
-          body?: Json
+          body?: NonNullable<Json>
           content_key: string
           created_at?: string
           id?: string
@@ -1318,7 +1336,7 @@ export type Database = {
           version: string
         }
         Update: {
-          body?: Json
+          body?: NonNullable<Json>
           content_key?: string
           created_at?: string
           id?: string
@@ -1353,6 +1371,7 @@ export type Database = {
           updated_at: string
           user_agent: string | null
         }
+        ComputedFields: never
         Insert: {
           business_name?: string | null
           consent_at: string
@@ -1400,8 +1419,9 @@ export type Database = {
           note: string | null
           occurred_at: string
           organization_id: string
-          payload: Json
+          payload: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           action_id: string
           actor_id?: string | null
@@ -1410,7 +1430,7 @@ export type Database = {
           note?: string | null
           occurred_at?: string
           organization_id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
         }
         Update: {
           action_id?: string
@@ -1420,7 +1440,7 @@ export type Database = {
           note?: string | null
           occurred_at?: string
           organization_id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -1450,7 +1470,7 @@ export type Database = {
           description: string
           due_at: string | null
           escalated_at: string | null
-          evidence: Json
+          evidence: NonNullable<Json>
           id: string
           immediate_action: string | null
           location_id: string | null
@@ -1466,6 +1486,7 @@ export type Database = {
           verified_at: string | null
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           category?: string
           closed_at?: string | null
@@ -1476,7 +1497,7 @@ export type Database = {
           description: string
           due_at?: string | null
           escalated_at?: string | null
-          evidence?: Json
+          evidence?: NonNullable<Json>
           id?: string
           immediate_action?: string | null
           location_id?: string | null
@@ -1502,7 +1523,7 @@ export type Database = {
           description?: string
           due_at?: string | null
           escalated_at?: string | null
-          evidence?: Json
+          evidence?: NonNullable<Json>
           id?: string
           immediate_action?: string | null
           location_id?: string | null
@@ -1544,29 +1565,30 @@ export type Database = {
       }
       daily_diary_entries: {
         Row: {
-          closing_checks: Json
+          closing_checks: NonNullable<Json>
           corrective_actions: string
           created_at: string
           created_by: string
           diary_date: string
           id: string
           location_id: string
-          opening_checks: Json
+          opening_checks: NonNullable<Json>
           organization_id: string
           problems: string
           signed_off_at: string | null
           signed_off_by: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          closing_checks?: Json
+          closing_checks?: NonNullable<Json>
           corrective_actions?: string
           created_at?: string
           created_by?: string
           diary_date?: string
           id?: string
           location_id: string
-          opening_checks?: Json
+          opening_checks?: NonNullable<Json>
           organization_id: string
           problems?: string
           signed_off_at?: string | null
@@ -1574,14 +1596,14 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          closing_checks?: Json
+          closing_checks?: NonNullable<Json>
           corrective_actions?: string
           created_at?: string
           created_by?: string
           diary_date?: string
           id?: string
           location_id?: string
-          opening_checks?: Json
+          opening_checks?: NonNullable<Json>
           organization_id?: string
           problems?: string
           signed_off_at?: string | null
@@ -1616,6 +1638,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           enabled?: boolean
@@ -1668,6 +1691,7 @@ export type Database = {
           user_agent_hash: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           assurance_level?: string
           device_label: string
@@ -1706,6 +1730,385 @@ export type Database = {
           },
         ]
       }
+      dishbee_runtime_connections: {
+        Row: {
+          actor_user_id: string
+          created_at: string
+          dishbee_tenant_id: string
+          id: string
+          last_error: string | null
+          last_event_at: string | null
+          metadata: NonNullable<Json>
+          organization_id: string
+          status: string
+          token_hash: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_user_id: string
+          created_at?: string
+          dishbee_tenant_id: string
+          id?: string
+          last_error?: string | null
+          last_event_at?: string | null
+          metadata?: NonNullable<Json>
+          organization_id: string
+          status?: string
+          token_hash: string
+          updated_at?: string
+        }
+        Update: {
+          actor_user_id?: string
+          created_at?: string
+          dishbee_tenant_id?: string
+          id?: string
+          last_error?: string | null
+          last_event_at?: string | null
+          metadata?: NonNullable<Json>
+          organization_id?: string
+          status?: string
+          token_hash?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dishbee_runtime_connections_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dishbee_runtime_entity_maps: {
+        Row: {
+          connection_id: string
+          dishbee_entity_id: string
+          dishbee_entity_type: string
+          haccora_entity_id: string
+          haccora_entity_type: string
+          metadata: NonNullable<Json>
+          organization_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          connection_id: string
+          dishbee_entity_id: string
+          dishbee_entity_type: string
+          haccora_entity_id: string
+          haccora_entity_type: string
+          metadata?: NonNullable<Json>
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          connection_id?: string
+          dishbee_entity_id?: string
+          dishbee_entity_type?: string
+          haccora_entity_id?: string
+          haccora_entity_type?: string
+          metadata?: NonNullable<Json>
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dishbee_runtime_entity_maps_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "dishbee_runtime_connections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dishbee_runtime_entity_maps_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dishbee_runtime_events: {
+        Row: {
+          connection_id: string
+          error: string | null
+          event_key: string
+          event_type: string
+          haccora_location_id: string | null
+          id: string
+          organization_id: string
+          payload: NonNullable<Json>
+          processed_at: string | null
+          received_at: string
+          status: string
+          subject_id: string
+          subject_type: string
+          target_id: string | null
+          target_table: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          connection_id: string
+          error?: string | null
+          event_key: string
+          event_type: string
+          haccora_location_id?: string | null
+          id?: string
+          organization_id: string
+          payload?: NonNullable<Json>
+          processed_at?: string | null
+          received_at?: string
+          status?: string
+          subject_id: string
+          subject_type: string
+          target_id?: string | null
+          target_table?: string | null
+        }
+        Update: {
+          connection_id?: string
+          error?: string | null
+          event_key?: string
+          event_type?: string
+          haccora_location_id?: string | null
+          id?: string
+          organization_id?: string
+          payload?: NonNullable<Json>
+          processed_at?: string | null
+          received_at?: string
+          status?: string
+          subject_id?: string
+          subject_type?: string
+          target_id?: string | null
+          target_table?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dishbee_runtime_events_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "dishbee_runtime_connections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dishbee_runtime_events_haccora_location_id_fkey"
+            columns: ["haccora_location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dishbee_runtime_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dishbee_runtime_locations: {
+        Row: {
+          active: boolean
+          connection_id: string
+          created_at: string
+          dishbee_location_id: string
+          haccora_location_id: string
+          organization_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          connection_id: string
+          created_at?: string
+          dishbee_location_id: string
+          haccora_location_id: string
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          connection_id?: string
+          created_at?: string
+          dishbee_location_id?: string
+          haccora_location_id?: string
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dishbee_runtime_locations_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "dishbee_runtime_connections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dishbee_runtime_locations_haccora_location_id_fkey"
+            columns: ["haccora_location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dishbee_runtime_locations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      dishbee_trace_batch_links: {
+        Row: {
+          attribution: string
+          batch_id: string
+          evidence_note: string
+          id: string
+          location_id: string
+          order_line_id: string
+          organization_id: string
+          reviewed_at: string
+          reviewed_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          attribution?: string
+          batch_id: string
+          evidence_note: string
+          id?: string
+          location_id: string
+          order_line_id: string
+          organization_id: string
+          reviewed_at?: string
+          reviewed_by: string
+        }
+        Update: {
+          attribution?: string
+          batch_id?: string
+          evidence_note?: string
+          id?: string
+          location_id?: string
+          order_line_id?: string
+          organization_id?: string
+          reviewed_at?: string
+          reviewed_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dishbee_trace_batch_links_batch_id_organization_id_locatio_fkey"
+            columns: ["batch_id", "organization_id", "location_id"]
+            isOneToOne: false
+            referencedRelation: "traceability_batches"
+            referencedColumns: ["id", "organization_id", "location_id"]
+          },
+          {
+            foreignKeyName: "dishbee_trace_batch_links_order_line_id_organization_id_lo_fkey"
+            columns: ["order_line_id", "organization_id", "location_id"]
+            isOneToOne: false
+            referencedRelation: "dishbee_trace_order_lines"
+            referencedColumns: ["id", "organization_id", "location_id"]
+          },
+        ]
+      }
+      dishbee_trace_order_lines: {
+        Row: {
+          id: string
+          item_name: string
+          location_id: string
+          menu_item_id: string | null
+          order_id: string
+          organization_id: string
+          quantity: number
+          source_line_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          item_name: string
+          location_id: string
+          menu_item_id?: string | null
+          order_id: string
+          organization_id: string
+          quantity: number
+          source_line_id: string
+        }
+        Update: {
+          id?: string
+          item_name?: string
+          location_id?: string
+          menu_item_id?: string | null
+          order_id?: string
+          organization_id?: string
+          quantity?: number
+          source_line_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dishbee_trace_order_lines_order_id_organization_id_locatio_fkey"
+            columns: ["order_id", "organization_id", "location_id"]
+            isOneToOne: false
+            referencedRelation: "dishbee_trace_orders"
+            referencedColumns: ["id", "organization_id", "location_id"]
+          },
+        ]
+      }
+      dishbee_trace_orders: {
+        Row: {
+          connection_id: string
+          event_hash: string
+          event_key: string
+          id: string
+          location_id: string
+          occurred_at: string
+          order_reference: string
+          organization_id: string
+          received_at: string
+          source_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          connection_id: string
+          event_hash: string
+          event_key: string
+          id?: string
+          location_id: string
+          occurred_at: string
+          order_reference: string
+          organization_id: string
+          received_at?: string
+          source_status?: string
+        }
+        Update: {
+          connection_id?: string
+          event_hash?: string
+          event_key?: string
+          id?: string
+          location_id?: string
+          occurred_at?: string
+          order_reference?: string
+          organization_id?: string
+          received_at?: string
+          source_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dishbee_trace_orders_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "dishbee_runtime_connections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dishbee_trace_orders_organization_id_location_id_fkey"
+            columns: ["organization_id", "location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
       documents: {
         Row: {
           archived_at: string | null
@@ -1728,6 +2131,7 @@ export type Database = {
           user_id: string
           version: string | null
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           category: string
@@ -1807,6 +2211,7 @@ export type Database = {
           project_label: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -1867,7 +2272,7 @@ export type Database = {
           sha256: string
           source_event_id: string
           source_media_id: string
-          source_metadata: Json
+          source_metadata: NonNullable<Json>
           source_original_sha256: string | null
           source_project_id: string
           source_user_id: string | null
@@ -1880,6 +2285,7 @@ export type Database = {
           voice_storage_path: string | null
           voice_transcript: string | null
         }
+        ComputedFields: never
         Insert: {
           captured_at: string
           connection_id: string
@@ -1898,7 +2304,7 @@ export type Database = {
           sha256: string
           source_event_id: string
           source_media_id: string
-          source_metadata?: Json
+          source_metadata?: NonNullable<Json>
           source_original_sha256?: string | null
           source_project_id: string
           source_user_id?: string | null
@@ -1929,7 +2335,7 @@ export type Database = {
           sha256?: string
           source_event_id?: string
           source_media_id?: string
-          source_metadata?: Json
+          source_metadata?: NonNullable<Json>
           source_original_sha256?: string | null
           source_project_id?: string
           source_user_id?: string | null
@@ -1989,6 +2395,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           connection_id?: string | null
@@ -2054,6 +2461,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           batch?: string | null
           created_at?: string
@@ -2126,6 +2534,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           completed_at?: string | null
@@ -2174,11 +2583,12 @@ export type Database = {
           next_attempt_at: string
           organization_id: string
           provider_reference: string | null
-          result: Json
+          result: NonNullable<Json>
           status: string
           storage_path: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           completed_at?: string | null
@@ -2190,7 +2600,7 @@ export type Database = {
           next_attempt_at?: string
           organization_id: string
           provider_reference?: string | null
-          result?: Json
+          result?: NonNullable<Json>
           status?: string
           storage_path: string
           updated_at?: string
@@ -2206,7 +2616,7 @@ export type Database = {
           next_attempt_at?: string
           organization_id?: string
           provider_reference?: string | null
-          result?: Json
+          result?: NonNullable<Json>
           status?: string
           storage_path?: string
           updated_at?: string
@@ -2224,6 +2634,196 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      food_hygiene_qualifications: {
+        Row: {
+          certificate_reference: string
+          completed_on: string
+          document_id: string
+          id: string
+          membership_id: string
+          organization_id: string
+          provider: string
+          provider_expires_on: string | null
+          qualification_level: number
+          qualification_title: string
+          renewal_due_on: string
+          revocation_reason: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+          source_sha256: string
+          subject_user_id: string
+          verified_at: string
+          verified_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          certificate_reference: string
+          completed_on: string
+          document_id: string
+          id?: string
+          membership_id: string
+          organization_id: string
+          provider: string
+          provider_expires_on?: string | null
+          qualification_level: number
+          qualification_title: string
+          renewal_due_on: string
+          revocation_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          source_sha256: string
+          subject_user_id: string
+          verified_at?: string
+          verified_by: string
+        }
+        Update: {
+          certificate_reference?: string
+          completed_on?: string
+          document_id?: string
+          id?: string
+          membership_id?: string
+          organization_id?: string
+          provider?: string
+          provider_expires_on?: string | null
+          qualification_level?: number
+          qualification_title?: string
+          renewal_due_on?: string
+          revocation_reason?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          source_sha256?: string
+          subject_user_id?: string
+          verified_at?: string
+          verified_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "food_hygiene_qualifications_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "food_hygiene_qualifications_membership_id_fkey"
+            columns: ["membership_id"]
+            isOneToOne: false
+            referencedRelation: "organization_memberships"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "food_hygiene_qualifications_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      franchise_invites: {
+        Row: {
+          cancelled_at: string | null
+          code_hash: string
+          consumed_at: string | null
+          created_at: string
+          created_by: string
+          expires_at: string
+          headquarters_id: string
+          id: string
+          management_mode: string
+        }
+        ComputedFields: never
+        Insert: {
+          cancelled_at?: string | null
+          code_hash: string
+          consumed_at?: string | null
+          created_at?: string
+          created_by: string
+          expires_at: string
+          headquarters_id: string
+          id?: string
+          management_mode: string
+        }
+        Update: {
+          cancelled_at?: string | null
+          code_hash?: string
+          consumed_at?: string | null
+          created_at?: string
+          created_by?: string
+          expires_at?: string
+          headquarters_id?: string
+          id?: string
+          management_mode?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "franchise_invites_headquarters_id_fkey"
+            columns: ["headquarters_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      franchise_links: {
+        Row: {
+          accepted_at: string
+          accepted_by: string
+          franchisee_id: string
+          headquarters_id: string
+          id: string
+          invitation_id: string
+          management_mode: string
+          revoked_at: string | null
+          revoked_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string
+          accepted_by: string
+          franchisee_id: string
+          headquarters_id: string
+          id?: string
+          invitation_id: string
+          management_mode: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+        }
+        Update: {
+          accepted_at?: string
+          accepted_by?: string
+          franchisee_id?: string
+          headquarters_id?: string
+          id?: string
+          invitation_id?: string
+          management_mode?: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "franchise_links_franchisee_id_fkey"
+            columns: ["franchisee_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "franchise_links_headquarters_id_fkey"
+            columns: ["headquarters_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "franchise_links_invitation_id_fkey"
+            columns: ["invitation_id"]
+            isOneToOne: true
+            referencedRelation: "franchise_invites"
             referencedColumns: ["id"]
           },
         ]
@@ -2265,6 +2865,7 @@ export type Database = {
           updated_at: string
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           address_line_1?: string | null
           address_line_2?: string | null
@@ -2353,6 +2954,7 @@ export type Database = {
           status: string
           updated_count: number
         }
+        ComputedFields: never
         Insert: {
           business_type_id?: number | null
           error_message?: string | null
@@ -2409,7 +3011,9 @@ export type Database = {
           updated_at: string
           use_by: string | null
           user_id: string
+          stock_receipt_identity: string | null
         }
+        ComputedFields: "stock_receipt_identity"
         Insert: {
           allergen_label_ok?: boolean | null
           batch_lot?: string | null
@@ -2513,11 +3117,12 @@ export type Database = {
           photo_path: string | null
           product: string | null
           status: string
-          steps: Json
+          steps: NonNullable<Json>
           target_max: number | null
           target_min: number | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           captured_at?: string | null
           ccp_unit?: string | null
@@ -2540,7 +3145,7 @@ export type Database = {
           photo_path?: string | null
           product?: string | null
           status?: string
-          steps?: Json
+          steps?: NonNullable<Json>
           target_max?: number | null
           target_min?: number | null
           title: string
@@ -2567,7 +3172,7 @@ export type Database = {
           photo_path?: string | null
           product?: string | null
           status?: string
-          steps?: Json
+          steps?: NonNullable<Json>
           target_max?: number | null
           target_min?: number | null
           title?: string
@@ -2614,6 +3219,7 @@ export type Database = {
           step: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           control: string
           corrective_action?: string | null
@@ -2683,23 +3289,24 @@ export type Database = {
           id: string
           location_id: string | null
           organization_id: string
-          plan: Json
+          plan: NonNullable<Json>
           status: string
           submitted_at: string | null
           submitted_by: string | null
           version: number
         }
+        ComputedFields: never
         Insert: {
           approval_statement?: string | null
           approved_at?: string | null
           approved_by?: string | null
-          content_hash?: string | null
+          content_hash?: never
           created_at?: string
           created_by?: string
           id?: string
           location_id?: string | null
           organization_id?: string
-          plan: Json
+          plan: NonNullable<Json>
           status?: string
           submitted_at?: string | null
           submitted_by?: string | null
@@ -2709,13 +3316,13 @@ export type Database = {
           approval_statement?: string | null
           approved_at?: string | null
           approved_by?: string | null
-          content_hash?: string | null
+          content_hash?: never
           created_at?: string
           created_by?: string
           id?: string
           location_id?: string | null
           organization_id?: string
-          plan?: Json
+          plan?: NonNullable<Json>
           status?: string
           submitted_at?: string | null
           submitted_by?: string | null
@@ -2767,6 +3374,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           clearance_note?: string | null
           cleared_at?: string | null
@@ -2844,7 +3452,7 @@ export type Database = {
           expires_at: string
           id: string
           organization_id: string
-          payload: Json
+          payload: NonNullable<Json>
           reason: string
           requested_by: string
           resource_id: string | null
@@ -2852,6 +3460,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -2862,7 +3471,7 @@ export type Database = {
           expires_at?: string
           id?: string
           organization_id: string
-          payload?: Json
+          payload?: NonNullable<Json>
           reason: string
           requested_by: string
           resource_id?: string | null
@@ -2880,7 +3489,7 @@ export type Database = {
           expires_at?: string
           id?: string
           organization_id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           reason?: string
           requested_by?: string
           resource_id?: string | null
@@ -2903,7 +3512,7 @@ export type Database = {
           closed_at: string | null
           created_at: string
           description: string | null
-          evidence: Json
+          evidence: NonNullable<Json>
           id: string
           idempotency_key: string | null
           kind: string
@@ -2916,11 +3525,12 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           closed_at?: string | null
           created_at?: string
           description?: string | null
-          evidence?: Json
+          evidence?: NonNullable<Json>
           id?: string
           idempotency_key?: string | null
           kind: string
@@ -2937,7 +3547,7 @@ export type Database = {
           closed_at?: string | null
           created_at?: string
           description?: string | null
-          evidence?: Json
+          evidence?: NonNullable<Json>
           id?: string
           idempotency_key?: string | null
           kind?: string
@@ -2974,6 +3584,85 @@ export type Database = {
           },
         ]
       }
+      ingredient_change_requests: {
+        Row: {
+          applied_snapshot: Json | null
+          evidence_reference: string
+          expected_version: string
+          id: string
+          ingredient_id: string
+          organization_id: string
+          previous_snapshot: Json | null
+          proposed_allergens: string[]
+          proposed_may_contain: string[]
+          proposed_statement: string
+          proposed_version: string
+          reason: string
+          requested_at: string
+          requested_by: string
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          applied_snapshot?: Json | null
+          evidence_reference: string
+          expected_version?: string
+          id?: string
+          ingredient_id: string
+          organization_id: string
+          previous_snapshot?: Json | null
+          proposed_allergens?: string[]
+          proposed_may_contain?: string[]
+          proposed_statement: string
+          proposed_version: string
+          reason: string
+          requested_at?: string
+          requested_by?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+        }
+        Update: {
+          applied_snapshot?: Json | null
+          evidence_reference?: string
+          expected_version?: string
+          id?: string
+          ingredient_id?: string
+          organization_id?: string
+          previous_snapshot?: Json | null
+          proposed_allergens?: string[]
+          proposed_may_contain?: string[]
+          proposed_statement?: string
+          proposed_version?: string
+          reason?: string
+          requested_at?: string
+          requested_by?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ingredient_change_requests_ingredient_fk"
+            columns: ["ingredient_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "ingredients"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "ingredient_change_requests_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ingredients: {
         Row: {
           allergens: string[]
@@ -2989,6 +3678,7 @@ export type Database = {
           supplier_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           allergens?: string[]
           created_at?: string
@@ -3069,6 +3759,7 @@ export type Database = {
           valid_from: string
           valid_until: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           evidence_scopes?: string[]
@@ -3121,6 +3812,7 @@ export type Database = {
           revoked_at: string | null
           token_hash: string
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           access_valid_until: string
@@ -3174,6 +3866,7 @@ export type Database = {
           product_name: string
           use_by: string | null
         }
+        ComputedFields: never
         Insert: {
           allergens?: string[]
           created_at?: string
@@ -3233,8 +3926,9 @@ export type Database = {
           reason: string
           released_at: string | null
           released_by: string | null
-          scope: Json
+          scope: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           created_at?: string
@@ -3245,7 +3939,7 @@ export type Database = {
           reason: string
           released_at?: string | null
           released_by?: string | null
-          scope?: Json
+          scope?: NonNullable<Json>
         }
         Update: {
           active?: boolean
@@ -3257,7 +3951,7 @@ export type Database = {
           reason?: string
           released_at?: string | null
           released_by?: string | null
-          scope?: Json
+          scope?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -3271,7 +3965,7 @@ export type Database = {
       }
       locations: {
         Row: {
-          address: Json
+          address: NonNullable<Json>
           business_state: string | null
           created_at: string
           id: string
@@ -3281,8 +3975,9 @@ export type Database = {
           timezone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          address?: Json
+          address?: NonNullable<Json>
           business_state?: string | null
           created_at?: string
           id?: string
@@ -3293,7 +3988,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          address?: Json
+          address?: NonNullable<Json>
           business_state?: string | null
           created_at?: string
           id?: string
@@ -3323,13 +4018,14 @@ export type Database = {
           last_error: string | null
           next_attempt_at: string
           organization_id: string
-          payload: Json
+          payload: NonNullable<Json>
           processing_at: string | null
           recipient_id: string
           sent_at: string | null
           status: string
           template: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           channel: string
@@ -3339,7 +4035,7 @@ export type Database = {
           last_error?: string | null
           next_attempt_at?: string
           organization_id: string
-          payload: Json
+          payload: NonNullable<Json>
           processing_at?: string | null
           recipient_id: string
           sent_at?: string | null
@@ -3355,7 +4051,7 @@ export type Database = {
           last_error?: string | null
           next_attempt_at?: string
           organization_id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           processing_at?: string | null
           recipient_id?: string
           sent_at?: string | null
@@ -3386,6 +4082,7 @@ export type Database = {
           user_id: string
           weekly_digest: boolean
         }
+        ComputedFields: never
         Insert: {
           critical_only?: boolean
           email_enabled?: boolean
@@ -3446,6 +4143,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           changed?: boolean | null
           created_at?: string
@@ -3502,6 +4200,253 @@ export type Database = {
           },
         ]
       }
+      omniqora_ai_runs: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          omniqora_run_id: string
+          organization_id: string
+          request_kind: string
+          requested_by: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          omniqora_run_id: string
+          organization_id: string
+          request_kind: string
+          requested_by: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          omniqora_run_id?: string
+          organization_id?: string
+          request_kind?: string
+          requested_by?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "omniqora_ai_runs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      omniqora_connections: {
+        Row: {
+          control_plane_url: string | null
+          country_code: string
+          created_at: string
+          encrypted_control_plane_key: string | null
+          entitlement_snapshot: NonNullable<Json>
+          intelligence_url: string | null
+          last_error: string | null
+          last_synced_at: string | null
+          mode: string
+          omniqora_tenant_id: string
+          organization_id: string
+          snapshot_generated_at: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          control_plane_url?: string | null
+          country_code: string
+          created_at?: string
+          encrypted_control_plane_key?: string | null
+          entitlement_snapshot?: NonNullable<Json>
+          intelligence_url?: string | null
+          last_error?: string | null
+          last_synced_at?: string | null
+          mode: string
+          omniqora_tenant_id: string
+          organization_id: string
+          snapshot_generated_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          control_plane_url?: string | null
+          country_code?: string
+          created_at?: string
+          encrypted_control_plane_key?: string | null
+          entitlement_snapshot?: NonNullable<Json>
+          intelligence_url?: string | null
+          last_error?: string | null
+          last_synced_at?: string | null
+          mode?: string
+          omniqora_tenant_id?: string
+          organization_id?: string
+          snapshot_generated_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "omniqora_connections_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      omniqora_entity_links: {
+        Row: {
+          entity_type: string
+          external_id: string
+          local_id: string | null
+          metadata: NonNullable<Json>
+          organization_id: string
+          source_product: string
+          source_revision: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          entity_type: string
+          external_id: string
+          local_id?: string | null
+          metadata?: NonNullable<Json>
+          organization_id: string
+          source_product: string
+          source_revision?: number
+          updated_at?: string
+        }
+        Update: {
+          entity_type?: string
+          external_id?: string
+          local_id?: string | null
+          metadata?: NonNullable<Json>
+          organization_id?: string
+          source_product?: string
+          source_revision?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "omniqora_entity_links_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      omniqora_location_links: {
+        Row: {
+          created_at: string
+          haccora_location_id: string
+          omniqora_location_id: string
+          omniqora_tenant_id: string
+          organization_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          haccora_location_id: string
+          omniqora_location_id: string
+          omniqora_tenant_id: string
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          haccora_location_id?: string
+          omniqora_location_id?: string
+          omniqora_tenant_id?: string
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "omniqora_location_links_haccora_location_id_fkey"
+            columns: ["haccora_location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "omniqora_location_links_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      omniqora_projection_inbox: {
+        Row: {
+          applied_at: string | null
+          created_at: string
+          entity_type: string
+          external_id: string
+          id: string
+          operation: string
+          organization_id: string
+          payload: NonNullable<Json>
+          reviewed_at: string | null
+          source_event_id: string
+          source_product: string
+          source_revision: number
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          applied_at?: string | null
+          created_at?: string
+          entity_type: string
+          external_id: string
+          id?: string
+          operation: string
+          organization_id: string
+          payload?: NonNullable<Json>
+          reviewed_at?: string | null
+          source_event_id: string
+          source_product: string
+          source_revision?: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          applied_at?: string | null
+          created_at?: string
+          entity_type?: string
+          external_id?: string
+          id?: string
+          operation?: string
+          organization_id?: string
+          payload?: NonNullable<Json>
+          reviewed_at?: string | null
+          source_event_id?: string
+          source_product?: string
+          source_revision?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "omniqora_projection_inbox_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organization_invitations: {
         Row: {
           accepted_at: string | null
@@ -3517,6 +4462,7 @@ export type Database = {
           role_profile_id: string | null
           token_hash: string
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           created_at?: string
@@ -3583,6 +4529,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           created_at?: string
@@ -3652,6 +4599,7 @@ export type Database = {
           organization_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           action_permissions?: string[]
           active?: boolean
@@ -3704,6 +4652,7 @@ export type Database = {
           timezone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           access_approval_type?: string | null
           access_approved_at?: string | null
@@ -3763,6 +4712,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action_taken?: string | null
           contractor?: string | null
@@ -3828,21 +4778,22 @@ export type Database = {
           actor_id: string
           event_type: string
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           occurred_at: string
         }
+        ComputedFields: never
         Insert: {
           actor_id: string
           event_type: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           occurred_at?: string
         }
         Update: {
           actor_id?: string
           event_type?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           occurred_at?: string
         }
         Relationships: []
@@ -3864,6 +4815,7 @@ export type Database = {
           subscription_status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           access_restricted_at?: string | null
           created_at?: string
@@ -3916,6 +4868,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -3950,6 +4903,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           code: string
@@ -3996,6 +4950,7 @@ export type Database = {
           slug: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           address_line: string
           business_name: string
@@ -4058,9 +5013,10 @@ export type Database = {
           organization_id: string
           product_name: string
           recipe_id: string | null
-          source_snapshot: Json
+          source_snapshot: NonNullable<Json>
           version: number
         }
+        ComputedFields: never
         Insert: {
           allergens?: string[]
           generated_at?: string
@@ -4071,7 +5027,7 @@ export type Database = {
           organization_id: string
           product_name: string
           recipe_id?: string | null
-          source_snapshot: Json
+          source_snapshot: NonNullable<Json>
           version?: number
         }
         Update: {
@@ -4084,7 +5040,7 @@ export type Database = {
           organization_id?: string
           product_name?: string
           recipe_id?: string | null
-          source_snapshot?: Json
+          source_snapshot?: NonNullable<Json>
           version?: number
         }
         Relationships: [
@@ -4129,6 +5085,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assigned_to?: string | null
           completed_at?: string | null
@@ -4196,6 +5153,7 @@ export type Database = {
           vertical: string | null
           weekly_digest: boolean
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           business_state?: string | null
@@ -4264,6 +5222,55 @@ export type Database = {
           },
         ]
       }
+      purchase_draft_requests: {
+        Row: {
+          actor_id: string
+          created_at: string
+          location_id: string
+          order_id: string
+          organization_id: string
+          payload: NonNullable<Json>
+          request_id: string
+          supplier_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          location_id: string
+          order_id: string
+          organization_id: string
+          payload: NonNullable<Json>
+          request_id: string
+          supplier_id: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          location_id?: string
+          order_id?: string
+          organization_id?: string
+          payload?: NonNullable<Json>
+          request_id?: string
+          supplier_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "purchase_draft_requests_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "purchase_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_draft_requests_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       purchase_order_lines: {
         Row: {
           created_at: string
@@ -4276,6 +5283,7 @@ export type Database = {
           unit: string
           unit_price_eur: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description: string
@@ -4339,34 +5347,49 @@ export type Database = {
       purchase_order_receipt_links: {
         Row: {
           id: string
-          organization_id: string
+          linked_at: string
+          linked_by: string
           location_id: string
+          organization_id: string
           purchase_order_id: string
           receipt_id: string
-          linked_by: string
-          linked_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
-          organization_id: string
+          linked_at?: string
+          linked_by: string
           location_id: string
+          organization_id: string
           purchase_order_id: string
           receipt_id: string
-          linked_by: string
-          linked_at?: string
         }
         Update: {
           id?: string
-          organization_id?: string
+          linked_at?: string
+          linked_by?: string
           location_id?: string
+          organization_id?: string
           purchase_order_id?: string
           receipt_id?: string
-          linked_by?: string
-          linked_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: "purchase_order_receipt_links_purchase_order_id_organization_id_fkey"
+            foreignKeyName: "purchase_order_receipt_links_location_id_organization_id_fkey"
+            columns: ["location_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "purchase_order_receipt_links_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "purchase_order_receipt_links_purchase_order_id_organizatio_fkey"
             columns: ["purchase_order_id", "organization_id"]
             isOneToOne: false
             referencedRelation: "purchase_orders"
@@ -4378,13 +5401,6 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "goods_in_logs"
             referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "purchase_order_receipt_links_location_id_organization_id_fkey"
-            columns: ["location_id", "organization_id"]
-            isOneToOne: false
-            referencedRelation: "locations"
-            referencedColumns: ["id", "organization_id"]
           },
         ]
       }
@@ -4405,6 +5421,7 @@ export type Database = {
           total_eur: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -4468,6 +5485,7 @@ export type Database = {
           updated_at: string
           window_started_at: string
         }
+        ComputedFields: never
         Insert: {
           bucket_key: string
           request_count?: number
@@ -4491,12 +5509,13 @@ export type Database = {
           location_id: string | null
           lot_code: string
           organization_id: string
-          result: Json
+          result: NonNullable<Json>
           signed_off_by: string | null
           started_at: string | null
           status: string
           target_minutes: number
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -4505,7 +5524,7 @@ export type Database = {
           location_id?: string | null
           lot_code: string
           organization_id?: string
-          result?: Json
+          result?: NonNullable<Json>
           signed_off_by?: string | null
           started_at?: string | null
           status?: string
@@ -4519,7 +5538,7 @@ export type Database = {
           location_id?: string | null
           lot_code?: string
           organization_id?: string
-          result?: Json
+          result?: NonNullable<Json>
           signed_off_by?: string | null
           started_at?: string | null
           status?: string
@@ -4542,6 +5561,65 @@ export type Database = {
           },
         ]
       }
+      recall_status_events: {
+        Row: {
+          decided_at: string
+          decided_by: string
+          decision_note: string
+          id: string
+          location_id: string
+          next_status: string
+          organization_id: string
+          previous_status: string
+          recall_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          decided_at?: string
+          decided_by: string
+          decision_note: string
+          id?: string
+          location_id: string
+          next_status: string
+          organization_id: string
+          previous_status: string
+          recall_id: string
+        }
+        Update: {
+          decided_at?: string
+          decided_by?: string
+          decision_note?: string
+          id?: string
+          location_id?: string
+          next_status?: string
+          organization_id?: string
+          previous_status?: string
+          recall_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recall_status_events_location_org_fk"
+            columns: ["location_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "recall_status_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recall_status_events_recall_id_fkey"
+            columns: ["recall_id"]
+            isOneToOne: false
+            referencedRelation: "recalls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       recalls: {
         Row: {
           batch: string | null
@@ -4558,6 +5636,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           batch?: string | null
           created_at?: string
@@ -4620,6 +5699,7 @@ export type Database = {
           recipe_id: string
           unit: string
         }
+        ComputedFields: never
         Insert: {
           ingredient_id: string
           organization_id?: string
@@ -4692,6 +5772,7 @@ export type Database = {
           source_currency: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           allergens?: string[]
           category?: string | null
@@ -4756,7 +5837,7 @@ export type Database = {
       }
       regulatory_content_versions: {
         Row: {
-          content: Json
+          content: NonNullable<Json>
           content_hash: string | null
           created_at: string
           effective_from: string | null
@@ -4772,9 +5853,10 @@ export type Database = {
           topic: string
           version: number
         }
+        ComputedFields: never
         Insert: {
-          content: Json
-          content_hash?: string | null
+          content: NonNullable<Json>
+          content_hash?: never
           created_at?: string
           effective_from?: string | null
           effective_until?: string | null
@@ -4790,8 +5872,8 @@ export type Database = {
           version: number
         }
         Update: {
-          content?: Json
-          content_hash?: string | null
+          content?: NonNullable<Json>
+          content_hash?: never
           created_at?: string
           effective_from?: string | null
           effective_until?: string | null
@@ -4832,6 +5914,7 @@ export type Database = {
           responsible_party: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           control_area: string
           created_at?: string
@@ -4898,6 +5981,7 @@ export type Database = {
           retain_days: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -4935,17 +6019,18 @@ export type Database = {
           category: string
           id: string
           official_source_url: string
-          prompts: Json
+          prompts: NonNullable<Json>
           published_at: string
           summary: string
           title: string
           version: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           id: string
           official_source_url: string
-          prompts?: Json
+          prompts?: NonNullable<Json>
           published_at?: string
           summary: string
           title: string
@@ -4955,7 +6040,7 @@ export type Database = {
           category?: string
           id?: string
           official_source_url?: string
-          prompts?: Json
+          prompts?: NonNullable<Json>
           published_at?: string
           summary?: string
           title?: string
@@ -4971,13 +6056,14 @@ export type Database = {
           id: string
           ip_hash: string | null
           location_id: string | null
-          metadata: Json
+          metadata: NonNullable<Json>
           occurred_at: string
           organization_id: string
           severity: string
           source: string
           user_agent_hash: string | null
         }
+        ComputedFields: never
         Insert: {
           actor_id?: string | null
           created_at?: string
@@ -4985,7 +6071,7 @@ export type Database = {
           id?: string
           ip_hash?: string | null
           location_id?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           occurred_at?: string
           organization_id: string
           severity?: string
@@ -4999,7 +6085,7 @@ export type Database = {
           id?: string
           ip_hash?: string | null
           location_id?: string | null
-          metadata?: Json
+          metadata?: NonNullable<Json>
           occurred_at?: string
           organization_id?: string
           severity?: string
@@ -5038,6 +6124,7 @@ export type Database = {
           target_max: number
           target_min: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string
@@ -5101,6 +6188,7 @@ export type Database = {
           missing_minutes: number
           organization_id: string
         }
+        ComputedFields: never
         Insert: {
           assessed_at?: string
           device_id: string
@@ -5153,11 +6241,12 @@ export type Database = {
           id: string
           location_id: string | null
           organization_id: string
-          raw_payload: Json
+          raw_payload: NonNullable<Json>
           reading: number
           received_at: string
           unit: string
         }
+        ComputedFields: never
         Insert: {
           captured_at: string
           device_id: string
@@ -5165,7 +6254,7 @@ export type Database = {
           id?: string
           location_id?: string | null
           organization_id: string
-          raw_payload?: Json
+          raw_payload?: NonNullable<Json>
           reading: number
           received_at?: string
           unit?: string
@@ -5177,7 +6266,7 @@ export type Database = {
           id?: string
           location_id?: string | null
           organization_id?: string
-          raw_payload?: Json
+          raw_payload?: NonNullable<Json>
           reading?: number
           received_at?: string
           unit?: string
@@ -5225,17 +6314,18 @@ export type Database = {
           job_name: string
           last_duration_ms: number | null
           last_failed_at: string | null
-          last_result: Json
+          last_result: NonNullable<Json>
           last_started_at: string
           last_status: string
           last_succeeded_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           job_name: string
           last_duration_ms?: number | null
           last_failed_at?: string | null
-          last_result?: Json
+          last_result?: NonNullable<Json>
           last_started_at: string
           last_status: string
           last_succeeded_at?: string | null
@@ -5245,7 +6335,7 @@ export type Database = {
           job_name?: string
           last_duration_ms?: number | null
           last_failed_at?: string | null
-          last_result?: Json
+          last_result?: NonNullable<Json>
           last_started_at?: string
           last_status?: string
           last_succeeded_at?: string | null
@@ -5270,6 +6360,7 @@ export type Database = {
           start_time: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -5343,6 +6434,7 @@ export type Database = {
           serves_vulnerable_groups: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           approved_content_version?: string | null
           business_type?: string
@@ -5392,11 +6484,63 @@ export type Database = {
           },
         ]
       }
+      site_safe_method_review_events: {
+        Row: {
+          actor_id: string | null
+          current_state: NonNullable<Json>
+          event_action: string
+          id: string
+          location_id: string
+          organization_id: string
+          previous_state: Json | null
+          recorded_at: string
+          template_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          current_state: NonNullable<Json>
+          event_action: string
+          id?: string
+          location_id: string
+          organization_id: string
+          previous_state?: Json | null
+          recorded_at?: string
+          template_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          current_state?: NonNullable<Json>
+          event_action?: string
+          id?: string
+          location_id?: string
+          organization_id?: string
+          previous_state?: Json | null
+          recorded_at?: string
+          template_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "site_safe_method_review_events_organization_id_location_id_fkey"
+            columns: ["organization_id", "location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "site_safe_method_review_events_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "safe_method_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       site_safe_methods: {
         Row: {
           adopted_at: string | null
           adopted_by: string | null
-          controls: Json
+          controls: NonNullable<Json>
           created_at: string
           id: string
           location_id: string
@@ -5406,10 +6550,11 @@ export type Database = {
           template_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           adopted_at?: string | null
           adopted_by?: string | null
-          controls?: Json
+          controls?: NonNullable<Json>
           created_at?: string
           id?: string
           location_id: string
@@ -5422,7 +6567,7 @@ export type Database = {
         Update: {
           adopted_at?: string | null
           adopted_by?: string | null
-          controls?: Json
+          controls?: NonNullable<Json>
           created_at?: string
           id?: string
           location_id?: string
@@ -5471,6 +6616,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           acknowledged_at?: string | null
           acknowledgement_version?: string
@@ -5541,6 +6687,7 @@ export type Database = {
           unit: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           created_at?: string
@@ -5577,11 +6724,11 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "stock_items_last_stock_waste_id_fkey"
-            columns: ["last_stock_waste_id"]
+            foreignKeyName: "fk_stock_items_location_organization"
+            columns: ["location_id", "organization_id"]
             isOneToOne: false
-            referencedRelation: "waste_entries"
-            referencedColumns: ["id"]
+            referencedRelation: "locations"
+            referencedColumns: ["id", "organization_id"]
           },
           {
             foreignKeyName: "stock_items_last_stock_receipt_id_fkey"
@@ -5591,11 +6738,11 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "fk_stock_items_location_organization"
-            columns: ["location_id", "organization_id"]
+            foreignKeyName: "stock_items_last_stock_waste_id_fkey"
+            columns: ["last_stock_waste_id"]
             isOneToOne: false
-            referencedRelation: "locations"
-            referencedColumns: ["id", "organization_id"]
+            referencedRelation: "waste_entries"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "stock_items_location_id_fkey"
@@ -5630,6 +6777,7 @@ export type Database = {
           stock_item_id: string
           unit_snapshot: string | null
         }
+        ComputedFields: never
         Insert: {
           balance_after?: number | null
           balance_before?: number | null
@@ -5711,6 +6859,7 @@ export type Database = {
           source: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           effective_from?: string
           effective_until?: string | null
@@ -5763,6 +6912,7 @@ export type Database = {
           trial_ends_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           access_restricted_at?: string | null
           billing_email?: string | null
@@ -5815,6 +6965,75 @@ export type Database = {
           },
         ]
       }
+      supplier_order_evidence: {
+        Row: {
+          actor_id: string
+          created_at: string
+          id: string
+          kind: string
+          location_id: string
+          order_id: string
+          organization_id: string
+          pence: number
+          reference: string
+          supplier_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          created_at?: string
+          id?: string
+          kind: string
+          location_id: string
+          order_id: string
+          organization_id: string
+          pence: number
+          reference: string
+          supplier_id: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          location_id?: string
+          order_id?: string
+          organization_id?: string
+          pence?: number
+          reference?: string
+          supplier_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_order_evidence_location_id_fkey"
+            columns: ["location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_order_evidence_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "purchase_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_order_evidence_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_order_evidence_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       suppliers: {
         Row: {
           category: string | null
@@ -5833,6 +7052,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           cert_expires_on?: string | null
@@ -5902,6 +7122,7 @@ export type Database = {
           id: string
           is_internal: boolean
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           author_kind: string
@@ -5950,6 +7171,7 @@ export type Database = {
           subject: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assigned_operator_id?: string | null
           case_number?: never
@@ -5997,7 +7219,7 @@ export type Database = {
       sync_conflicts: {
         Row: {
           client_mutation_id: string
-          client_payload: Json
+          client_payload: NonNullable<Json>
           created_at: string
           entity_id: string | null
           entity_table: string
@@ -6010,9 +7232,10 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           client_mutation_id: string
-          client_payload: Json
+          client_payload: NonNullable<Json>
           created_at?: string
           entity_id?: string | null
           entity_table: string
@@ -6027,7 +7250,7 @@ export type Database = {
         }
         Update: {
           client_mutation_id?: string
-          client_payload?: Json
+          client_payload?: NonNullable<Json>
           created_at?: string
           entity_id?: string | null
           entity_table?: string
@@ -6066,6 +7289,7 @@ export type Database = {
           target_min: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -6125,16 +7349,17 @@ export type Database = {
           actor_id: string
           event_type: string
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
           occurred_at: string
           organization_id: string
           target_id: string | null
         }
+        ComputedFields: never
         Insert: {
           actor_id: string
           event_type: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           occurred_at?: string
           organization_id: string
           target_id?: string | null
@@ -6143,7 +7368,7 @@ export type Database = {
           actor_id?: string
           event_type?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
           occurred_at?: string
           organization_id?: string
           target_id?: string | null
@@ -6172,6 +7397,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           clock_in?: string
           clock_out?: string | null
@@ -6222,11 +7448,143 @@ export type Database = {
           },
         ]
       }
+      traceability_batch_events: {
+        Row: {
+          batch_id: string
+          event_type: string
+          id: string
+          location_id: string
+          organization_id: string
+          reason: string
+          recall_id: string | null
+          recorded_at: string
+          recorded_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch_id: string
+          event_type: string
+          id?: string
+          location_id: string
+          organization_id: string
+          reason: string
+          recall_id?: string | null
+          recorded_at?: string
+          recorded_by: string
+        }
+        Update: {
+          batch_id?: string
+          event_type?: string
+          id?: string
+          location_id?: string
+          organization_id?: string
+          reason?: string
+          recall_id?: string | null
+          recorded_at?: string
+          recorded_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "traceability_batch_events_batch_id_organization_id_locatio_fkey"
+            columns: ["batch_id", "organization_id", "location_id"]
+            isOneToOne: false
+            referencedRelation: "traceability_batches"
+            referencedColumns: ["id", "organization_id", "location_id"]
+          },
+          {
+            foreignKeyName: "traceability_batch_events_recall_id_fkey"
+            columns: ["recall_id"]
+            isOneToOne: false
+            referencedRelation: "recalls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      traceability_batches: {
+        Row: {
+          batch_code: string
+          captured_at: string
+          captured_by: string
+          delivery_reference: string
+          goods_in_id: string | null
+          id: string
+          ingredient_id: string
+          location_id: string
+          organization_id: string
+          product_name: string
+          quantity: number | null
+          received_at: string
+          status: string
+          supplier_name: string
+          unit: string | null
+          use_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          batch_code: string
+          captured_at?: string
+          captured_by?: string
+          delivery_reference: string
+          goods_in_id?: string | null
+          id?: string
+          ingredient_id: string
+          location_id: string
+          organization_id: string
+          product_name: string
+          quantity?: number | null
+          received_at: string
+          status?: string
+          supplier_name: string
+          unit?: string | null
+          use_by?: string | null
+        }
+        Update: {
+          batch_code?: string
+          captured_at?: string
+          captured_by?: string
+          delivery_reference?: string
+          goods_in_id?: string | null
+          id?: string
+          ingredient_id?: string
+          location_id?: string
+          organization_id?: string
+          product_name?: string
+          quantity?: number | null
+          received_at?: string
+          status?: string
+          supplier_name?: string
+          unit?: string | null
+          use_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "traceability_batches_goods_in_id_fkey"
+            columns: ["goods_in_id"]
+            isOneToOne: false
+            referencedRelation: "goods_in_logs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "traceability_batches_ingredient_id_organization_id_fkey"
+            columns: ["ingredient_id", "organization_id"]
+            isOneToOne: false
+            referencedRelation: "ingredients"
+            referencedColumns: ["id", "organization_id"]
+          },
+          {
+            foreignKeyName: "traceability_batches_organization_id_location_id_fkey"
+            columns: ["organization_id", "location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
       traceability_edges: {
         Row: {
           created_at: string
           created_by: string
-          evidence: Json
+          evidence: NonNullable<Json>
           from_id: string
           from_type: string
           id: string
@@ -6239,10 +7597,11 @@ export type Database = {
           to_type: string
           unit: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string
-          evidence?: Json
+          evidence?: NonNullable<Json>
           from_id: string
           from_type: string
           id?: string
@@ -6258,7 +7617,7 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string
-          evidence?: Json
+          evidence?: NonNullable<Json>
           from_id?: string
           from_type?: string
           id?: string
@@ -6288,6 +7647,70 @@ export type Database = {
           },
         ]
       }
+      traceability_sale_allocations: {
+        Row: {
+          attribution: string
+          batch_id: string
+          captured_at: string
+          captured_by: string
+          evidence_note: string
+          id: string
+          item_name: string
+          location_id: string
+          occurred_at: string
+          order_reference: string
+          order_source: string
+          organization_id: string
+          portions: number
+        }
+        ComputedFields: never
+        Insert: {
+          attribution?: string
+          batch_id: string
+          captured_at?: string
+          captured_by?: string
+          evidence_note: string
+          id?: string
+          item_name: string
+          location_id: string
+          occurred_at: string
+          order_reference: string
+          order_source: string
+          organization_id: string
+          portions?: number
+        }
+        Update: {
+          attribution?: string
+          batch_id?: string
+          captured_at?: string
+          captured_by?: string
+          evidence_note?: string
+          id?: string
+          item_name?: string
+          location_id?: string
+          occurred_at?: string
+          order_reference?: string
+          order_source?: string
+          organization_id?: string
+          portions?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "traceability_sale_allocations_batch_id_organization_id_loc_fkey"
+            columns: ["batch_id", "organization_id", "location_id"]
+            isOneToOne: false
+            referencedRelation: "traceability_batches"
+            referencedColumns: ["id", "organization_id", "location_id"]
+          },
+          {
+            foreignKeyName: "traceability_sale_allocations_organization_id_location_id_fkey"
+            columns: ["organization_id", "location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
       training_assignments: {
         Row: {
           assigned_at: string
@@ -6302,6 +7725,7 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_at?: string
           assigned_by?: string
@@ -6356,7 +7780,7 @@ export type Database = {
         Row: {
           approved_at: string | null
           approved_by: string | null
-          content: Json
+          content: NonNullable<Json>
           course_key: string
           created_at: string
           created_by: string
@@ -6367,10 +7791,11 @@ export type Database = {
           title: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
-          content: Json
+          content: NonNullable<Json>
           course_key: string
           created_at?: string
           created_by?: string
@@ -6384,7 +7809,7 @@ export type Database = {
         Update: {
           approved_at?: string | null
           approved_by?: string | null
-          content?: Json
+          content?: NonNullable<Json>
           course_key?: string
           created_at?: string
           created_by?: string
@@ -6417,6 +7842,7 @@ export type Database = {
           title_en: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -6470,6 +7896,7 @@ export type Database = {
           verified_at: string | null
           verified_by: string | null
         }
+        ComputedFields: never
         Insert: {
           certificate_reference?: string | null
           certificate_valid_to?: string | null
@@ -6541,6 +7968,125 @@ export type Database = {
           },
         ]
       }
+      training_sandbox_media: {
+        Row: {
+          byte_count: number
+          created_at: string
+          id: string
+          mime: string
+          payload: string
+          session_digest: string
+          sha256: string
+          slot: number
+        }
+        ComputedFields: never
+        Insert: {
+          byte_count: number
+          created_at?: string
+          id: string
+          mime: string
+          payload: string
+          session_digest: string
+          sha256: string
+          slot: number
+        }
+        Update: {
+          byte_count?: number
+          created_at?: string
+          id?: string
+          mime?: string
+          payload?: string
+          session_digest?: string
+          sha256?: string
+          slot?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "training_sandbox_media_session_digest_fkey"
+            columns: ["session_digest"]
+            isOneToOne: false
+            referencedRelation: "training_sandbox_sessions"
+            referencedColumns: ["token_digest"]
+          },
+        ]
+      }
+      training_sandbox_sessions: {
+        Row: {
+          expires_at: string
+          generation: string
+          revision: number
+          state: NonNullable<Json>
+          token_digest: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          generation: string
+          revision?: number
+          state: NonNullable<Json>
+          token_digest: string
+        }
+        Update: {
+          expires_at?: string
+          generation?: string
+          revision?: number
+          state?: NonNullable<Json>
+          token_digest?: string
+        }
+        Relationships: []
+      }
+      training_sandbox_settings: {
+        Row: {
+          code_digest: string
+          enabled: boolean
+          generation: string
+          singleton: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          code_digest: string
+          enabled?: boolean
+          generation?: string
+          singleton?: boolean
+        }
+        Update: {
+          code_digest?: string
+          enabled?: boolean
+          generation?: string
+          singleton?: boolean
+        }
+        Relationships: []
+      }
+      trial_tip_preferences: {
+        Row: {
+          changed_at: string
+          enabled: boolean
+          organization_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          enabled: boolean
+          organization_id: string
+          user_id: string
+        }
+        Update: {
+          changed_at?: string
+          enabled?: boolean
+          organization_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trial_tip_preferences_organization_id_user_id_fkey"
+            columns: ["organization_id", "user_id"]
+            isOneToOne: true
+            referencedRelation: "organization_memberships"
+            referencedColumns: ["organization_id", "user_id"]
+          },
+        ]
+      }
       unified_inbox_items: {
         Row: {
           acknowledged_at: string | null
@@ -6560,6 +8106,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           acknowledged_at?: string | null
           created_at?: string
@@ -6622,6 +8169,7 @@ export type Database = {
           quantity: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           metric: string
           organization_id: string
@@ -6661,6 +8209,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           biometric_lock?: boolean
           compact_mode?: boolean
@@ -6702,6 +8251,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -6716,12 +8266,141 @@ export type Database = {
         }
         Relationships: []
       }
+      wa_inbound_receipts: {
+        Row: {
+          received_at: string
+          sid: string
+        }
+        ComputedFields: never
+        Insert: {
+          received_at?: string
+          sid: string
+        }
+        Update: {
+          received_at?: string
+          sid?: string
+        }
+        Relationships: []
+      }
+      wa_supplier_consent: {
+        Row: {
+          changed_at: string
+          enabled: boolean
+          org: string
+          phone: string
+          site: string
+          source_sid: string
+          vendor: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          enabled: boolean
+          org: string
+          phone: string
+          site: string
+          source_sid: string
+          vendor: string
+        }
+        Update: {
+          changed_at?: string
+          enabled?: boolean
+          org?: string
+          phone?: string
+          site?: string
+          source_sid?: string
+          vendor?: string
+        }
+        Relationships: []
+      }
+      wa_supplier_orders: {
+        Row: {
+          approver: string
+          code: string
+          expires: string
+          notice_at: string | null
+          notice_state: string | null
+          order_id: string
+          org: string
+          phone: string
+          provider_sid: string | null
+          released: string
+          response_at: string | null
+          site: string
+          snapshot: string
+          state: string
+          vendor: string
+        }
+        ComputedFields: never
+        Insert: {
+          approver: string
+          code?: string
+          expires?: string
+          notice_at?: string | null
+          notice_state?: string | null
+          order_id: string
+          org: string
+          phone: string
+          provider_sid?: string | null
+          released?: string
+          response_at?: string | null
+          site: string
+          snapshot: string
+          state?: string
+          vendor: string
+        }
+        Update: {
+          approver?: string
+          code?: string
+          expires?: string
+          notice_at?: string | null
+          notice_state?: string | null
+          order_id?: string
+          org?: string
+          phone?: string
+          provider_sid?: string | null
+          released?: string
+          response_at?: string | null
+          site?: string
+          snapshot?: string
+          state?: string
+          vendor?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wa_supplier_orders_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "purchase_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wa_supplier_orders_org_fkey"
+            columns: ["org"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wa_supplier_orders_site_fkey"
+            columns: ["site"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wa_supplier_orders_vendor_fkey"
+            columns: ["vendor"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       waste_entries: {
         Row: {
           cost_eur: number | null
           cost_gbp: number | null
-          source_currency: string | null
-          stock_posting_eligible: boolean
           created_at: string
           id: string
           idempotency_key: string | null
@@ -6732,14 +8411,15 @@ export type Database = {
           organization_id: string | null
           qty: number
           reason: string
+          source_currency: string | null
+          stock_posting_eligible: boolean
           unit: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cost_eur?: number | null
           cost_gbp?: number | null
-          source_currency?: string | null
-          stock_posting_eligible?: boolean
           created_at?: string
           id?: string
           idempotency_key?: string | null
@@ -6750,14 +8430,14 @@ export type Database = {
           organization_id?: string | null
           qty: number
           reason: string
+          source_currency?: string | null
+          stock_posting_eligible?: boolean
           unit?: string
           user_id: string
         }
         Update: {
           cost_eur?: number | null
           cost_gbp?: number | null
-          source_currency?: string | null
-          stock_posting_eligible?: boolean
           created_at?: string
           id?: string
           idempotency_key?: string | null
@@ -6768,6 +8448,8 @@ export type Database = {
           organization_id?: string | null
           qty?: number
           reason?: string
+          source_currency?: string | null
+          stock_posting_eligible?: boolean
           unit?: string
           user_id?: string
         }
@@ -6808,11 +8490,12 @@ export type Database = {
           locked_at: string | null
           next_attempt_at: string
           organization_id: string
-          payload: Json
+          payload: NonNullable<Json>
           response_excerpt: string | null
           response_status: number | null
           status: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           created_at?: string
@@ -6825,7 +8508,7 @@ export type Database = {
           locked_at?: string | null
           next_attempt_at?: string
           organization_id: string
-          payload: Json
+          payload: NonNullable<Json>
           response_excerpt?: string | null
           response_status?: number | null
           status?: string
@@ -6842,7 +8525,7 @@ export type Database = {
           locked_at?: string | null
           next_attempt_at?: string
           organization_id?: string
-          payload?: Json
+          payload?: NonNullable<Json>
           response_excerpt?: string | null
           response_status?: number | null
           status?: string
@@ -6880,6 +8563,7 @@ export type Database = {
           updated_at: string
           url: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string
@@ -6928,6 +8612,7 @@ export type Database = {
           nonce_hash: string
           received_at: string
         }
+        ComputedFields: never
         Insert: {
           expires_at: string
           id?: string
@@ -6961,6 +8646,7 @@ export type Database = {
           updated_at: string
           version_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_to?: string | null
           completed_at?: string | null
@@ -7028,21 +8714,22 @@ export type Database = {
         Row: {
           completed_at: string
           completed_by: string
-          evidence: Json
+          evidence: NonNullable<Json>
           id: string
           organization_id: string
-          result: Json
+          result: NonNullable<Json>
           run_id: string
           status: string
           step_id: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string
           completed_by?: string
-          evidence?: Json
+          evidence?: NonNullable<Json>
           id?: string
           organization_id?: string
-          result?: Json
+          result?: NonNullable<Json>
           run_id: string
           status?: string
           step_id: string
@@ -7050,10 +8737,10 @@ export type Database = {
         Update: {
           completed_at?: string
           completed_by?: string
-          evidence?: Json
+          evidence?: NonNullable<Json>
           id?: string
           organization_id?: string
-          result?: Json
+          result?: NonNullable<Json>
           run_id?: string
           status?: string
           step_id?: string
@@ -7084,7 +8771,7 @@ export type Database = {
       }
       workflow_steps: {
         Row: {
-          condition: Json
+          condition: NonNullable<Json>
           created_at: string
           evidence_required: boolean
           id: string
@@ -7094,11 +8781,12 @@ export type Database = {
           position: number
           required: boolean
           title: string
-          validation: Json
+          validation: NonNullable<Json>
           version_id: string
         }
+        ComputedFields: never
         Insert: {
-          condition?: Json
+          condition?: NonNullable<Json>
           created_at?: string
           evidence_required?: boolean
           id?: string
@@ -7108,11 +8796,11 @@ export type Database = {
           position: number
           required?: boolean
           title: string
-          validation?: Json
+          validation?: NonNullable<Json>
           version_id: string
         }
         Update: {
-          condition?: Json
+          condition?: NonNullable<Json>
           created_at?: string
           evidence_required?: boolean
           id?: string
@@ -7122,7 +8810,7 @@ export type Database = {
           position?: number
           required?: boolean
           title?: string
-          validation?: Json
+          validation?: NonNullable<Json>
           version_id?: string
         }
         Relationships: [
@@ -7156,6 +8844,7 @@ export type Database = {
           template_id: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -7210,9 +8899,10 @@ export type Database = {
           location_id: string | null
           name: string
           organization_id: string
-          recurrence: Json
+          recurrence: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active_version_id?: string | null
           category?: string
@@ -7223,7 +8913,7 @@ export type Database = {
           location_id?: string | null
           name: string
           organization_id?: string
-          recurrence?: Json
+          recurrence?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
@@ -7236,7 +8926,7 @@ export type Database = {
           location_id?: string | null
           name?: string
           organization_id?: string
-          recurrence?: Json
+          recurrence?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: [
@@ -7268,6 +8958,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_franchise_invite: {
+        Args: { p_code: string; p_mode: string }
+        Returns: string
+      }
       accept_inspector_invitation: { Args: { p_token: string }; Returns: Json }
       accept_organization_invitation: {
         Args: { p_token: string }
@@ -7297,6 +8991,10 @@ export type Database = {
         Args: { p_organization_id: string }
         Returns: boolean
       }
+      can_create_itemised_purchase: {
+        Args: { p_actor: string; p_org: string; p_site: string }
+        Returns: boolean
+      }
       can_manage_organization: {
         Args: { p_organization_id: string }
         Returns: boolean
@@ -7313,6 +9011,11 @@ export type Database = {
         Args: { p_organization_id: string }
         Returns: boolean
       }
+      cancel_franchise_invite: { Args: { p_id: string }; Returns: string }
+      check_trial_tip: {
+        Args: { p_job: string; p_org: string; p_recipient: string }
+        Returns: number
+      }
       claim_file_scan_jobs: {
         Args: { p_limit?: number }
         Returns: {
@@ -7326,7 +9029,7 @@ export type Database = {
           next_attempt_at: string
           organization_id: string
           provider_reference: string | null
-          result: Json
+          result: NonNullable<Json>
           status: string
           storage_path: string
           updated_at: string
@@ -7352,7 +9055,7 @@ export type Database = {
           locked_at: string | null
           next_attempt_at: string
           organization_id: string
-          payload: Json
+          payload: NonNullable<Json>
           response_excerpt: string | null
           response_status: number | null
           status: string
@@ -7393,6 +9096,16 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      configure_my_dishbee_runtime: {
+        Args: {
+          p_dishbee_tenant: string
+          p_locations: Json
+          p_organization: string
+          p_status?: string
+          p_token_hash: string
+        }
+        Returns: string
+      }
       consume_rate_limit: {
         Args: {
           p_bucket_key: string
@@ -7400,6 +9113,18 @@ export type Database = {
           p_window_seconds: number
         }
         Returns: boolean
+      }
+      create_franchise_invite: { Args: { p_mode: string }; Returns: Json }
+      create_itemised_purchase: {
+        Args: {
+          p_actor: string
+          p_lines: Json
+          p_org: string
+          p_request: string
+          p_site: string
+          p_supplier: string
+        }
+        Returns: Json
       }
       create_support_case: {
         Args: {
@@ -7410,10 +9135,13 @@ export type Database = {
         }
         Returns: string
       }
-      current_location_id: { Args: never; Returns: string }
-      current_organization_id: { Args: never; Returns: string }
+      current_location_id: { Args: Record<PropertyKey, never>; Returns: string }
+      current_organization_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       current_user_role: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: Database["public"]["Enums"]["app_role"]
       }
       custom_role_allows: {
@@ -7432,7 +9160,7 @@ export type Database = {
           expires_at: string
           id: string
           organization_id: string
-          payload: Json
+          payload: NonNullable<Json>
           reason: string
           requested_by: string
           resource_id: string | null
@@ -7452,16 +9180,55 @@ export type Database = {
         Returns: string[]
       }
       disable_my_push_token: { Args: { p_token: string }; Returns: undefined }
-      dispatch_operations_control: { Args: never; Returns: Json }
+      dispatch_operations_control: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      eligible_trial_tips: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          consent_version: string
+          day_no: number
+          local_date: string
+          org: string
+          recipient: string
+        }[]
+      }
+      enqueue_trial_tips: { Args: Record<PropertyKey, never>; Returns: number }
       get_document_scan_status: {
         Args: { p_document_id: string }
         Returns: string
       }
-      get_my_context: { Args: never; Returns: Json }
-      get_my_entitlements: { Args: never; Returns: Json }
-      get_my_platform_context: { Args: never; Returns: Json }
+      get_my_business_network: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_my_context: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_my_dishbee_runtime: {
+        Args: { p_organization: string }
+        Returns: Json
+      }
+      get_my_entitlements: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_my_food_hygiene_register: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_my_platform_context: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_my_workspace_choices: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          location_id: string
+          location_name: string
+          organization_id: string
+          organization_name: string
+          role: string
+        }[]
+      }
       get_platform_credit_control_cases: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           access_restricted_at: string
           grace_ends_at: string
@@ -7479,7 +9246,7 @@ export type Database = {
         }[]
       }
       get_platform_customers: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           active_locations: number
           active_memberships: number
@@ -7494,7 +9261,7 @@ export type Database = {
         }[]
       }
       get_platform_customers_v2: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           active_assets: number
           active_locations: number
@@ -7515,9 +9282,12 @@ export type Database = {
           trial_ends_at: string
         }[]
       }
-      get_platform_dashboard: { Args: never; Returns: Json }
+      get_platform_dashboard: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_platform_operators: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           display_name: string
@@ -7527,9 +9297,9 @@ export type Database = {
           user_id: string
         }[]
       }
-      get_platform_overview: { Args: never; Returns: Json }
+      get_platform_overview: { Args: Record<PropertyKey, never>; Returns: Json }
       get_platform_plans: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           active: boolean
           code: string
@@ -7550,9 +9320,12 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      get_tenant_admin_overview: { Args: never; Returns: Json }
+      get_tenant_admin_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_tenant_locations: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           address: Json
           business_state: string
@@ -7564,7 +9337,7 @@ export type Database = {
         }[]
       }
       get_tenant_team: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           accepted_at: string
           created_at: string
@@ -7580,6 +9353,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      get_waste_stock_review: { Args: { p_waste_id: string }; Returns: Json }
       has_org_permission: {
         Args: { p_organization_id: string; p_permission: string }
         Returns: boolean
@@ -7614,6 +9388,18 @@ export type Database = {
         }
         Returns: number
       }
+      ingest_dishbee_trace_order: {
+        Args: {
+          p_connection: string
+          p_event_hash: string
+          p_event_key: string
+          p_items: Json
+          p_location: string
+          p_occurred_at: string
+          p_order_reference: string
+        }
+        Returns: Json
+      }
       is_inspector: { Args: { _user_id: string }; Returns: boolean }
       is_manager_or_owner: { Args: { _user_id: string }; Returns: boolean }
       is_platform_operator: {
@@ -7626,6 +9412,14 @@ export type Database = {
       is_valid_profile_context: {
         Args: { p_location_id: string; p_organization_id: string }
         Returns: boolean
+      }
+      link_dishbee_trace_batch: {
+        Args: { p_batch_id: string; p_evidence_note: string; p_line_id: string }
+        Returns: Json
+      }
+      link_purchase_order_receipt: {
+        Args: { p_confirm: boolean; p_order_id: string; p_receipt_id: string }
+        Returns: Json
       }
       manage_tenant_location: {
         Args: {
@@ -7646,7 +9440,29 @@ export type Database = {
         }
         Returns: undefined
       }
-      platform_get_tenant_setups: { Args: never; Returns: Json }
+      my_trial_tips: {
+        Args: { p_actor: string; p_enable?: boolean; p_org: string }
+        Returns: boolean
+      }
+      owner_kitchens: {
+        Args: { p_actor: string; p_org: string }
+        Returns: Json
+      }
+      platform_configure_dishbee_runtime: {
+        Args: {
+          p_actor_user: string
+          p_dishbee_tenant: string
+          p_locations: Json
+          p_organization: string
+          p_status?: string
+          p_token_hash: string
+        }
+        Returns: string
+      }
+      platform_get_tenant_setups: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       platform_launch_tenant_setup: {
         Args: { p_id: string; p_reason: string; p_revision: number }
         Returns: string
@@ -7692,6 +9508,17 @@ export type Database = {
         }
         Returns: undefined
       }
+      platform_map_dishbee_entity: {
+        Args: {
+          p_connection: string
+          p_dishbee_id: string
+          p_dishbee_type: string
+          p_haccora_id: string
+          p_haccora_type: string
+          p_metadata?: Json
+        }
+        Returns: boolean
+      }
       platform_save_tenant_setup: {
         Args: {
           p_address_line: string
@@ -7711,7 +9538,37 @@ export type Database = {
         Args: { p_request_id: string; p_status: string }
         Returns: undefined
       }
-      reconcile_billing_access: { Args: never; Returns: Json }
+      post_goods_in_to_stock: {
+        Args: {
+          p_confirm_unposted: boolean
+          p_expected_balance: number
+          p_expected_updated_at: string
+          p_receipt_id: string
+          p_stock_item_id: string
+        }
+        Returns: Json
+      }
+      post_waste_to_stock: {
+        Args: {
+          p_confirm_not_deducted: boolean
+          p_expected_balance: number
+          p_expected_updated_at: string
+          p_expected_waste_name: string
+          p_expected_waste_qty: number
+          p_expected_waste_unit: string
+          p_stock_item_id: string
+          p_waste_id: string
+        }
+        Returns: Json
+      }
+      purchase_order_site_permission: {
+        Args: { p_action: string; p_location: string; p_organization: string }
+        Returns: boolean
+      }
+      reconcile_billing_access: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       record_asset_scan: {
         Args: {
           p_accuracy_metres?: number
@@ -7726,6 +9583,20 @@ export type Database = {
       record_evidence_export: {
         Args: { p_from: string; p_to: string }
         Returns: undefined
+      }
+      record_food_hygiene_qualification: {
+        Args: {
+          p_completed_on: string
+          p_document_id: string
+          p_level: number
+          p_membership_id: string
+          p_provider: string
+          p_provider_expires_on: string
+          p_reference: string
+          p_renewal_due_on: string
+          p_title: string
+        }
+        Returns: string
       }
       record_haccp_plan: {
         Args: { p_approve?: boolean; p_plan: Json; p_statement?: string }
@@ -7766,7 +9637,23 @@ export type Database = {
         Args: { p_platform: string; p_token: string }
         Returns: undefined
       }
-      require_tenant_setup_operator: { Args: never; Returns: undefined }
+      require_tenant_setup_operator: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      review_ingredient_change: {
+        Args: {
+          p_approve: boolean
+          p_request_id: string
+          p_review_note: string
+        }
+        Returns: Json
+      }
+      revoke_food_hygiene_qualification: {
+        Args: { p_id: string; p_reason: string }
+        Returns: string
+      }
+      revoke_franchise_link: { Args: { p_id: string }; Returns: string }
       save_tenant_role: {
         Args: {
           p_action_permissions: string[]
@@ -7775,6 +9662,10 @@ export type Database = {
           p_role_id: string
         }
         Returns: string
+      }
+      select_my_workspace: {
+        Args: { p_location: string; p_organization: string }
+        Returns: Json
       }
       set_my_notification_preferences: {
         Args: {
@@ -7792,6 +9683,40 @@ export type Database = {
           p_start_of_day_local_time?: string
         }
         Returns: undefined
+      }
+      set_traceability_batch_hold: {
+        Args: {
+          p_batch_id: string
+          p_quarantine: boolean
+          p_reason: string
+          p_recall_id?: string
+        }
+        Returns: Json
+      }
+      stock_receipt_identity: {
+        Args: {
+          p_receipt: Omit<
+            Database["public"]["Tables"]["goods_in_logs"]["Row"],
+            Database["public"]["Tables"]["goods_in_logs"]["ComputedFields"]
+          >
+        }
+        Returns: string
+      }
+      stock_site_access: {
+        Args: { p_location: string; p_organization: string; p_write: boolean }
+        Returns: boolean
+      }
+      supplier_evidence: {
+        Args: {
+          p_actor: string
+          p_kind?: string
+          p_order: string
+          p_org: string
+          p_pence?: number
+          p_reference?: string
+          p_site: string
+        }
+        Returns: Json
       }
       support_add_case_message: {
         Args: { p_case_id: string; p_message: string }
@@ -7811,72 +9736,6 @@ export type Database = {
         Args: { p_organization_id: string }
         Returns: boolean
       }
-      my_trial_tips: {
-        Args: { p_org: string; p_actor: string; p_enable?: boolean }
-        Returns: boolean
-      }
-      supplier_evidence: {
-        Args: { p_org: string; p_site: string; p_actor: string; p_order: string; p_kind?: string; p_reference?: string; p_pence?: number }
-        Returns: Json
-      }
-      owner_kitchens: {
-        Args: { p_org: string; p_actor: string }
-        Returns: Json
-      }
-      can_create_itemised_purchase: {
-        Args: { p_org: string; p_site: string; p_actor: string }
-        Returns: boolean
-      }
-      create_itemised_purchase: {
-        Args: {
-          p_org: string
-          p_site: string
-          p_actor: string
-          p_request: string
-          p_supplier: string
-          p_lines: Json
-        }
-        Returns: Json
-      }
-      link_purchase_order_receipt: {
-        Args: { p_confirm: boolean; p_order_id: string; p_receipt_id: string }
-        Returns: Json
-      }
-      purchase_order_site_permission: {
-        Args: { p_action: string; p_location: string; p_organization: string }
-        Returns: boolean
-      }
-      get_waste_stock_review: {
-        Args: { p_waste_id: string }
-        Returns: Json
-      }
-      post_waste_to_stock: {
-        Args: {
-          p_waste_id: string
-          p_stock_item_id: string
-          p_expected_balance: number
-          p_expected_updated_at: string
-          p_confirm_not_deducted: boolean
-          p_expected_waste_qty: number
-          p_expected_waste_name: string
-          p_expected_waste_unit: string
-        }
-        Returns: Json
-      }
-      post_goods_in_to_stock: {
-        Args: {
-          p_receipt_id: string
-          p_stock_item_id: string
-          p_expected_balance: number
-          p_expected_updated_at: string
-          p_confirm_unposted: boolean
-        }
-        Returns: Json
-      }
-      stock_site_access: {
-        Args: { p_location: string; p_organization: string; p_write: boolean }
-        Returns: boolean
-      }
       transition_corrective_action: {
         Args: {
           p_action_id: string
@@ -7894,7 +9753,7 @@ export type Database = {
           description: string
           due_at: string | null
           escalated_at: string | null
-          evidence: Json
+          evidence: NonNullable<Json>
           id: string
           immediate_action: string | null
           location_id: string | null
@@ -7917,7 +9776,44 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      transition_recall_status: {
+        Args: {
+          p_expected_status: string
+          p_next_status: string
+          p_reason: string
+          p_recall_id: string
+        }
+        Returns: string
+      }
       try_uuid: { Args: { p_value: string }; Returns: string }
+      wa_claim_notice: { Args: { p_org: string }; Returns: Json }
+      wa_finish_notice: {
+        Args: { p_code: string; p_org: string; p_sid: string }
+        Returns: boolean
+      }
+      wa_order_text: { Args: { p_order: string }; Returns: string }
+      wa_receive: {
+        Args: {
+          p_action: string
+          p_code: string
+          p_org: string
+          p_phone: string
+          p_sid: string
+        }
+        Returns: string
+      }
+      wa_release: {
+        Args: {
+          p_action: string
+          p_actor: string
+          p_order: string
+          p_org: string
+          p_phone?: string
+          p_preview?: string
+          p_site: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       app_role: "owner" | "manager" | "chef" | "staff" | "inspector"
