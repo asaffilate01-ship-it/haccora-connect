@@ -7815,6 +7815,10 @@ export type Database = {
         Args: { p_org: string; p_actor: string; p_enable?: boolean }
         Returns: boolean
       }
+      owner_kitchens: {
+        Args: { p_org: string; p_actor: string }
+        Returns: Json
+      }
       can_create_itemised_purchase: {
         Args: { p_org: string; p_site: string; p_actor: string }
         Returns: boolean

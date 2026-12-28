@@ -54,6 +54,7 @@ const groups: readonly Group[] = [
   [
     "Inventory",
     [
+      ["Compare kitchens", "/kitchens", ["owner"], Truck],
       ["Purchase draft", "/purchasing", ["owner", "manager", "chef"], Truck],
       ["Stock & replenishment", "/stock", ALL_TENANT_ROLES, Boxes],
       ["Supplier review", "/suppliers", ["owner", "manager"], Truck],

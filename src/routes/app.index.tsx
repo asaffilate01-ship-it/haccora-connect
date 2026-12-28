@@ -3,6 +3,7 @@ import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
 import { canAccess, useAuth, type NavKey, type Role } from "@/lib/auth";
+import { Kitchens } from "@/components/Kitchens";
 import { LiveMetrics } from "@/components/LiveMetrics";
 import { createRefreshQueue } from "@/lib/refresh-queue";
 import { supabase } from "@/integrations/supabase/haccora-client";
@@ -457,6 +458,7 @@ function Dashboard() {
       )}
       {user.role !== "inspector" && <DashboardLaunchpad />}
       {user.role !== "inspector" && <LiveMetrics />}
+      {user.role === "owner" && organizationId && <Kitchens org={organizationId} actor={user.id} />}
 
       {loading && user.role !== "inspector" && (
         <div role="status" className="text-sm text-muted-foreground inline-flex items-center gap-2">

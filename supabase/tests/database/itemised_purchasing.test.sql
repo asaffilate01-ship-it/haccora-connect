@@ -37,8 +37,12 @@ select throws_ok($$select public.create_itemised_purchase('fb000000-0000-0000-00
 '[{"description":"Milk","quantity":"2","unit":"L","pence":500}]')$$,'P0001','Request conflict','changed payload refused');
 select throws_ok($$select public.create_itemised_purchase('fb000000-0000-0000-0000-000000000001','fc000000-0000-0000-0000-000000000002',auth.uid(),gen_random_uuid(),'Test vendor','[]')$$,'42501','Selected kitchen permission required','wrong kitchen refused before data inspection');
 select is((select count(*) from public.purchase_orders where status='draft' and line_count=2),1::bigint,'single draft');
+select is(jsonb_array_length(public.owner_kitchens('fb000000-0000-0000-0000-000000000001',auth.uid())->'sites'),2,'both owned kitchens only');
+select is((select sum((s->>'orders')::int) from jsonb_array_elements(public.owner_kitchens('fb000000-0000-0000-0000-000000000001',auth.uid())->'sites') s),1::bigint,'open order counted once');
+select throws_ok($$select public.owner_kitchens('fb000000-0000-0000-0000-000000000002',auth.uid())$$,'42501','Active owner required','owner cannot compare another business');
 select is((select count(*) from public.purchase_order_lines),2::bigint,'no duplicate lines');
 select set_config('request.jwt.claim.sub','fa000000-0000-0000-0000-000000000002',true);
+select throws_ok($$select public.owner_kitchens('fb000000-0000-0000-0000-000000000001',auth.uid())$$,'42501','Active owner required','staff cannot compare kitchens');
 select throws_ok($$select public.create_itemised_purchase('fb000000-0000-0000-0000-000000000001','fc000000-0000-0000-0000-000000000001',auth.uid(),gen_random_uuid(),'Test vendor','[]')$$,'42501','Selected kitchen permission required','staff blocked');
 select set_config('request.jwt.claim.sub','fa000000-0000-0000-0000-000000000004',true);
 select is((select count(*) from public.purchase_order_lines),0::bigint,'foreign tenant sees no lines');

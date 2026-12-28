@@ -363,6 +363,7 @@ function SiteDashboard({ organizationId, locationId, userId }: SiteScope) {
 
       <View style={styles.grid}>
         {[
+          ...(role === "owner" ? [["Sites", "/kitchens"]] : []),
           ["Today", "/checks"],
           ["Actions", "/actions"],
           ["Diary", "/diary"],
