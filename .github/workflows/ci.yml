@@ -107,6 +107,7 @@ jobs:
       - run: >-
           deno check --node-modules-dir=manual --no-lock
           contact/index.ts
+          whatsapp-supplier/index.ts
           inspector-invite/index.ts
           inspection-export/index.ts
           notification-dispatch/index.ts

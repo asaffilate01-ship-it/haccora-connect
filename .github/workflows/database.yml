@@ -160,12 +160,12 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$HACCORA_CI_DB_CONTAINER" =~ ^supabase_db_haccora_ci_[a-f0-9]{24}$ ]]
-          for version in 20261203224000 20261204202000 20261217170000 20261228113000 20261228124500 20261228131000 20261228134000; do
+          for version in 20261203224000 20261204202000 20261217170000 20261228113000 20261228124500 20261228131000 20261228134000 20261228150000; do
             files=(supabase/migrations/"$version"_*.sql)
             [[ ${#files[@]} -eq 1 && -f "${files[0]}" ]]
             docker exec -i "$HACCORA_CI_DB_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres < "${files[0]}"
           done
-          cp supabase/tests/database/{purchase_order_receipt_links,itemised_purchasing,trial_tips}.test.sql "$HACCORA_CI_DB_DIR/supabase/tests/database/"
+          cp supabase/tests/database/{purchase_order_receipt_links,itemised_purchasing,trial_tips,whatsapp_supplier}.test.sql "$HACCORA_CI_DB_DIR/supabase/tests/database/"
       - name: Run disposable stock adjustment and kitchen isolation acceptance
         run: |
           cd "$HACCORA_CI_DB_DIR"
