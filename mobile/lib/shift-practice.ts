@@ -73,3 +73,23 @@ export function perform(s: Shift, role: Role, index: number): Shift {
       return { ...s, handover: true };
   }
 }
+
+export function handover(s: Shift) {
+  const next = actions[steps(s).indexOf(false)];
+  return [
+    s.opening ? "Opening logged." : "Opening pending.",
+    s.fridge === "review"
+      ? "Fridge exception awaiting manager or owner review."
+      : s.fridge === "verified"
+        ? "Fridge follow-up verified."
+        : "Fridge check pending.",
+    s.stock === "draft"
+      ? "Four packs (£12) awaiting approval."
+      : s.stock === "approved"
+        ? "£12 draft approved in practice. No order sent."
+        : "Stock below target.",
+    next
+      ? "Next step for " + next.roles.join(" or ") + " — " + next.label.toLowerCase() + "."
+      : "Handover complete. No live records changed.",
+  ].join(" ");
+}

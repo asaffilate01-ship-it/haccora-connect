@@ -152,3 +152,38 @@ test("completion while switching, foreign metadata and lost owner access stop re
     assert.equal(s.history.length, 1);
   }
 });
+
+test("permission loss during price verification preserves the original checkout", async () => {
+  const s = simulation();
+  await s.run("complete");
+  const read = s.sessions.listLineItems;
+  s.sessions.listLineItems = (id) => {
+    s.profile.role = "staff";
+    return read(id);
+  };
+  assert.ok((await s.run("group")).error);
+  assert.equal(s.history.length, 1);
+  assert.equal(s.history[0].status, "open");
+});
+test("competing browser tabs leave one checkout and a retry can recover", async () => {
+  const s = simulation();
+  await s.run("complete");
+  const results = await Promise.all([s.run("group"), s.run("group")]);
+  assert.ok(results.some((x) => x.clientSecret));
+  assert.equal(s.history.filter((x) => x.status === "open").length, 1);
+  const current = await s.run("group");
+  assert.equal(current.clientSecret, s.history[0].client_secret);
+  assert.equal(s.history.length, 2);
+});
+test("an interrupted response after expiration allows immediate retry", async () => {
+  const s = simulation();
+  await s.run("complete");
+  const expire = s.sessions.expire;
+  s.sessions.expire = (id) => {
+    expire(id);
+    throw Error("response lost");
+  };
+  assert.ok((await s.run("group")).error);
+  assert.ok((await s.run("group")).clientSecret);
+  assert.equal(s.history.filter((x) => x.status === "open").length, 1);
+});
