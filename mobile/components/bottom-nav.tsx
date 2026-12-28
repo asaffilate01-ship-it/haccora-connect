@@ -65,12 +65,10 @@ export function BottomNav() {
   ) {
     return null;
   }
-  const items =
-    role === "inspector"
-      ? inspectorItems.filter((item) =>
-          inspectorDestination(item.path, inspectorScopes, locationId),
-        )
-      : operationsItems;
+  const roleItems = role === "inspector" ? inspectorItems : operationsItems;
+  const items = roleItems.filter(
+    (item) => role !== "inspector" || inspectorDestination(item.path, inspectorScopes, locationId),
+  );
   return (
     <View
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 7) }]}

@@ -96,13 +96,9 @@ function EvidenceView({
       ) {
         tasks.push(
           Promise.resolve(query).then((result) => {
-            if (
-              !isCurrent() ||
-              result.error ||
-              result.count === null ||
-              !Number.isSafeInteger(result.count) ||
-              result.count < 0
-            )
+            if (result.error || result.count === null)
+              throw Error("Inspection evidence is incomplete");
+            if (!isCurrent() || !Number.isSafeInteger(result.count) || result.count < 0)
               throw Error("Inspection evidence is incomplete");
             return {
               label,

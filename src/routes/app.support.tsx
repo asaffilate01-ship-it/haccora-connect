@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -75,6 +75,23 @@ function formatDate(value: string) {
 
 function SupportPage() {
   const { user } = useAuth();
+  if (!user?.organizationId || user.platformRole || user.serviceStatus !== "active") return null;
+  return (
+    <CaseWorkspace
+      key={JSON.stringify([user.id, user.organizationId, user.role])}
+      org={user.organizationId}
+    />
+  );
+}
+
+function CaseWorkspace({ org }: { org: string }) {
+  const caseRequest = useRef(0);
+  const messageRequest = useRef(0);
+  const submitting = useRef(false);
+  const [failed, setFailed] = useState(false);
+  const [threadId, setThreadId] = useState("");
+  const [threadFailed, setThreadFailed] = useState(false);
+  const [total, setTotal] = useState<number | null>(null);
   const [cases, setCases] = useState<SupportCase[]>([]);
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -92,46 +109,77 @@ function SupportPage() {
   });
 
   const loadCases = useCallback(async () => {
-    if (!user?.organizationId) return;
+    const token = ++caseRequest.current;
     setLoading(true);
-    const { data, error: readError } = await supabase
-      .from("support_cases")
-      .select(
-        "id,case_number,category,subject,status,priority,reporter_email,created_at,updated_at",
-      )
-      .order("updated_at", { ascending: false })
-      .limit(100);
-    if (readError) setError(readError.message);
-    else {
-      const rows = (data ?? []) as SupportCase[];
+    try {
+      const {
+        data,
+        error: readError,
+        count,
+      } = await supabase
+        .from("support_cases")
+        .select(
+          "id,case_number,category,subject,status,priority,reporter_email,created_at,updated_at",
+          { count: "exact" },
+        )
+        .eq("organization_id", org)
+        .order("updated_at", { ascending: false })
+        .order("id")
+        .limit(100);
+      if (token !== caseRequest.current) return;
+      if (readError || !Array.isArray(data) || count === null) throw Error();
+      const rows = data as SupportCase[];
       setCases(rows);
+      setTotal(count);
+      setFailed(false);
       setSelectedId((current) =>
-        current && rows.some((supportCase) => supportCase.id === current)
-          ? current
-          : (rows[0]?.id ?? null),
+        current && rows.some((c) => c.id === current) ? current : (rows[0]?.id ?? null),
       );
+    } catch {
+      if (token !== caseRequest.current) return;
+      setSelectedId(null);
+      setCases([]);
+      setFailed(true);
+      setTotal(null);
+    } finally {
+      if (token === caseRequest.current) setLoading(false);
     }
-    setLoading(false);
-  }, [user?.organizationId]);
-
+  }, [org]);
   const loadMessages = useCallback(async (caseId: string) => {
-    const { data, error: readError } = await supabase
-      .from("support_case_messages")
-      .select("id,case_id,author_kind,author_label,body,created_at")
-      .eq("case_id", caseId)
-      .order("created_at", { ascending: true });
-    if (readError) setError(readError.message);
-    else setMessages((data ?? []) as SupportMessage[]);
+    const token = ++messageRequest.current;
+    setThreadId("");
+    setThreadFailed(false);
+    setMessages([]);
+    try {
+      const { data, error: readError } = await supabase
+        .from("support_case_messages")
+        .select("id,case_id,author_kind,author_label,body,created_at")
+        .eq("case_id", caseId)
+        .eq("is_internal", false)
+        .order("created_at", { ascending: true })
+        .order("id");
+      if (token !== messageRequest.current) return;
+      if (readError || !Array.isArray(data) || data.some((m) => m.case_id !== caseId))
+        throw Error();
+      setMessages(data as SupportMessage[]);
+      setThreadId(caseId);
+    } catch {
+      if (token === messageRequest.current) setThreadFailed(true);
+    }
   }, []);
-
   useEffect(() => {
     void loadCases();
+    return () => {
+      caseRequest.current++;
+    };
   }, [loadCases]);
-
   useEffect(() => {
+    setReply("");
     if (selectedId) void loadMessages(selectedId);
-    else setMessages([]);
-  }, [loadMessages, selectedId]);
+    return () => {
+      messageRequest.current++;
+    };
+  }, [selectedId, loadMessages]);
 
   const selected = useMemo(
     () => cases.find((supportCase) => supportCase.id === selectedId) ?? null,
@@ -143,44 +191,62 @@ function SupportPage() {
 
   const createCase = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
     setBusy(true);
-    setError("");
-    setNotice("");
-    const { data, error: createError } = await supabase.rpc("create_support_case", {
-      p_category: form.category,
-      p_subject: form.subject.trim(),
-      p_message: form.message.trim(),
-      p_priority: form.priority,
-    });
-    setBusy(false);
-    if (createError) {
-      setError(createError.message);
-      return;
+    try {
+      setError("");
+      setNotice("");
+      const { data, error: createError } = await supabase.rpc("create_support_case", {
+        p_category: form.category,
+        p_subject: form.subject.trim(),
+        p_message: form.message.trim(),
+        p_priority: form.priority,
+      });
+
+      if (createError) {
+        setError(createError.message);
+        return;
+      }
+      setForm({ category: "technical", priority: "normal", subject: "", message: "" });
+      setShowForm(false);
+      setNotice("Your support case was created. Replies will appear in this secure thread.");
+      await loadCases();
+      if (typeof data === "string") setSelectedId(data);
+    } catch {
+      setError("Creation could not be confirmed. Check your cases before retrying.");
+    } finally {
+      submitting.current = false;
+      setBusy(false);
     }
-    setForm({ category: "technical", priority: "normal", subject: "", message: "" });
-    setShowForm(false);
-    setNotice("Your support case was created. Replies will appear in this secure thread.");
-    await loadCases();
-    if (typeof data === "string") setSelectedId(data);
   };
 
   const sendReply = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selected || reply.trim().length < 2) return;
+    if (!selected || selected.id !== threadId || reply.trim().length < 2) return;
+    if (submitting.current) return;
+    submitting.current = true;
     setBusy(true);
-    setError("");
-    const { error: replyError } = await supabase.rpc("support_add_case_message", {
-      p_case_id: selected.id,
-      p_message: reply.trim(),
-    });
-    setBusy(false);
-    if (replyError) {
-      setError(replyError.message);
-      return;
+    try {
+      setError("");
+      const { error: replyError } = await supabase.rpc("support_add_case_message", {
+        p_case_id: selected.id,
+        p_message: reply.trim(),
+      });
+
+      if (replyError) {
+        setError(replyError.message);
+        return;
+      }
+      setReply("");
+      setNotice("Reply added to the case.");
+      await Promise.all([loadCases(), loadMessages(selected.id)]);
+    } catch {
+      setError("Delivery could not be confirmed. Check this thread before retrying.");
+    } finally {
+      submitting.current = false;
+      setBusy(false);
     }
-    setReply("");
-    setNotice("Reply added to the case.");
-    await Promise.all([loadCases(), loadMessages(selected.id)]);
   };
 
   return (
@@ -203,19 +269,34 @@ function SupportPage() {
         </button>
       </header>
 
-      <section className="grid gap-3 sm:grid-cols-3">
-        <Metric label="Open cases" value={openCount} icon={LifeBuoy} />
-        <Metric
-          label="Waiting for you"
-          value={cases.filter((supportCase) => supportCase.status === "pending_customer").length}
-          icon={Clock3}
-        />
-        <Metric
-          label="Resolved"
-          value={cases.filter((supportCase) => supportCase.status === "resolved").length}
-          icon={CheckCircle2}
-        />
-      </section>
+      {failed && (
+        <div role="alert">
+          Your cases could not be loaded.{" "}
+          <button className="btn-secondary min-h-11" onClick={() => void loadCases()}>
+            Retry cases
+          </button>
+        </div>
+      )}
+      {total !== null && total > cases.length && (
+        <p role="status">
+          Showing the latest {cases.length} of {total} cases. Counts cover this list only.
+        </p>
+      )}
+      {total !== null && (
+        <section className="grid gap-3 sm:grid-cols-3">
+          <Metric label="Open cases" value={openCount} icon={LifeBuoy} />
+          <Metric
+            label="Waiting for you"
+            value={cases.filter((supportCase) => supportCase.status === "pending_customer").length}
+            icon={Clock3}
+          />
+          <Metric
+            label="Resolved"
+            value={cases.filter((supportCase) => supportCase.status === "resolved").length}
+            icon={CheckCircle2}
+          />
+        </section>
+      )}
 
       <div className="rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm text-warning-foreground">
         <div className="flex items-start gap-2">
@@ -335,7 +416,7 @@ function SupportPage() {
             <div className="grid min-h-40 place-items-center">
               <Loader2 className="animate-spin" />
             </div>
-          ) : cases.length === 0 ? (
+          ) : failed ? null : cases.length === 0 ? (
             <div className="p-6 text-sm text-muted-foreground">No support cases yet.</div>
           ) : (
             <div className="max-h-[36rem] overflow-y-auto">
@@ -343,7 +424,15 @@ function SupportPage() {
                 <button
                   key={supportCase.id}
                   type="button"
-                  onClick={() => setSelectedId(supportCase.id)}
+                  disabled={busy}
+                  aria-pressed={selectedId === supportCase.id}
+                  onClick={() => {
+                    if (selectedId !== supportCase.id) {
+                      setError("");
+                      setNotice("");
+                      setSelectedId(supportCase.id);
+                    }
+                  }}
                   className={`w-full border-b border-border p-4 text-left transition-colors ${
                     selectedId === supportCase.id ? "bg-primary/8" : "hover:bg-secondary/50"
                   }`}
@@ -385,28 +474,42 @@ function SupportPage() {
                 </p>
               </div>
               <div className="flex-1 space-y-4 overflow-y-auto bg-secondary/20 p-5">
-                {messages.map((message) => (
-                  <article
-                    key={message.id}
-                    className={`max-w-2xl rounded-2xl border p-4 ${
-                      message.author_kind === "operator"
-                        ? "border-primary/20 bg-primary/5"
-                        : "ml-auto border-border bg-card"
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="font-black">
-                        {message.author_kind === "operator" ? "Haccora support" : "Your team"}
-                      </span>
-                      <span className="text-muted-foreground">
-                        {formatDate(message.created_at)}
-                      </span>
-                    </div>
-                    <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed">
-                      {message.body}
-                    </p>
-                  </article>
-                ))}
+                {threadFailed ? (
+                  <div role="alert">
+                    Messages unavailable.{" "}
+                    <button
+                      className="btn-secondary min-h-11"
+                      onClick={() => void loadMessages(selected.id)}
+                    >
+                      Retry messages
+                    </button>
+                  </div>
+                ) : threadId !== selected.id ? (
+                  <p role="status">Loading messages…</p>
+                ) : (
+                  messages.map((message) => (
+                    <article
+                      key={message.id}
+                      className={`max-w-2xl rounded-2xl border p-4 ${
+                        message.author_kind === "operator"
+                          ? "border-primary/20 bg-primary/5"
+                          : "ml-auto border-border bg-card"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-black">
+                          {message.author_kind === "operator" ? "Haccora support" : "Your team"}
+                        </span>
+                        <span className="text-muted-foreground">
+                          {formatDate(message.created_at)}
+                        </span>
+                      </div>
+                      <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed">
+                        {message.body}
+                      </p>
+                    </article>
+                  ))
+                )}
               </div>
               {selected.status !== "closed" && (
                 <form onSubmit={sendReply} className="border-t border-border p-4">
@@ -416,6 +519,7 @@ function SupportPage() {
                   <div className="flex items-end gap-3">
                     <textarea
                       id="support-reply"
+                      disabled={busy || threadId !== selected.id}
                       required
                       minLength={2}
                       maxLength={4000}
@@ -426,7 +530,8 @@ function SupportPage() {
                       placeholder="Add information or reply to Haccora support…"
                     />
                     <button
-                      disabled={busy || reply.trim().length < 2}
+                      aria-label="Send reply"
+                      disabled={busy || threadId !== selected.id || reply.trim().length < 2}
                       className="btn-alert-solid min-h-11 shrink-0 text-sm"
                     >
                       <Send size={16} /> <span className="hidden sm:inline">Reply</span>
