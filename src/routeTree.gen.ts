@@ -17,8 +17,6 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as FeaturesRouteImport } from './routes/features'
 import { Route as HealthDotjsonRouteImport } from './routes/health[.]json'
 import { Route as HelpRouteImport } from './routes/help'
-import { Route as StatusRouteImport } from './routes/status'
-import { Route as SupplierRouteImport } from './routes/supplier'
 import { Route as HomeRouteImport } from './routes/home'
 import { Route as LegalRouteImport } from './routes/legal'
 import { Route as LoginRouteImport } from './routes/login'
@@ -29,6 +27,8 @@ import { Route as PlatformSupportRouteImport } from './routes/platform-support'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as ReadinessDotjsonRouteImport } from './routes/readiness[.]json'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as StatusRouteImport } from './routes/status'
+import { Route as SupplierRouteImport } from './routes/supplier'
 import { Route as AppIndexRouteImport } from './routes/app.index'
 import { Route as AppAddOnsRouteImport } from './routes/app.add-ons'
 import { Route as AppAiAssistantRouteImport } from './routes/app.ai-assistant'
@@ -146,16 +146,6 @@ const HelpRoute = HelpRouteImport.update({
   path: '/help',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StatusRoute = StatusRouteImport.update({
-  id: '/status',
-  path: '/status',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SupplierRoute = SupplierRouteImport.update({
-  id: '/supplier',
-  path: '/supplier',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const HomeRoute = HomeRouteImport.update({
   id: '/home',
   path: '/home',
@@ -204,6 +194,16 @@ const ReadinessDotjsonRoute = ReadinessDotjsonRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StatusRoute = StatusRouteImport.update({
+  id: '/status',
+  path: '/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SupplierRoute = SupplierRouteImport.update({
+  id: '/supplier',
+  path: '/supplier',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -602,8 +602,6 @@ export interface FileRoutesByFullPath {
   '/features': typeof FeaturesRoute
   '/health.json': typeof HealthDotjsonRoute
   '/help': typeof HelpRoute
-  '/status': typeof StatusRoute
-  '/supplier': typeof SupplierRoute
   '/home': typeof HomeRoute
   '/legal': typeof LegalRouteWithChildren
   '/login': typeof LoginRoute
@@ -614,6 +612,8 @@ export interface FileRoutesByFullPath {
   '/pricing': typeof PricingRoute
   '/readiness.json': typeof ReadinessDotjsonRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/status': typeof StatusRoute
+  '/supplier': typeof SupplierRoute
   '/app/add-ons': typeof AppAddOnsRoute
   '/app/ai-assistant': typeof AppAiAssistantRoute
   '/app/alerts': typeof AppAlertsRoute
@@ -698,8 +698,6 @@ export interface FileRoutesByTo {
   '/features': typeof FeaturesRoute
   '/health.json': typeof HealthDotjsonRoute
   '/help': typeof HelpRoute
-  '/status': typeof StatusRoute
-  '/supplier': typeof SupplierRoute
   '/home': typeof HomeRoute
   '/legal': typeof LegalRouteWithChildren
   '/login': typeof LoginRoute
@@ -710,6 +708,8 @@ export interface FileRoutesByTo {
   '/pricing': typeof PricingRoute
   '/readiness.json': typeof ReadinessDotjsonRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/status': typeof StatusRoute
+  '/supplier': typeof SupplierRoute
   '/app/add-ons': typeof AppAddOnsRoute
   '/app/ai-assistant': typeof AppAiAssistantRoute
   '/app/alerts': typeof AppAlertsRoute
@@ -797,8 +797,6 @@ export interface FileRoutesById {
   '/features': typeof FeaturesRoute
   '/health.json': typeof HealthDotjsonRoute
   '/help': typeof HelpRoute
-  '/status': typeof StatusRoute
-  '/supplier': typeof SupplierRoute
   '/home': typeof HomeRoute
   '/legal': typeof LegalRouteWithChildren
   '/login': typeof LoginRoute
@@ -809,6 +807,8 @@ export interface FileRoutesById {
   '/pricing': typeof PricingRoute
   '/readiness.json': typeof ReadinessDotjsonRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/status': typeof StatusRoute
+  '/supplier': typeof SupplierRoute
   '/app/add-ons': typeof AppAddOnsRoute
   '/app/ai-assistant': typeof AppAiAssistantRoute
   '/app/alerts': typeof AppAlertsRoute
@@ -897,8 +897,6 @@ export interface FileRouteTypes {
     | '/features'
     | '/health.json'
     | '/help'
-    | '/status'
-    | '/supplier'
     | '/home'
     | '/legal'
     | '/login'
@@ -909,6 +907,8 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/readiness.json'
     | '/sitemap.xml'
+    | '/status'
+    | '/supplier'
     | '/app/add-ons'
     | '/app/ai-assistant'
     | '/app/alerts'
@@ -993,8 +993,6 @@ export interface FileRouteTypes {
     | '/features'
     | '/health.json'
     | '/help'
-    | '/status'
-    | '/supplier'
     | '/home'
     | '/legal'
     | '/login'
@@ -1005,6 +1003,8 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/readiness.json'
     | '/sitemap.xml'
+    | '/status'
+    | '/supplier'
     | '/app/add-ons'
     | '/app/ai-assistant'
     | '/app/alerts'
@@ -1091,8 +1091,6 @@ export interface FileRouteTypes {
     | '/features'
     | '/health.json'
     | '/help'
-    | '/status'
-    | '/supplier'
     | '/home'
     | '/legal'
     | '/login'
@@ -1103,6 +1101,8 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/readiness.json'
     | '/sitemap.xml'
+    | '/status'
+    | '/supplier'
     | '/app/add-ons'
     | '/app/ai-assistant'
     | '/app/alerts'
@@ -1190,8 +1190,6 @@ export interface RootRouteChildren {
   FeaturesRoute: typeof FeaturesRoute
   HealthDotjsonRoute: typeof HealthDotjsonRoute
   HelpRoute: typeof HelpRoute
-  StatusRoute: typeof StatusRoute
-  SupplierRoute: typeof SupplierRoute
   HomeRoute: typeof HomeRoute
   LegalRoute: typeof LegalRouteWithChildren
   LoginRoute: typeof LoginRoute
@@ -1202,6 +1200,8 @@ export interface RootRouteChildren {
   PricingRoute: typeof PricingRoute
   ReadinessDotjsonRoute: typeof ReadinessDotjsonRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  StatusRoute: typeof StatusRoute
+  SupplierRoute: typeof SupplierRoute
   CompareHaccoraVsFooddocsRoute: typeof CompareHaccoraVsFooddocsRoute
   CompareHaccoraVsLogitRoute: typeof CompareHaccoraVsLogitRoute
   FreeToolsHaccpPlanTemplateRoute: typeof FreeToolsHaccpPlanTemplateRoute
@@ -1273,20 +1273,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HelpRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/status': {
-      id: '/status'
-      path: '/status'
-      fullPath: '/status'
-      preLoaderRoute: typeof StatusRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/supplier': {
-      id: '/supplier'
-      path: '/supplier'
-      fullPath: '/supplier'
-      preLoaderRoute: typeof SupplierRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/home': {
       id: '/home'
       path: '/home'
@@ -1355,6 +1341,20 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/status': {
+      id: '/status'
+      path: '/status'
+      fullPath: '/status'
+      preLoaderRoute: typeof StatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/supplier': {
+      id: '/supplier'
+      path: '/supplier'
+      fullPath: '/supplier'
+      preLoaderRoute: typeof SupplierRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/': {
@@ -2065,8 +2065,6 @@ const rootRouteChildren: RootRouteChildren = {
   FeaturesRoute: FeaturesRoute,
   HealthDotjsonRoute: HealthDotjsonRoute,
   HelpRoute: HelpRoute,
-  StatusRoute: StatusRoute,
-  SupplierRoute: SupplierRoute,
   HomeRoute: HomeRoute,
   LegalRoute: LegalRouteWithChildren,
   LoginRoute: LoginRoute,
@@ -2077,6 +2075,8 @@ const rootRouteChildren: RootRouteChildren = {
   PricingRoute: PricingRoute,
   ReadinessDotjsonRoute: ReadinessDotjsonRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  StatusRoute: StatusRoute,
+  SupplierRoute: SupplierRoute,
   CompareHaccoraVsFooddocsRoute: CompareHaccoraVsFooddocsRoute,
   CompareHaccoraVsLogitRoute: CompareHaccoraVsLogitRoute,
   FreeToolsHaccpPlanTemplateRoute: FreeToolsHaccpPlanTemplateRoute,
