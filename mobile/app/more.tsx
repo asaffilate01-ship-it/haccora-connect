@@ -54,6 +54,13 @@ const groups: readonly Group[] = [
   [
     "Food safety",
     [
+      [
+        "Recalls and batches",
+        "/operations?view=recalls",
+        ["owner", "manager", "chef"],
+        ShieldCheck,
+      ],
+      ["Calibration", "/operations?view=calibration", ALL_TENANT_ROLES, ClipboardCheck],
       ["First seven shifts", "/first-week", ["owner", "manager"], BookOpenCheck],
       ["Safe methods", "/safe-methods", ALL_TENANT_ROLES, BookOpenCheck],
       ["Allergen lookup", "/allergens", ALL_TENANT_ROLES, ShieldCheck],
@@ -76,6 +83,12 @@ const groups: readonly Group[] = [
   [
     "People",
     [
+      [
+        "My shifts and clock",
+        "/operations?view=attendance",
+        ["owner", "manager", "staff"],
+        ClipboardCheck,
+      ],
       ["Training & certificates", "/training", ALL_TENANT_ROLES, GraduationCap],
       ["Staff induction", "/inductions", ALL_TENANT_ROLES, ClipboardCheck],
       ["Fitness to work", "/fitness-to-work", ALL_TENANT_ROLES, HeartPulse],
@@ -90,6 +103,7 @@ const groups: readonly Group[] = [
       ["Incident register", "/incidents?review=1", ["owner", "manager"], FileCheck2],
       ["Compliance coach", "/coach", ["owner", "manager"], Lightbulb],
       ["Switch company or premises", "/workspaces", ALL_TENANT_ROLES, Building2],
+      ["Dishbee and Omniqora", "/operations?view=partners", ["owner", "manager"], Building2],
       ["Business network", "/business-network", ["owner"], Building2],
       ["Billing & subscription", "/billing", ["owner"], CreditCard],
       ["Sync recovery", "/sync", ALL_WORKSPACE_ROLES, RefreshCw],

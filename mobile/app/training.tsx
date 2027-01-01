@@ -1,3 +1,4 @@
+import { checkCredential, credentialLink, credentialCode } from "@/lib/skillfinch";
 import { Redirect, router } from "expo-router";
 import { useCallback, useRef, useState, type ComponentProps } from "react";
 import {
@@ -185,9 +186,46 @@ function TrainingWorkspace() {
       );
       return;
     }
+    const skillfinch = provider.trim().toLowerCase() === "skillfinch";
+    const code = skillfinch ? credentialCode(reference) : null;
+    if (
+      skillfinch &&
+      (!code ||
+        visibleRecords.some(
+          (r) =>
+            r.provider?.trim().toLowerCase() === "skillfinch" &&
+            r.certificate_reference?.trim().toLowerCase() === code,
+        ))
+    ) {
+      Alert.alert(
+        "Check SkillFinch reference",
+        "Use a valid issuer code that is not already in the register.",
+      );
+      return;
+    }
     writeLock.current = true;
     setSaving(true);
     try {
+      if (code && process.env.EXPO_PUBLIC_SKILLFINCH_PUBLISHABLE_KEY) {
+        const issuer = await checkCredential(
+          code,
+          process.env.EXPO_PUBLIC_SKILLFINCH_PUBLISHABLE_KEY,
+        );
+        if (
+          issuer.status !== "active" ||
+          issuer.title.toLowerCase() !==
+            (courseId ? courses.find((c) => c.id === courseId)?.title_en : courseName)
+              ?.trim()
+              .toLowerCase() ||
+          issuer.expiry !== validTo
+        ) {
+          Alert.alert(
+            "Evidence needs review",
+            "Check the current certificate status, course title and expiry with SkillFinch.",
+          );
+          return;
+        }
+      }
       const result = await supabase
         .from("training_records")
         .insert({
@@ -197,7 +235,7 @@ function TrainingWorkspace() {
           course_id: courseId || null,
           course_name: courseId ? null : courseName.trim(),
           provider: provider.trim(),
-          certificate_reference: reference.trim() || null,
+          certificate_reference: code || reference.trim() || null,
           progress: 100,
           completed_at: `${completedOn}T12:00:00.000Z`,
           certificate_valid_to: validTo || null,
@@ -288,6 +326,14 @@ function TrainingWorkspace() {
               />
             ))}
           </View>
+          <Chip
+            label="SkillFinch certificate"
+            active={provider === "SkillFinch"}
+            onPress={() => {
+              setProvider("SkillFinch");
+              setCourseId("");
+            }}
+          />
           <Text style={styles.hint}>Course</Text>
           <View style={styles.chips}>
             {courses.map((course) => (
@@ -316,6 +362,25 @@ function TrainingWorkspace() {
             onChangeText={setReference}
             placeholder="Certificate reference (optional)"
           />
+          {provider.trim().toLowerCase() === "skillfinch" && (
+            <>
+              <Text>
+                Check the 32-character code with the issuer. Confirm the learner separately. An
+                issue date may differ from completion.
+              </Text>
+              <Pressable
+                accessibilityRole="link"
+                style={{ minHeight: 48, justifyContent: "center" }}
+                onPress={() => {
+                  const url = credentialLink(reference);
+                  if (!url) return Alert.alert("Enter a valid SkillFinch code");
+                  void Linking.openURL(url).catch(() => Alert.alert("Could not open SkillFinch"));
+                }}
+              >
+                <Text style={styles.link}>Check with SkillFinch ↗</Text>
+              </Pressable>
+            </>
+          )}
           <View style={styles.dateRow}>
             <Field
               value={completedOn}
@@ -415,6 +480,20 @@ function TrainingWorkspace() {
               {record.provider || "Provider not recorded"}
               {record.certificate_reference ? ` · ${record.certificate_reference}` : ""}
             </Text>
+            {record.provider?.trim().toLowerCase() === "skillfinch" &&
+              credentialLink(record.certificate_reference ?? "") && (
+                <Pressable
+                  accessibilityRole="link"
+                  style={{ minHeight: 48, justifyContent: "center" }}
+                  onPress={() =>
+                    void Linking.openURL(credentialLink(record.certificate_reference ?? "")!).catch(
+                      () => Alert.alert("Could not open SkillFinch"),
+                    )
+                  }
+                >
+                  <Text style={styles.link}>Check current issuer status ↗</Text>
+                </Pressable>
+              )}
             <Text style={styles.meta}>
               Expiry {record.certificate_valid_to || "not recorded"} · Completed{" "}
               {record.completed_at

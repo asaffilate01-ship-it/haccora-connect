@@ -1,3 +1,4 @@
+import { DishbeeReceiptReview } from "@/components/DishbeeReceiptReview";
 import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
 import { PartnerPilotReview } from "@/components/PartnerPilotReview";
 import { createFileRoute } from "@tanstack/react-router";
@@ -39,6 +40,7 @@ type Endpoint = {
 type Delivery = {
   id: string;
   endpoint_id: string;
+  event_id: string;
   event_type: string;
   status: string;
   attempts: number;
@@ -85,6 +87,7 @@ function IntegrationWorkspace() {
   const [dishbeeBusy, setDishbeeBusy] = useState(false);
   const dishbeeAction = useRef(false);
   const [name, setName] = useState("");
+  const [dulcis, setDulcis] = useState(false);
   const [url, setUrl] = useState("");
   const [dokuveraLabel, setDokuveraLabel] = useState("");
   const [dokuveraProjectId, setDokuveraProjectId] = useState("");
@@ -114,7 +117,7 @@ function IntegrationWorkspace() {
             .order("created_at", { ascending: false }),
           (supabase as any)
             .from("webhook_deliveries")
-            .select("id,endpoint_id,event_type,status,attempts,created_at")
+            .select("id,endpoint_id,event_id,event_type,status,attempts,created_at")
             .eq("organization_id", organizationId)
             .order("created_at", { ascending: false })
             .limit(25),
@@ -185,19 +188,23 @@ function IntegrationWorkspace() {
       requestId.current += 1;
     };
   }, [load]);
+  const destination = dulcis
+    ? "https://dulciscakes.com/api/public/webhooks/haccora-test/" + url.trim()
+    : url.trim();
+  const validDestination = dulcis
+    ? /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(url.trim())
+    : destination.startsWith("https://");
   const create = async () => {
-    if (loading || loadError || busy) return;
+    if (loading || loadError || busy || !validDestination || secret) return;
     setBusy(true);
     const { data, error } = await supabase.functions.invoke("integration-admin", {
       body: {
         action: "create_endpoint",
         name,
-        url,
-        event_types: [
-          "corrective_actions.insert",
-          "corrective_actions.update",
-          "workflow_runs.update",
-        ],
+        url: destination,
+        event_types: dulcis
+          ? ["integration.test"]
+          : ["corrective_actions.insert", "corrective_actions.update", "workflow_runs.update"],
       },
     });
     setBusy(false);
@@ -206,6 +213,7 @@ function IntegrationWorkspace() {
       setSecret(data.signing_secret);
       setName("");
       setUrl("");
+      setDulcis(false);
       void load();
     }
   };
@@ -401,6 +409,14 @@ function IntegrationWorkspace() {
           Prepare notice in Omniqora ↗
         </a>
       </details>
+      {organizationId && user?.locationId && dishbeeRuntime && !dishbeeUnavailable && (
+        <DishbeeReceiptReview
+          key={dishbeeRuntime.connectionId}
+          org={organizationId}
+          site={user.locationId}
+          connection={dishbeeRuntime.connectionId}
+        />
+      )}
       <PartnerPilotReview
         locations={locations}
         available={!dishbeeUnavailable}
@@ -768,8 +784,29 @@ function IntegrationWorkspace() {
           </span>
           <div className="font-display text-xl">{"Add endpoint"}</div>
         </div>
+        <label className="flex min-h-12 gap-3 items-center font-semibold">
+          <input
+            type="checkbox"
+            checked={dulcis}
+            disabled={busy || !!secret}
+            onChange={(e) => {
+              setDulcis(e.target.checked);
+              setName(e.target.checked ? "Dulcis · signed test" : "");
+              setUrl("");
+            }}
+          />
+          Dulcis Cakes · signed test only
+        </label>
+        {dulcis && (
+          <p className="text-sm">
+            Use the approved supplier endpoint UUID. Store the signing secret in Dulcis server
+            configuration, then choose Test and compare the event ID with the supplier receipt. No
+            orders, lots or allergen records are shared.
+          </p>
+        )}
         <div className="grid gap-3 md:grid-cols-2">
           <input
+            aria-label="Endpoint name"
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder={"Name"}
@@ -778,13 +815,14 @@ function IntegrationWorkspace() {
           <input
             value={url}
             onChange={(event) => setUrl(event.target.value)}
-            placeholder="https://example.com/haccora"
+            aria-label={dulcis ? "Dulcis endpoint UUID" : "Endpoint URL"}
+            placeholder={dulcis ? "Supplier endpoint UUID" : "https://example.com/haccora"}
             inputMode="url"
             className="min-h-11 rounded-xl border border-input bg-background px-3 text-sm"
           />
         </div>
         <button
-          disabled={busy || name.trim().length < 2 || !url.startsWith("https://")}
+          disabled={busy || !!secret || name.trim().length < 2 || !validDestination}
           onClick={() => void create()}
           className="min-h-11 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50"
         >
@@ -808,7 +846,10 @@ function IntegrationWorkspace() {
                       {endpoint.enabled ? (
                         <span className="text-success">
                           <CheckCircle2 className="mr-1 inline" size={12} />
-                          {"Active"}
+                          {endpoint.event_types?.length === 1 &&
+                          endpoint.event_types[0] === "integration.test"
+                            ? "Test only"
+                            : "Active"}
                         </span>
                       ) : (
                         "Disabled"
@@ -857,6 +898,11 @@ function IntegrationWorkspace() {
                   </span>
                 </div>
                 <div className="mt-1 text-xs text-muted-foreground">
+                  <div className="break-all">
+                    {endpoints.find((e) => e.id === delivery.endpoint_id)?.name ||
+                      "Endpoint unavailable"}{" "}
+                    · {delivery.event_id}
+                  </div>
                   {"Attempts"}: {delivery.attempts} ·{" "}
                   {new Date(delivery.created_at).toLocaleString("en-GB")}
                 </div>

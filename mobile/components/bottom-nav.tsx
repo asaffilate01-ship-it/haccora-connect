@@ -88,6 +88,7 @@ export function BottomNav() {
             !items.some((entry) => entry.path === pathname) &&
             [
               "/stock",
+              "/operations",
               "/orders",
               "/purchasing",
               "/suppliers",

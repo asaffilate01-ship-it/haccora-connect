@@ -393,6 +393,7 @@ async function projectEvent(db: Db, connection: any, event: Event, locationId: s
       .from("corrective_actions")
       .select("id")
       .eq("organization_id", org)
+      .eq("location_id", locationId)
       .eq("source_table", "dishbee")
       .eq("source_id", sourceId)
       .maybeSingle();
