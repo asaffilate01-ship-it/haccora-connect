@@ -83,6 +83,8 @@ import { Route as AppTrainingRouteImport } from './routes/app.training'
 import { Route as AppUkComplianceRouteImport } from './routes/app.uk-compliance'
 import { Route as AppWasteRouteImport } from './routes/app.waste'
 import { Route as AppWorkflowsRouteImport } from './routes/app.workflows'
+import { Route as AreasIndexRouteImport } from './routes/areas.index'
+import { Route as AreasDistrictRouteImport } from './routes/areas.$district'
 import { Route as BlogIndexRouteImport } from './routes/blog.index'
 import { Route as BlogSlugRouteImport } from './routes/blog.$slug'
 import { Route as CompareHaccoraVsFooddocsRouteImport } from './routes/compare.haccora-vs-fooddocs'
@@ -476,6 +478,16 @@ const AppWorkflowsRoute = AppWorkflowsRouteImport.update({
   path: '/workflows',
   getParentRoute: () => AppRoute,
 } as any)
+const AreasIndexRoute = AreasIndexRouteImport.update({
+  id: '/areas/',
+  path: '/areas/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AreasDistrictRoute = AreasDistrictRouteImport.update({
+  id: '/areas/$district',
+  path: '/areas/$district',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BlogIndexRoute = BlogIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -667,6 +679,7 @@ export interface FileRoutesByFullPath {
   '/app/uk-compliance': typeof AppUkComplianceRoute
   '/app/waste': typeof AppWasteRoute
   '/app/workflows': typeof AppWorkflowsRoute
+  '/areas/$district': typeof AreasDistrictRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/compare/haccora-vs-fooddocs': typeof CompareHaccoraVsFooddocsRoute
   '/compare/haccora-vs-logit': typeof CompareHaccoraVsLogitRoute
@@ -684,6 +697,7 @@ export interface FileRoutesByFullPath {
   '/legal/terms': typeof LegalTermsRoute
   '/solutions/$slug': typeof SolutionsSlugRoute
   '/app/': typeof AppIndexRoute
+  '/areas/': typeof AreasIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/api/integrations/dishbee': typeof ApiIntegrationsDishbeeRoute
   '/api/public/malware-scan': typeof ApiPublicMalwareScanRoute
@@ -763,6 +777,7 @@ export interface FileRoutesByTo {
   '/app/uk-compliance': typeof AppUkComplianceRoute
   '/app/waste': typeof AppWasteRoute
   '/app/workflows': typeof AppWorkflowsRoute
+  '/areas/$district': typeof AreasDistrictRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/compare/haccora-vs-fooddocs': typeof CompareHaccoraVsFooddocsRoute
   '/compare/haccora-vs-logit': typeof CompareHaccoraVsLogitRoute
@@ -780,6 +795,7 @@ export interface FileRoutesByTo {
   '/legal/terms': typeof LegalTermsRoute
   '/solutions/$slug': typeof SolutionsSlugRoute
   '/app': typeof AppIndexRoute
+  '/areas': typeof AreasIndexRoute
   '/blog': typeof BlogIndexRoute
   '/api/integrations/dishbee': typeof ApiIntegrationsDishbeeRoute
   '/api/public/malware-scan': typeof ApiPublicMalwareScanRoute
@@ -862,6 +878,7 @@ export interface FileRoutesById {
   '/app/uk-compliance': typeof AppUkComplianceRoute
   '/app/waste': typeof AppWasteRoute
   '/app/workflows': typeof AppWorkflowsRoute
+  '/areas/$district': typeof AreasDistrictRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/compare/haccora-vs-fooddocs': typeof CompareHaccoraVsFooddocsRoute
   '/compare/haccora-vs-logit': typeof CompareHaccoraVsLogitRoute
@@ -879,6 +896,7 @@ export interface FileRoutesById {
   '/legal/terms': typeof LegalTermsRoute
   '/solutions/$slug': typeof SolutionsSlugRoute
   '/app/': typeof AppIndexRoute
+  '/areas/': typeof AreasIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/api/integrations/dishbee': typeof ApiIntegrationsDishbeeRoute
   '/api/public/malware-scan': typeof ApiPublicMalwareScanRoute
@@ -962,6 +980,7 @@ export interface FileRouteTypes {
     | '/app/uk-compliance'
     | '/app/waste'
     | '/app/workflows'
+    | '/areas/$district'
     | '/blog/$slug'
     | '/compare/haccora-vs-fooddocs'
     | '/compare/haccora-vs-logit'
@@ -979,6 +998,7 @@ export interface FileRouteTypes {
     | '/legal/terms'
     | '/solutions/$slug'
     | '/app/'
+    | '/areas/'
     | '/blog/'
     | '/api/integrations/dishbee'
     | '/api/public/malware-scan'
@@ -1058,6 +1078,7 @@ export interface FileRouteTypes {
     | '/app/uk-compliance'
     | '/app/waste'
     | '/app/workflows'
+    | '/areas/$district'
     | '/blog/$slug'
     | '/compare/haccora-vs-fooddocs'
     | '/compare/haccora-vs-logit'
@@ -1075,6 +1096,7 @@ export interface FileRouteTypes {
     | '/legal/terms'
     | '/solutions/$slug'
     | '/app'
+    | '/areas'
     | '/blog'
     | '/api/integrations/dishbee'
     | '/api/public/malware-scan'
@@ -1156,6 +1178,7 @@ export interface FileRouteTypes {
     | '/app/uk-compliance'
     | '/app/waste'
     | '/app/workflows'
+    | '/areas/$district'
     | '/blog/$slug'
     | '/compare/haccora-vs-fooddocs'
     | '/compare/haccora-vs-logit'
@@ -1173,6 +1196,7 @@ export interface FileRouteTypes {
     | '/legal/terms'
     | '/solutions/$slug'
     | '/app/'
+    | '/areas/'
     | '/blog/'
     | '/api/integrations/dishbee'
     | '/api/public/malware-scan'
@@ -1202,6 +1226,7 @@ export interface RootRouteChildren {
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StatusRoute: typeof StatusRoute
   SupplierRoute: typeof SupplierRoute
+  AreasDistrictRoute: typeof AreasDistrictRoute
   CompareHaccoraVsFooddocsRoute: typeof CompareHaccoraVsFooddocsRoute
   CompareHaccoraVsLogitRoute: typeof CompareHaccoraVsLogitRoute
   FreeToolsHaccpPlanTemplateRoute: typeof FreeToolsHaccpPlanTemplateRoute
@@ -1210,6 +1235,7 @@ export interface RootRouteChildren {
   IndustriesRestaurantsAndCafesRoute: typeof IndustriesRestaurantsAndCafesRoute
   IndustriesTakeawaysAndFastFoodRoute: typeof IndustriesTakeawaysAndFastFoodRoute
   SolutionsSlugRoute: typeof SolutionsSlugRoute
+  AreasIndexRoute: typeof AreasIndexRoute
   ApiIntegrationsDishbeeRoute: typeof ApiIntegrationsDishbeeRoute
   ApiPublicMalwareScanRoute: typeof ApiPublicMalwareScanRoute
   ApiPublicPaymentsWebhookRoute: typeof ApiPublicPaymentsWebhookRoute
@@ -1735,6 +1761,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppWorkflowsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/areas/': {
+      id: '/areas/'
+      path: '/areas'
+      fullPath: '/areas/'
+      preLoaderRoute: typeof AreasIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/areas/$district': {
+      id: '/areas/$district'
+      path: '/areas/$district'
+      fullPath: '/areas/$district'
+      preLoaderRoute: typeof AreasDistrictRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/blog/': {
       id: '/blog/'
       path: '/'
@@ -2077,6 +2117,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   StatusRoute: StatusRoute,
   SupplierRoute: SupplierRoute,
+  AreasDistrictRoute: AreasDistrictRoute,
   CompareHaccoraVsFooddocsRoute: CompareHaccoraVsFooddocsRoute,
   CompareHaccoraVsLogitRoute: CompareHaccoraVsLogitRoute,
   FreeToolsHaccpPlanTemplateRoute: FreeToolsHaccpPlanTemplateRoute,
@@ -2085,6 +2126,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndustriesRestaurantsAndCafesRoute: IndustriesRestaurantsAndCafesRoute,
   IndustriesTakeawaysAndFastFoodRoute: IndustriesTakeawaysAndFastFoodRoute,
   SolutionsSlugRoute: SolutionsSlugRoute,
+  AreasIndexRoute: AreasIndexRoute,
   ApiIntegrationsDishbeeRoute: ApiIntegrationsDishbeeRoute,
   ApiPublicMalwareScanRoute: ApiPublicMalwareScanRoute,
   ApiPublicPaymentsWebhookRoute: ApiPublicPaymentsWebhookRoute,

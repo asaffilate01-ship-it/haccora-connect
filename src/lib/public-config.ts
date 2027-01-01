@@ -24,7 +24,7 @@ export const PUBLIC_CONFIG = {
     postalCity: withDefault("VITE_LEGAL_POSTAL_CITY", "London, England, W1S 4JL"),
     registeredIn: withDefault("VITE_LEGAL_REGISTERED_IN", "England and Wales"),
     companyNumber: withDefault("VITE_LEGAL_COMPANY_NUMBER", "17447177"),
-    email: withDefault("VITE_LEGAL_EMAIL", `support@${COMPANY_DOMAIN}`),
+    email: withDefault("VITE_LEGAL_EMAIL", `info@${COMPANY_DOMAIN}`),
     phone: value("VITE_LEGAL_PHONE"),
     vatId: value("VITE_LEGAL_VAT_ID"),
     icoRegistration: value("VITE_LEGAL_ICO_REGISTRATION"),

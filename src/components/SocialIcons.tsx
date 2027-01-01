@@ -162,13 +162,24 @@ export function FollowBar({ dark = false }: { dark?: boolean }) {
   const cls = dark
     ? "inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-[color:var(--color-alert-red)] transition"
     : "inline-flex h-10 w-10 items-center justify-center rounded-full bg-black text-white hover:bg-[color:var(--color-alert-red)] transition";
-  const items: { label: string; href: string; Icon: React.ComponentType<{ size?: number }> }[] = [
-    { label: "LinkedIn", href: "https://www.linkedin.com/company/haccora", Icon: Linkedin },
-    { label: "X", href: "https://twitter.com/haccora", Icon: XIcon },
-    { label: "Instagram", href: "https://instagram.com/haccora", Icon: Instagram },
-    { label: "Facebook", href: "https://facebook.com/haccora", Icon: Facebook },
-    { label: "YouTube", href: "https://youtube.com/@haccora", Icon: Youtube },
-  ];
+  const network = [
+    ["LinkedIn", "www.linkedin.com/company/", import.meta.env.VITE_HACCORA_LINKEDIN, Linkedin],
+    ["X", "x.com/", import.meta.env.VITE_HACCORA_X, XIcon],
+    ["Instagram", "www.instagram.com/", import.meta.env.VITE_HACCORA_INSTAGRAM, Instagram],
+    ["Facebook", "www.facebook.com/", import.meta.env.VITE_HACCORA_FACEBOOK, Facebook],
+    ["YouTube", "www.youtube.com/@", import.meta.env.VITE_HACCORA_YOUTUBE, Youtube],
+    ["TikTok", "www.tiktok.com/@", import.meta.env.VITE_HACCORA_TIKTOK, LinkIcon],
+    ["WhatsApp", "wa.me/", import.meta.env.VITE_HACCORA_WHATSAPP, LinkIcon],
+  ] as const;
+  const items = network.flatMap(([label, host, id, Icon]) => {
+    if (
+      typeof id !== "string" ||
+      !(label === "WhatsApp" ? /^44[1-9]\d{9}$/ : /^[A-Za-z0-9_][A-Za-z0-9_.-]{1,79}$/).test(id)
+    )
+      return [];
+    return [{ label, href: "https://" + host + id, Icon }];
+  });
+  if (!items.length) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
       {items.map(({ label, href, Icon }) => (

@@ -1,3 +1,4 @@
+import { brandedMail } from "../_shared/branded-mail.ts";
 import { z } from "zod";
 import {
   env,
@@ -115,13 +116,15 @@ Deno.serve(async (request) => {
         "Content-Type": "application/json",
         "Idempotency-Key": `haccora-invite-${invitation.id}`,
       },
-      body: JSON.stringify({
+      body: JSON.stringify(brandedMail({
         from: env("NOTIFICATION_FROM_EMAIL"),
         to: [input.email],
         subject: "You have been invited to Haccora",
         text:
-          `You have been assigned the ${input.role} role at ${assignedLocation.name}. Open this secure invitation link to sign in or create your account. The link expires in seven days.\n\n${redirectTo}`,
-      }),
+          `You have been assigned the ${input.role} role at ${assignedLocation.name}. Open this secure invitation link to sign in or create your account. The link expires in seven days.`,
+        link: redirectTo,
+        label: "Review invitation",
+      })),
     });
     if (!invited.ok) {
       await supabase
