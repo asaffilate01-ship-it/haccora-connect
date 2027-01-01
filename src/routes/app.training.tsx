@@ -1,3 +1,4 @@
+import { checkCredential, credentialLink } from "@/lib/skillfinch";
 import { BusinessServicePrompt } from "@/components/BusinessServicePrompt";
 import { FoodHygieneRegister } from "@/components/FoodHygieneRegister";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -32,6 +33,8 @@ interface Course {
   required: boolean;
 }
 interface Record_ {
+  provider: string | null;
+  certificate_reference: string | null;
   id: string;
   user_id: string;
   course_id: string | null;
@@ -256,10 +259,33 @@ function TrainingWorkspace() {
     if (!user || !organizationId || !canVerify || !completedAt || record.verified_at) {
       return;
     }
-    if (!window.confirm("Confirm that you reviewed the staff identity and training evidence?")) {
+    const issuer = record.provider?.trim().toLowerCase() === "skillfinch";
+    if (
+      !window.confirm(
+        issuer
+          ? "Confirm the learner identity and that you have checked this certificate directly with SkillFinch. The public result alone does not identify the learner."
+          : "Confirm that you reviewed the staff identity and training evidence?",
+      )
+    ) {
       return;
     }
     await write(async () => {
+      if (issuer) {
+        const code = record.certificate_reference ?? "";
+        if (!credentialLink(code)) throw Error("Invalid SkillFinch reference");
+        const key = import.meta.env.VITE_SKILLFINCH_PUBLISHABLE_KEY;
+        if (key) {
+          const result = await checkCredential(code, key);
+          const course =
+            courses.find((c) => c.id === record.course_id)?.title_en ?? record.course_name;
+          if (
+            result.status !== "active" ||
+            result.title.toLowerCase() !== course?.trim().toLowerCase() ||
+            result.expiry !== (record.certificate_valid_to ?? "")
+          )
+            throw Error("SkillFinch status or evidence does not match");
+        }
+      }
       const { data, error } = await supabase
         .from("training_records")
         .update({
@@ -411,10 +437,10 @@ function TrainingWorkspace() {
       ) : tab === "team" && canSeeAll ? (
         <div className="surface overflow-hidden">
           <div className="hidden md:grid grid-cols-12 text-xs uppercase tracking-widest text-muted-foreground bg-secondary/60 px-5 py-3">
-            <div className="col-span-4">{"Staff"}</div>
-            <div className="col-span-3">{"Course"}</div>
-            <div className="col-span-2">{"Progress"}</div>
-            <div className="col-span-3">{"Valid to"}</div>
+            <div className="md:col-span-4">{"Staff"}</div>
+            <div className="md:col-span-3">{"Course"}</div>
+            <div className="md:col-span-2">{"Progress"}</div>
+            <div className="md:col-span-3">{"Valid to"}</div>
           </div>
           <ul className="divide-y divide-border">
             {records.length === 0 && (
@@ -423,17 +449,34 @@ function TrainingWorkspace() {
             {records.map((r) => {
               const c = courses.find((x) => x.id === r.course_id);
               return (
-                <li key={r.id} className="grid grid-cols-12 items-center px-5 py-3 text-sm">
-                  <div className="col-span-4">{profiles[r.user_id] ?? r.user_id.slice(0, 8)}</div>
-                  <div className="col-span-3 text-xs">{c?.title_en ?? r.course_name ?? "—"}</div>
-                  <div className="col-span-2">
+                <li
+                  key={r.id}
+                  className="grid gap-y-2 md:grid-cols-12 items-center px-5 py-3 text-sm"
+                >
+                  <div className="md:col-span-4">
+                    {profiles[r.user_id] ?? r.user_id.slice(0, 8)}
+                  </div>
+                  <div className="md:col-span-3 text-xs">{c?.title_en ?? r.course_name ?? "—"}</div>
+                  <div className="md:col-span-2">
                     <div className="h-2 rounded-full bg-secondary overflow-hidden">
                       <div className="h-full bg-primary" style={{ width: `${r.progress}%` }} />
                     </div>
                   </div>
-                  <div className="col-span-3 text-xs">
+                  <div className="md:col-span-3 text-xs">
+                    <div>Expiry {r.certificate_valid_to || "unknown"}</div>
+                    {r.provider?.trim().toLowerCase() === "skillfinch" &&
+                      credentialLink(r.certificate_reference ?? "") && (
+                        <a
+                          href={credentialLink(r.certificate_reference ?? "")!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-11 items-center underline"
+                        >
+                          Check SkillFinch ↗
+                        </a>
+                      )}
                     {r.verified_at && r.verified_by ? (
-                      <span className="font-mono">{r.verified_at.slice(0, 10)}</span>
+                      <span className="font-mono">Reviewed {r.verified_at.slice(0, 10)}</span>
                     ) : r.completed_at && canVerify ? (
                       <button
                         disabled={busy}
@@ -462,10 +505,10 @@ function TrainingWorkspace() {
       ) : (
         <div className="surface overflow-hidden">
           <div className="grid grid-cols-12 text-xs uppercase tracking-widest text-muted-foreground bg-secondary/60 px-5 py-3">
-            <div className="col-span-4">{"Staff"}</div>
-            <div className="col-span-4">{"Certificate"}</div>
-            <div className="col-span-2">{"Completed"}</div>
-            <div className="col-span-2">{"Valid to"}</div>
+            <div className="md:col-span-4">{"Staff"}</div>
+            <div className="md:col-span-4">{"Certificate"}</div>
+            <div className="md:col-span-2">{"Completed"}</div>
+            <div className="md:col-span-2">{"Valid to"}</div>
           </div>
           <ul className="divide-y divide-border">
             {records.filter((r) => r.verified_at && r.verified_by && r.completed_at).length ===
@@ -479,16 +522,19 @@ function TrainingWorkspace() {
               .map((r) => {
                 const c = courses.find((x) => x.id === r.course_id);
                 return (
-                  <li key={r.id} className="grid grid-cols-12 items-center px-5 py-3 text-sm">
-                    <div className="col-span-4 flex items-center gap-2">
+                  <li
+                    key={r.id}
+                    className="grid gap-y-2 md:grid-cols-12 items-center px-5 py-3 text-sm"
+                  >
+                    <div className="md:col-span-4 flex items-center gap-2">
                       <Award size={14} className="text-primary" />
                       {profiles[r.user_id] ?? "—"}
                     </div>
-                    <div className="col-span-4">{c?.title_en ?? r.course_name ?? "—"}</div>
-                    <div className="col-span-2 text-xs font-mono">
+                    <div className="md:col-span-4">{c?.title_en ?? r.course_name ?? "—"}</div>
+                    <div className="md:col-span-2 text-xs font-mono">
                       {r.completed_at?.slice(0, 10)}
                     </div>
-                    <div className="col-span-2 text-xs font-mono">
+                    <div className="md:col-span-2 text-xs font-mono">
                       {r.certificate_valid_to ?? "No expiry recorded"}
                       <div className="mt-1 text-xs">
                         {trainingCertificateState(r, today, horizon)}

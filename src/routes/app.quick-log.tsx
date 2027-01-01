@@ -117,6 +117,7 @@ const QUICK_ACTIONS: QuickAction[] = [
 
 function QuickLog() {
   const { user } = useAuth();
+  const [group, setGroup] = useState("All");
   const [query, setQuery] = useState("");
   if (!user) return null;
   if (
@@ -137,8 +138,18 @@ function QuickLog() {
       (!item.action || can(user.role, item.action, user.actionPermissions)),
   );
 
-  const matching = visible.filter((item) =>
-    matchesWorkspaceSearch(query, item.title, item.body, item.to),
+  const groupFor = (to: string) =>
+    ["/app/goodsin", "/app/waste", "/app/ppds"].includes(to)
+      ? "Food & stock"
+      : ["/app/incidents", "/app/recalls"].includes(to)
+        ? "Issues"
+        : "Shift tasks";
+  const groups = ["All", ...new Set(visible.map((item) => groupFor(item.to)))];
+  const current = groups.includes(group) ? group : "All";
+  const matching = visible.filter(
+    (item) =>
+      (current === "All" || groupFor(item.to) === current) &&
+      matchesWorkspaceSearch(query, item.title, item.body, item.to),
   );
 
   return (
@@ -152,6 +163,19 @@ function QuickLog() {
         </p>
       </header>
 
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Task type">
+        {groups.map((name) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={current === name}
+            className="min-h-12 rounded-full border px-4 text-sm font-semibold aria-pressed:bg-foreground aria-pressed:text-background"
+            onClick={() => setGroup(name)}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
       <div className="space-y-2">
         <label htmlFor="quick-log-search" className="text-sm font-semibold">
           Find an authorised task
@@ -161,14 +185,20 @@ function QuickLog() {
             id="quick-log-search"
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setGroup("All");
+              setQuery(event.target.value);
+            }}
             placeholder="e.g. freezer, QR code or delivery"
             className="min-h-12 min-w-0 flex-1 rounded-lg border border-input bg-background px-3"
           />
           {query && (
             <button
               type="button"
-              onClick={() => setQuery("")}
+              onClick={() => {
+                setGroup("All");
+                setQuery("");
+              }}
               className="min-h-12 rounded-lg border border-border px-3 text-sm font-medium"
             >
               Clear

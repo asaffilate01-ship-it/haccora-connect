@@ -27,7 +27,16 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react-native";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 import { getNativeDemoRoleOptions } from "@/lib/native-demo-role-options";
@@ -45,6 +54,13 @@ const groups: readonly Group[] = [
   [
     "Food safety",
     [
+      [
+        "Recalls and batches",
+        "/operations?view=recalls",
+        ["owner", "manager", "chef"],
+        ShieldCheck,
+      ],
+      ["Calibration", "/operations?view=calibration", ALL_TENANT_ROLES, ClipboardCheck],
       ["First seven shifts", "/first-week", ["owner", "manager"], BookOpenCheck],
       ["Safe methods", "/safe-methods", ALL_TENANT_ROLES, BookOpenCheck],
       ["Allergen lookup", "/allergens", ALL_TENANT_ROLES, ShieldCheck],
@@ -67,6 +83,12 @@ const groups: readonly Group[] = [
   [
     "People",
     [
+      [
+        "My shifts and clock",
+        "/operations?view=attendance",
+        ["owner", "manager", "staff"],
+        ClipboardCheck,
+      ],
       ["Training & certificates", "/training", ALL_TENANT_ROLES, GraduationCap],
       ["Staff induction", "/inductions", ALL_TENANT_ROLES, ClipboardCheck],
       ["Fitness to work", "/fitness-to-work", ALL_TENANT_ROLES, HeartPulse],
@@ -81,6 +103,7 @@ const groups: readonly Group[] = [
       ["Incident register", "/incidents?review=1", ["owner", "manager"], FileCheck2],
       ["Compliance coach", "/coach", ["owner", "manager"], Lightbulb],
       ["Switch company or premises", "/workspaces", ALL_TENANT_ROLES, Building2],
+      ["Dishbee and Omniqora", "/operations?view=partners", ["owner", "manager"], Building2],
       ["Business network", "/business-network", ["owner"], Building2],
       ["Billing & subscription", "/billing", ["owner"], CreditCard],
       ["Sync recovery", "/sync", ALL_WORKSPACE_ROLES, RefreshCw],
@@ -92,6 +115,8 @@ const groups: readonly Group[] = [
 export default function More() {
   const workspace = useSession();
   const { session, workspaceReady, loading, role, serviceStatus } = workspace;
+  const { width, fontScale } = useWindowDimensions();
+  const wide = Math.min(width, 1024) / Math.max(1, fontScale) >= 680;
   const [query, setQuery] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   const signingOutRef = useRef(false);
@@ -188,35 +213,6 @@ export default function More() {
       <Text numberOfLines={1} style={styles.workspace}>
         {[organizationName, locationName].filter(Boolean).join(" · ") || "Your Haccora workspace"}
       </Text>
-      <Text style={styles.intro}>
-        Frequent tasks stay under Log. Less-used evidence, people and management tools are grouped
-        here.
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: signingOut, busy: signingOut }}
-        disabled={signingOut}
-        onPress={() => switchAccount()}
-        style={({ pressed }) => [styles.account, pressed && styles.pressed]}
-      >
-        <LogOut size={18} color={colours.brand} />
-        <Text style={styles.label}>
-          {signingOut ? "Signing out…" : "Sign out / switch account"}
-        </Text>
-        <ChevronRight size={18} color={colours.subtle} />
-      </Pressable>
-      {trainingIdentity && (
-        <Pressable
-          accessibilityRole="button"
-          disabled={signingOut}
-          onPress={() => switchAccount(true)}
-          style={styles.account}
-        >
-          <Users size={18} color={colours.brand} />
-          <Text style={styles.label}>Switch demo role or business</Text>
-          <ChevronRight size={18} color={colours.subtle} />
-        </Pressable>
-      )}
       <View style={styles.search}>
         <Search size={18} color={colours.muted} />
         <TextInput
@@ -260,33 +256,59 @@ export default function More() {
           )}
         </View>
       )}
-
-      {visibleGroups.map(([name, items]) => (
-        <View key={name} style={styles.group}>
-          <Text style={styles.groupTitle}>{name}</Text>
-          {items.map(([label, route, , Icon]) => (
-            <Pressable
-              accessibilityRole="button"
-              key={route}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-              onPress={() => router.push(route)}
-            >
-              <View style={styles.icon}>
-                <Icon color={colours.brand} size={17} strokeWidth={2.35} />
-              </View>
-              <Text style={styles.label}>{label}</Text>
-              <ChevronRight color={colours.subtle} size={18} />
-            </Pressable>
-          ))}
-        </View>
-      ))}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, alignItems: "flex-start" }}>
+        {visibleGroups.map(([name, items]) => (
+          <View key={name} style={[styles.group, { width: wide ? "49%" : "100%" }]}>
+            <Text style={styles.groupTitle}>{name}</Text>
+            {items.map(([label, route, , Icon]) => (
+              <Pressable
+                accessibilityRole="button"
+                key={route}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                onPress={() => router.push(route)}
+              >
+                <View style={styles.icon}>
+                  <Icon color={colours.brand} size={17} strokeWidth={2.35} />
+                </View>
+                <Text style={styles.label}>{label}</Text>
+                <ChevronRight color={colours.subtle} size={18} />
+              </Pressable>
+            ))}
+          </View>
+        ))}
+      </View>{" "}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: signingOut, busy: signingOut }}
+        disabled={signingOut}
+        onPress={() => switchAccount()}
+        style={({ pressed }) => [styles.account, pressed && styles.pressed]}
+      >
+        <LogOut size={18} color={colours.brand} />
+        <Text style={styles.label}>
+          {signingOut ? "Signing out…" : "Sign out / switch account"}
+        </Text>
+        <ChevronRight size={18} color={colours.subtle} />
+      </Pressable>
+      {trainingIdentity && (
+        <Pressable
+          accessibilityRole="button"
+          disabled={signingOut}
+          onPress={() => switchAccount(true)}
+          style={styles.account}
+        >
+          <Users size={18} color={colours.brand} />
+          <Text style={styles.label}>Switch demo role or business</Text>
+          <ChevronRight size={18} color={colours.subtle} />
+        </Pressable>
+      )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   canvas: { backgroundColor: colours.canvas },
-  page: { ...screen, gap: 10 },
+  page: { ...screen, maxWidth: 1024, gap: 10 },
   eyebrow: {
     color: colours.brand,
     fontSize: typeScale.micro,

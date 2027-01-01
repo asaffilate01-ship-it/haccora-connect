@@ -1,3 +1,4 @@
+import { allowDelivery } from "../_shared/dulcis.ts";
 import { decryptSecret, hmacHex } from "../_shared/integration-crypto.ts";
 import {
   constantTimeEqual,
@@ -64,6 +65,11 @@ Deno.serve(async (request) => {
       if (!endpoint || !endpoint.enabled) {
         disabled = true;
         deliveryError = "endpoint_disabled_or_unavailable";
+      } else if (
+        !allowDelivery(endpoint.url, job.event_type, job.event_id, job.payload)
+      ) {
+        disabled = true;
+        deliveryError = "partner_event_not_permitted";
       } else {
         shouldCountFailure = true;
         deliveryError = "delivery_failed";

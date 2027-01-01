@@ -1,5 +1,6 @@
+import { attendanceKey, clockState, type ClockRow } from "@/lib/attendance";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/haccora-client";
@@ -39,6 +40,24 @@ function fmtDate(d: Date) {
 }
 
 function RotaPage() {
+  const { user } = useAuth();
+  if (
+    !user?.locationId ||
+    !user.organizationId ||
+    user.serviceStatus !== "active" ||
+    !["owner", "manager", "staff"].includes(user.role)
+  )
+    return <p className="p-6">Select an authorised active premises to view shifts.</p>;
+  return (
+    <ScopedRota
+      key={[user.id, user.organizationId, user.locationId, user.role].join(":")}
+      org={user.organizationId}
+      site={user.locationId}
+      actor={user.id}
+    />
+  );
+}
+function ScopedRota({ org, site, actor }: { org: string; site: string; actor: string }) {
   const { lang } = useI18n();
   const { user } = useAuth();
   const role = user?.role ?? "staff";
@@ -76,40 +95,83 @@ function RotaPage() {
   const [busy, setBusy] = useState(false);
   const [showForm, setShowForm] = useState(false);
 
+  const sequence = useRef(0);
+  const lock = useRef(false);
+  const [clock, setClock] = useState<{ open: ClockRow | null; previous: string | null } | null>(
+    null,
+  );
   const load = useCallback(async () => {
+    const request = ++sequence.current;
     setLoading(true);
-    const [{ data: s, error: shiftsError }, { data: c, error: clockError }] = await Promise.all([
+    setClock(null);
+    setShifts([]);
+    setClocks([]);
+    const personal = () =>
       supabase
+        .from("time_clock")
+        .select("id,clock_in,clock_out")
+        .eq("organization_id", org)
+        .eq("location_id", site)
+        .eq("user_id", actor);
+    try {
+      const shiftsQuery = supabase
         .from("shifts")
-        .select("*")
+        .select("*", { count: "exact" })
+        .eq("organization_id", org)
+        .eq("location_id", site)
         .gte("shift_date", fmtDate(weekStart))
-        .lte("shift_date", fmtDate(weekEnd))
-        .order("shift_date"),
-      supabase.from("time_clock").select("*").order("clock_in", { ascending: false }).limit(20),
-    ]);
-    if (shiftsError || clockError) {
-      setError("Could not refresh the rota or time clock. Please retry.");
-      setLoading(false);
-      return;
+        .lte("shift_date", fmtDate(weekEnd));
+      const [week, team, open, prior] = await Promise.all([
+        (canManage ? shiftsQuery : shiftsQuery.eq("staff_id", actor))
+          .order("shift_date")
+          .order("start_time"),
+        canManage
+          ? supabase
+              .from("time_clock")
+              .select("*")
+              .eq("organization_id", org)
+              .eq("location_id", site)
+              .order("clock_in", { ascending: false })
+              .limit(20)
+          : Promise.resolve({ data: [], error: null }),
+        personal().is("clock_out", null).limit(2),
+        personal()
+          .not("clock_out", "is", null)
+          .order("clock_out", { ascending: false })
+          .order("id")
+          .limit(1),
+      ]);
+      if (request !== sequence.current) return;
+      if (week.error || week.count !== week.data?.length || team.error || open.error || prior.error)
+        throw Error();
+      const state = clockState(open.data, prior.data);
+      const ids = [...new Set(team.data.map((x) => x.user_id))];
+      const names: Record<string, string> = {};
+      if (ids.length) {
+        const { data } = await supabase.from("profiles").select("id,full_name").in("id", ids);
+        data?.forEach((p) => {
+          names[p.id] = p.full_name || "—";
+        });
+      }
+      if (request !== sequence.current) return;
+      setShifts(week.data ?? []);
+      setClock(state);
+      setClocks(team.data.map((x) => ({ ...x, profile_name: names[x.user_id] })));
+      setError("");
+    } catch {
+      if (request === sequence.current)
+        setError("Could not verify the rota or clock. Check active entries and retry.");
+    } finally {
+      if (request === sequence.current) setLoading(false);
     }
-    setError("");
-    // Fetch profile names for clock entries
-    const ids = Array.from(new Set((c ?? []).map((x) => x.user_id)));
-    const nameMap: Record<string, string> = {};
-    if (ids.length) {
-      const { data: profs } = await supabase.from("profiles").select("id, full_name").in("id", ids);
-      (profs ?? []).forEach((p) => {
-        nameMap[p.id] = p.full_name || "—";
-      });
-    }
-    setShifts((s ?? []) as Shift[]);
-    setClocks(((c ?? []) as Clock[]).map((x) => ({ ...x, profile_name: nameMap[x.user_id] })));
-    setLoading(false);
-  }, [weekStart, weekEnd]);
+  }, [weekStart, weekEnd, org, site, actor, canManage]);
   useEffect(() => {
-    load();
+    void load();
+    const invalidate = () => {
+      sequence.current += 1;
+    };
+    return invalidate;
   }, [load]);
-
   // group shifts by staff
   const byStaff = useMemo(() => {
     const m = new Map<string, Shift[]>();
@@ -120,42 +182,64 @@ function RotaPage() {
     return Array.from(m.entries());
   }, [shifts]);
 
-  const myOpen = clocks.find((c) => c.user_id === user?.id && !c.clock_out);
+  const myOpen = clock?.open;
   const plannedHours = shifts.reduce((sum, shift) => {
     const [startHour, startMinute] = shift.start_time.split(":").map(Number);
     const [endHour, endMinute] = shift.end_time.split(":").map(Number);
     return sum + Math.max(0, (endHour * 60 + endMinute - startHour * 60 - startMinute) / 60);
   }, 0);
 
-  const clockIn = async () => {
-    if (!user) return;
+  const recordClock = async () => {
+    if (lock.current || !clock || loading) return;
+    lock.current = true;
     setBusy(true);
-    const { error: clockError } = await supabase
-      .from("time_clock")
-      .insert({ user_id: user.id, role_label: role });
-    setBusy(false);
-    if (clockError) {
-      setError("Clock-in failed; no successful entry was confirmed.");
-      return;
+    try {
+      const base = { organization_id: org, location_id: site, user_id: actor };
+      const response = myOpen
+        ? await supabase
+            .from("time_clock")
+            .update({ clock_out: new Date().toISOString() })
+            .match({ ...base, id: myOpen.id })
+            .is("clock_out", null)
+            .select("id,clock_out")
+            .single()
+        : await supabase
+            .from("time_clock")
+            .insert({
+              ...base,
+              role_label: role,
+              idempotency_key: attendanceKey(actor, site, clock.previous),
+            })
+            .select("id,clock_out")
+            .single();
+      if (
+        response.error ||
+        !response.data?.id ||
+        (myOpen && (!response.data.clock_out || response.data.id !== myOpen.id))
+      )
+        throw Error();
+      await load();
+    } catch {
+      setClock(null);
+      setError(
+        myOpen
+          ? "Clock-out failed or unconfirmed. Refresh before retrying."
+          : "Clock-in failed or unconfirmed. Refresh before retrying.",
+      );
+    } finally {
+      lock.current = false;
+      setBusy(false);
     }
-    void load();
-  };
-  const clockOut = async () => {
-    if (!myOpen) return;
-    setBusy(true);
-    const { error: clockError } = await supabase
-      .from("time_clock")
-      .update({ clock_out: new Date().toISOString() })
-      .eq("id", myOpen.id);
-    setBusy(false);
-    if (clockError) {
-      setError("Clock-out failed; please retry.");
-      return;
-    }
-    void load();
   };
   const deleteShift = async (id: string) => {
-    const { error: deleteError } = await supabase.from("shifts").delete().eq("id", id);
+    const { error: deleteError } = await supabase
+      .from("shifts")
+      .delete()
+      .eq("organization_id", org)
+      .eq("location_id", site)
+      .eq("id", id)
+      .select("id")
+      .single();
     if (deleteError) {
       setError("Shift could not be removed.");
       return;
@@ -189,7 +273,10 @@ function RotaPage() {
           role="alert"
           className="surface border border-destructive/40 p-3 text-sm text-destructive"
         >
-          {error}
+          {error}{" "}
+          <button className="underline" onClick={() => void load()}>
+            Refresh
+          </button>
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -324,15 +411,17 @@ function RotaPage() {
                       {new Date(myOpen.clock_in).toLocaleTimeString("en-GB")}
                     </span>
                   </>
-                ) : (
+                ) : clock ? (
                   "Not clocked in"
+                ) : (
+                  "Checking clock status"
                 )}
               </div>
             </div>
             {myOpen ? (
               <button
-                onClick={clockOut}
-                disabled={busy}
+                onClick={recordClock}
+                disabled={busy || loading || !clock}
                 className="btn-alert-outline text-xs px-3 py-1.5"
               >
                 {busy ? (
@@ -344,8 +433,8 @@ function RotaPage() {
               </button>
             ) : (
               <button
-                onClick={clockIn}
-                disabled={busy}
+                onClick={recordClock}
+                disabled={busy || loading || !clock}
                 className="btn-alert-solid text-xs px-3 py-1.5"
               >
                 {busy ? (
@@ -401,6 +490,9 @@ function RotaPage() {
 
       {showForm && canManage && (
         <ShiftForm
+          org={org}
+          site={site}
+          actor={actor}
           onClose={() => setShowForm(false)}
           onSaved={() => {
             setShowForm(false);
@@ -415,17 +507,49 @@ function RotaPage() {
 }
 
 function ShiftForm({
+  org,
+  site,
+  actor,
   onClose,
   onSaved,
   t,
   defaultDate,
 }: {
+  org: string;
+  site: string;
+  actor: string;
   onClose: () => void;
   onSaved: () => void;
   t: (de: string, en: string) => string;
   defaultDate: string;
 }) {
   const [staff, setStaff] = useState("");
+  const [member, setMember] = useState("");
+  const [people, setPeople] = useState<{ id: string; full_name: string | null }[]>([]);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const m = await supabase
+        .from("organization_memberships")
+        .select("user_id")
+        .eq("organization_id", org)
+        .eq("status", "active")
+        .in("role", ["owner", "manager", "staff"]);
+      if (m.error || !m.data?.length || !live) return;
+      const p = await supabase
+        .from("profiles")
+        .select("id,full_name")
+        .in(
+          "id",
+          m.data.map((r) => r.user_id),
+        )
+        .order("full_name");
+      if (live && p.data) setPeople(p.data);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [org]);
   const [date, setDate] = useState(defaultDate);
   const [start, setStart] = useState("09:00");
   const [end, setEnd] = useState("17:00");
@@ -452,6 +576,7 @@ function ShiftForm({
     const { data: nearby, error: nearbyError } = await supabase
       .from("shifts")
       .select("shift_date,start_time,end_time")
+      .eq("organization_id", org)
       .eq("staff_name", staff)
       .gte("shift_date", fmtDate(rangeStart))
       .lte("shift_date", fmtDate(rangeEnd));
@@ -479,14 +604,26 @@ function ShiftForm({
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    const { error: insertError } = await supabase.from("shifts").insert({
-      staff_name: staff,
-      shift_date: date,
-      start_time: start,
-      end_time: end,
-      role_label: roleLabel || null,
-      created_by: user?.id,
-    });
+    if (user?.id !== actor) {
+      setSaving(false);
+      setError("Account changed. Reopen this form.");
+      return;
+    }
+    const { error: insertError } = await supabase
+      .from("shifts")
+      .insert({
+        organization_id: org,
+        location_id: site,
+        staff_id: member || null,
+        staff_name: staff,
+        shift_date: date,
+        start_time: start,
+        end_time: end,
+        role_label: roleLabel || null,
+        created_by: actor,
+      })
+      .select("id")
+      .single();
     setSaving(false);
     if (insertError) {
       setError(insertError.message);
@@ -504,9 +641,27 @@ function ShiftForm({
             <X size={18} />
           </button>
         </div>
+        <FF label="Account for mobile rota">
+          <select
+            value={member}
+            onChange={(e) => {
+              setMember(e.target.value);
+              setStaff(people.find((p) => p.id === e.target.value)?.full_name || "");
+            }}
+            className="w-full min-h-11 border rounded-lg"
+          >
+            <option value="">Name only · manager view</option>
+            {people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.full_name || "Member"} · {p.id.slice(0, 8)}
+              </option>
+            ))}
+          </select>
+        </FF>
         <FF label={"Staff"}>
           <input
             required
+            readOnly={!!member && !!people.find((p) => p.id === member)?.full_name}
             value={staff}
             onChange={(e) => setStaff(e.target.value)}
             className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"

@@ -89,6 +89,7 @@ export default function RootLayout() {
             <Stack.Screen name="incidents" options={{ title: "Incidents" }} />
             <Stack.Screen name="documents" options={{ title: "Evidence library" }} />
             <Stack.Screen name="staff-compliance" options={{ title: "Staff compliance" }} />
+            <Stack.Screen name="operations" options={{ title: "Site registers" }} />
             <Stack.Screen name="training" options={{ title: "Training & certificates" }} />
             <Stack.Screen name="inductions" options={{ title: "Staff induction" }} />
             <Stack.Screen name="fitness-to-work" options={{ title: "Fitness to work" }} />

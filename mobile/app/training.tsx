@@ -1,3 +1,4 @@
+import { checkCredential, credentialLink, credentialCode } from "@/lib/skillfinch";
 import { Redirect, router } from "expo-router";
 import { useCallback, useRef, useState, type ComponentProps } from "react";
 import {
@@ -63,6 +64,7 @@ function TrainingWorkspace() {
   const [reference, setReference] = useState("");
   const [completedOn, setCompletedOn] = useState("");
   const [validTo, setValidTo] = useState("");
+  const [search, setSearch] = useState("");
   const [recordFilter, setRecordFilter] = useState<"all" | "review">("all");
   const userId = session?.user.id;
   const load = useCallback(
@@ -143,7 +145,19 @@ function TrainingWorkspace() {
     const certificateState = trainingCertificateState(record, today, horizon);
     return certificateState !== "Recorded expiry beyond 30 days";
   });
-  const filteredRecords = recordFilter === "review" ? reviewRecords : visibleRecords;
+  const selectedRecords = recordFilter === "review" ? reviewRecords : visibleRecords;
+  const term = search.trim().toLowerCase();
+  const filteredRecords = term
+    ? selectedRecords.filter((record) =>
+        [
+          record.provider,
+          record.certificate_reference,
+          record.course_name,
+          courses.find((item) => item.id === record.course_id)?.title_en,
+          manager ? people.find((item) => item.id === record.user_id)?.full_name : null,
+        ].some((value) => value?.toLowerCase().includes(term)),
+      )
+    : selectedRecords;
   const emptyReview = recordFilter === "review" && reviewRecords.length === 0;
 
   const save = async () => {
@@ -172,9 +186,46 @@ function TrainingWorkspace() {
       );
       return;
     }
+    const skillfinch = provider.trim().toLowerCase() === "skillfinch";
+    const code = skillfinch ? credentialCode(reference) : null;
+    if (
+      skillfinch &&
+      (!code ||
+        visibleRecords.some(
+          (r) =>
+            r.provider?.trim().toLowerCase() === "skillfinch" &&
+            r.certificate_reference?.trim().toLowerCase() === code,
+        ))
+    ) {
+      Alert.alert(
+        "Check SkillFinch reference",
+        "Use a valid issuer code that is not already in the register.",
+      );
+      return;
+    }
     writeLock.current = true;
     setSaving(true);
     try {
+      if (code && process.env.EXPO_PUBLIC_SKILLFINCH_PUBLISHABLE_KEY) {
+        const issuer = await checkCredential(
+          code,
+          process.env.EXPO_PUBLIC_SKILLFINCH_PUBLISHABLE_KEY,
+        );
+        if (
+          issuer.status !== "active" ||
+          issuer.title.toLowerCase() !==
+            (courseId ? courses.find((c) => c.id === courseId)?.title_en : courseName)
+              ?.trim()
+              .toLowerCase() ||
+          issuer.expiry !== validTo
+        ) {
+          Alert.alert(
+            "Evidence needs review",
+            "Check the current certificate status, course title and expiry with SkillFinch.",
+          );
+          return;
+        }
+      }
       const result = await supabase
         .from("training_records")
         .insert({
@@ -184,7 +235,7 @@ function TrainingWorkspace() {
           course_id: courseId || null,
           course_name: courseId ? null : courseName.trim(),
           provider: provider.trim(),
-          certificate_reference: reference.trim() || null,
+          certificate_reference: code || reference.trim() || null,
           progress: 100,
           completed_at: `${completedOn}T12:00:00.000Z`,
           certificate_valid_to: validTo || null,
@@ -275,6 +326,14 @@ function TrainingWorkspace() {
               />
             ))}
           </View>
+          <Chip
+            label="SkillFinch certificate"
+            active={provider === "SkillFinch"}
+            onPress={() => {
+              setProvider("SkillFinch");
+              setCourseId("");
+            }}
+          />
           <Text style={styles.hint}>Course</Text>
           <View style={styles.chips}>
             {courses.map((course) => (
@@ -303,6 +362,25 @@ function TrainingWorkspace() {
             onChangeText={setReference}
             placeholder="Certificate reference (optional)"
           />
+          {provider.trim().toLowerCase() === "skillfinch" && (
+            <>
+              <Text>
+                Check the 32-character code with the issuer. Confirm the learner separately. An
+                issue date may differ from completion.
+              </Text>
+              <Pressable
+                accessibilityRole="link"
+                style={{ minHeight: 48, justifyContent: "center" }}
+                onPress={() => {
+                  const url = credentialLink(reference);
+                  if (!url) return Alert.alert("Enter a valid SkillFinch code");
+                  void Linking.openURL(url).catch(() => Alert.alert("Could not open SkillFinch"));
+                }}
+              >
+                <Text style={styles.link}>Check with SkillFinch ↗</Text>
+              </Pressable>
+            </>
+          )}
           <View style={styles.dateRow}>
             <Field
               value={completedOn}
@@ -349,6 +427,25 @@ function TrainingWorkspace() {
               onPress={() => setRecordFilter("review")}
             />
           </View>
+          <TextInput
+            style={styles.input}
+            accessibilityLabel="Search visible certificates"
+            autoCorrect={false}
+            placeholder="Course, provider or reference"
+            value={search}
+            onChangeText={setSearch}
+          />
+          {search.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              style={{ minHeight: 48, justifyContent: "center" }}
+              onPress={() => setSearch("")}
+            >
+              <Text accessibilityLiveRegion="polite" style={styles.link}>
+                {filteredRecords.length} of {selectedRecords.length} records · Clear search
+              </Text>
+            </Pressable>
+          )}
           {emptyReview && visibleRecords.length > 0 && (
             <Text style={styles.detail}>
               No visible records match this review filter. Check the full register for completeness.
@@ -383,8 +480,22 @@ function TrainingWorkspace() {
               {record.provider || "Provider not recorded"}
               {record.certificate_reference ? ` · ${record.certificate_reference}` : ""}
             </Text>
+            {record.provider?.trim().toLowerCase() === "skillfinch" &&
+              credentialLink(record.certificate_reference ?? "") && (
+                <Pressable
+                  accessibilityRole="link"
+                  style={{ minHeight: 48, justifyContent: "center" }}
+                  onPress={() =>
+                    void Linking.openURL(credentialLink(record.certificate_reference ?? "")!).catch(
+                      () => Alert.alert("Could not open SkillFinch"),
+                    )
+                  }
+                >
+                  <Text style={styles.link}>Check current issuer status ↗</Text>
+                </Pressable>
+              )}
             <Text style={styles.meta}>
-              Completed{" "}
+              Expiry {record.certificate_valid_to || "not recorded"} · Completed{" "}
               {record.completed_at
                 ? new Date(record.completed_at).toLocaleDateString("en-GB", {
                     timeZone: "Europe/London",
@@ -518,13 +629,13 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: 10,
   },
-  flex: { flex: 1 },
+  flex: { flex: 1, minWidth: 140 },
   cardTitle: { fontSize: 14, fontWeight: "800" },
-  meta: { color: "#777", fontSize: 10, marginTop: 2 },
-  detail: { color: "#444", fontSize: 11 },
+  meta: { color: "#555", fontSize: 13, marginTop: 2 },
+  detail: { color: "#444", fontSize: 14 },
   badge: {
     borderRadius: 999,
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: "800",
     overflow: "hidden",
     maxWidth: "100%",

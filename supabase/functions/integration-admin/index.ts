@@ -1,3 +1,4 @@
+import { subscriptionsFor } from "../_shared/dulcis.ts";
 import { z } from "zod";
 import { encryptSecret } from "../_shared/integration-crypto.ts";
 import {
@@ -16,7 +17,12 @@ const Input = z.discriminatedUnion("action", [
     action: z.literal("create_endpoint"),
     name: z.string().trim().min(2).max(120),
     url: z.string().url().refine((value) => value.startsWith("https://")),
-    event_types: z.array(z.string().regex(/^[a-z_]+\.(insert|update|delete)$/))
+    event_types: z.array(
+      z.union([
+        z.literal("integration.test"),
+        z.string().regex(/^[a-z_]+\.(insert|update|delete)$/),
+      ]),
+    ).min(1)
       .max(20),
   }),
   z.object({
@@ -44,7 +50,9 @@ Deno.serve(async (request) => {
       ? workspace.organization_id
       : null;
     if (
-      !organizationId || !["owner", "manager"].includes(String(workspace.role))
+      !organizationId || workspace.service_status !== "active" ||
+      workspace.membership_status !== "active" ||
+      !["owner", "manager"].includes(String(workspace.role))
     ) {
       return json(request, { error: "forbidden" }, 403);
     }
@@ -60,7 +68,7 @@ Deno.serve(async (request) => {
         organization_id: organizationId,
         name: input.name,
         url: input.url,
-        event_types: input.event_types,
+        event_types: subscriptionsFor(input.url, input.event_types),
         signing_secret_hash: await sha256(secret),
         encrypted_signing_secret: await encryptSecret(secret),
         created_by: user.id,
