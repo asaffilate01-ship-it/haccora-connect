@@ -140,6 +140,7 @@ export function PublicFooter() {
         >
           {[
             ...links,
+            ["/areas", "UK area guides"],
             ["/status", "Service status"],
             ["/free-tools/haccp-plan-template", "Free HACCP template"],
             ["/legal/company-details", "Company details"],

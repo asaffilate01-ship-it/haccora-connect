@@ -84,16 +84,14 @@ function ContactPage() {
             </p>
 
             <ul className="mt-8 space-y-4 text-sm">
-              {legal.email && (
-                <li className="flex items-center gap-3">
-                  <span className="icon-3d icon-3d-sm">
-                    <Mail size={18} strokeWidth={2.3} />
-                  </span>
-                  <a className="font-semibold hover:underline" href={`mailto:${legal.email}`}>
-                    {legal.email}
-                  </a>
-                </li>
-              )}
+              <li className="flex items-center gap-3">
+                <span className="icon-3d icon-3d-sm">
+                  <Mail size={18} strokeWidth={2.3} />
+                </span>
+                <a className="font-semibold hover:underline" href="mailto:hello@haccora.co.uk">
+                  hello@haccora.co.uk
+                </a>
+              </li>
               {legal.phone && (
                 <li className="flex items-center gap-3">
                   <span className="icon-3d icon-3d-sm">

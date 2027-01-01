@@ -1,3 +1,4 @@
+import { brandedMail } from "../_shared/branded-mail.ts";
 import { sendNotice } from "../_shared/wa-supplier.ts";
 import { trialTipPayload } from "../_shared/trial-tips.ts";
 import {
@@ -560,12 +561,12 @@ async function sendEmail(
       "Content-Type": "application/json",
       "Idempotency-Key": `haccora-${idempotencyKey}`,
     },
-    body: JSON.stringify({
+    body: JSON.stringify(brandedMail({
       from: env("NOTIFICATION_FROM_EMAIL"),
       to: [data.user.email],
       subject: payload.title ?? "Haccora notification",
       text: payload.message ?? "Open Haccora to review this notification.",
-    }),
+    })),
   });
   if (!response.ok) {
     throw new Error(`Email provider returned ${response.status}`);
