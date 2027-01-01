@@ -148,7 +148,7 @@ function NetworkView({
           )}
           <ComplianceCard
             title="Pending invitations"
-            detail="Create, accept or revoke relationships in the web organisation workspace."
+            detail="Create, accept or revoke relationships in More → Organisation & team."
             status={<Text style={styles.number}>{data.pendingInvitations}</Text>}
           />
         </>

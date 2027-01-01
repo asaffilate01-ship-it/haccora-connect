@@ -348,7 +348,7 @@ function SiteDashboard({ organizationId, locationId, userId }: SiteScope) {
       }
     >
       <View style={styles.brandRow}>
-        <BrandLogo maxWidth={132} minWidth={112} />
+        <BrandLogo maxWidth={116} minWidth={84} />
         <View style={styles.rolePill}>
           <Text style={styles.roleText}>{roleName || role || "team"}</Text>
         </View>
@@ -617,11 +617,15 @@ const styles = StyleSheet.create({
   page: { ...screen, gap: 12 },
   flex: { flex: 1 },
   brandRow: {
+    gap: 10,
+    flexWrap: "wrap",
     alignItems: "center",
     flexDirection: "row",
     justifyContent: "space-between",
   },
   rolePill: {
+    maxWidth: "100%",
+    flexShrink: 1,
     backgroundColor: colours.brandSoft,
     borderRadius: 99,
     paddingHorizontal: 10,

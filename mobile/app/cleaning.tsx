@@ -335,7 +335,7 @@ function SiteCleaning() {
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>No cleaning schedule yet</Text>
           <Text style={styles.emptyText}>
-            An owner or manager can configure site-specific tasks in the Haccora web workspace.
+            An owner or manager can configure site-specific tasks under More → Cleaning setup.
           </Text>
         </View>
       )}

@@ -71,7 +71,14 @@ export function BottomNav() {
   );
   return (
     <View
-      style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 7) }]}
+      style={[
+        styles.bar,
+        {
+          paddingBottom: Math.max(insets.bottom, 7),
+          paddingLeft: Math.max(5, insets.left),
+          paddingRight: Math.max(5, insets.right),
+        },
+      ]}
       accessibilityRole="tablist"
     >
       {items.map((item) => {
@@ -163,7 +170,7 @@ const styles = StyleSheet.create({
     maxWidth: 760,
     paddingHorizontal: 5,
     paddingTop: 7,
-    position: "absolute",
+
     width: "100%",
   },
   item: { alignItems: "center", flex: 1, gap: 2, minHeight: 54 },
@@ -177,7 +184,12 @@ const styles = StyleSheet.create({
     marginTop: -13,
     width: 48,
   },
-  label: { color: colours.muted, fontSize: typeScale.caption, fontWeight: "700" },
+  label: {
+    textAlign: "center",
+    color: colours.muted,
+    fontSize: typeScale.caption,
+    fontWeight: "700",
+  },
   labelActive: { color: colours.ink, fontWeight: "900" },
   primaryLabel: { color: colours.brand, fontWeight: "900", marginTop: -1 },
 });

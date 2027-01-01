@@ -1,7 +1,7 @@
+import { usePanel } from "@/lib/use-panel";
 import { inspectorDestination } from "@/lib/inspector-access";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
-import * as Linking from "expo-linking";
 import { Redirect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -71,6 +71,7 @@ export default function Documents() {
 }
 
 function EvidenceWorkspace() {
+  const openPanel = usePanel();
   const { session, organizationId, locationId, role } = useSession();
   const canWrite = role !== "inspector";
   const [mediaFilter, setMediaFilter] = useState<MediaFilter>("all");
@@ -207,8 +208,7 @@ function EvidenceWorkspace() {
       if (!row.storage_path && !url.startsWith("https://")) {
         throw new Error("External evidence links must use HTTPS");
       }
-      if (!(await Linking.canOpenURL(url))) throw new Error("This file cannot be opened safely");
-      await Linking.openURL(url);
+      openPanel(url, "Evidence", "evidence");
     } catch (error) {
       Alert.alert("Could not open evidence", error instanceof Error ? error.message : "Try again.");
     } finally {
@@ -246,9 +246,7 @@ function EvidenceWorkspace() {
         .from("dokuvera-evidence")
         .createSignedUrl(path, 5 * 60);
       if (error || !data?.signedUrl) throw error ?? new Error("Could not create a protected link");
-      if (!(await Linking.canOpenURL(data.signedUrl)))
-        throw new Error("This file cannot be opened");
-      await Linking.openURL(data.signedUrl);
+      openPanel(data.signedUrl, "Dokuvera evidence", "evidence");
     } catch (error) {
       Alert.alert(
         "Could not open Dokuvera evidence",

@@ -1,6 +1,6 @@
+import { usePanel } from "@/lib/use-panel";
 import { useCallback, useState } from "react";
 import { platformSummary } from "@/lib/platform-summary";
-import * as Linking from "expo-linking";
 import { Redirect, useFocusEffect } from "expo-router";
 import { Alert, AppState, ScrollView, Pressable, StyleSheet, Text, View } from "react-native";
 import { supabase } from "@/lib/supabase";
@@ -27,6 +27,7 @@ export default function PlatformAccess() {
 }
 
 function PlatformSnapshot({ actor, role }: { actor: string; role: string }) {
+  const openPanel = usePanel();
   const [summary, setSummary] = useState<ReturnType<typeof platformSummary> | null>(null);
   const [failed, setFailed] = useState(false);
   const [reload, refresh] = useState(0);
@@ -65,23 +66,7 @@ function PlatformSnapshot({ actor, role }: { actor: string; role: string }) {
       };
     }, [actor, role, reload]),
   );
-  const openConsole = async (path: string) => {
-    try {
-      const url = new URL(webAppUrl);
-      if (
-        url.protocol !== "https:" ||
-        url.username ||
-        url.password ||
-        url.search ||
-        url.hash ||
-        url.pathname !== "/"
-      )
-        throw Error();
-      await Linking.openURL(url.origin + path);
-    } catch {
-      Alert.alert("Web console unavailable", "Open haccora.co.uk/platform in your browser.");
-    }
-  };
+  const openConsole = (path: string) => openPanel(webAppUrl + path, "Platform administration");
   return (
     <ScrollView contentContainerStyle={styles.page}>
       <Text style={styles.eyebrow}>HACCORA UK · PLATFORM</Text>
@@ -117,7 +102,7 @@ function PlatformSnapshot({ actor, role }: { actor: string; role: string }) {
         <Text style={styles.secondaryText}>Refresh totals</Text>
       </Pressable>
       <Text style={styles.body}>
-        Use the secure web console for account changes and audit details.
+        Review account changes and audit details here. Additional verification may be required.
       </Text>
       <Text style={styles.body}>Tenant food-safety evidence remains isolated by RLS.</Text>
       <Pressable
@@ -125,7 +110,7 @@ function PlatformSnapshot({ actor, role }: { actor: string; role: string }) {
         onPress={() => void openConsole("/platform")}
         style={styles.primary}
       >
-        <Text style={styles.primaryText}>Open web console</Text>
+        <Text style={styles.primaryText}>Manage accounts</Text>
       </Pressable>
       {summary && role === "platform_support" && (
         <Pressable

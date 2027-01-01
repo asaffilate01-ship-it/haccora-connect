@@ -112,7 +112,7 @@ export function AppLockProvider({ children }: PropsWithChildren) {
       ) : null}
       {actor && (checked !== actor || locked) && (
         <View style={styles.overlay} accessibilityViewIsModal>
-          <BrandLogo light maxWidth={210} />
+          <BrandLogo light maxWidth={148} />
           <Text style={styles.title}>App locked</Text>
           <Text style={styles.body}>
             Authenticate with your device to protect food-safety records.

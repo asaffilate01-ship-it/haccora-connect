@@ -200,7 +200,7 @@ function Details({
             setStatement(verifyStatement(data, org, site, actor, order.id, order.total_eur));
           }
         } catch {
-          if (active) setNote("Evidence incomplete. Review this order in the web register.");
+          if (active) setNote("Evidence incomplete. Review this order in More → Purchase review.");
         }
       }
       void check();

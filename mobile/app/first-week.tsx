@@ -92,8 +92,8 @@ function Guide({ actor, org, name }: { actor: string; org: string; name: string 
     <ScrollView contentContainerStyle={[screen, { gap: 16 }]}>
       <Text style={s.title}>Your first seven shifts</Text>
       <Text>
-        {name} · Check the site before recording anything. Use the web workspace for team
-        invitations and printing.
+        {name} · Check the site before recording anything. Manage invitations in More → Organisation
+        & team.
       </Text>
       <View style={s.panel}>
         <Text style={s.title}>Optional email tips</Text>

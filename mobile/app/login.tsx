@@ -79,7 +79,7 @@ export default function Login() {
       >
         <Text style={{ color: colours.brand, fontWeight: "700" }}>← Haccora home</Text>
       </Pressable>
-      <BrandLogo maxWidth={220} style={styles.brand} />
+      <BrandLogo maxWidth={154} style={styles.brand} />
       {!training && (
         <Text
           style={{

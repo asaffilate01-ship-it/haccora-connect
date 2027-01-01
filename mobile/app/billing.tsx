@@ -1,17 +1,13 @@
-import * as Linking from "expo-linking";
+import { usePanel } from "@/lib/use-panel";
 import { Redirect } from "expo-router";
-import { CreditCard, ExternalLink, Mail } from "lucide-react-native";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { CreditCard, ChevronRight, Mail } from "lucide-react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { useSession } from "@/lib/session";
 import { colours } from "@/lib/theme";
 
-const webAppUrl = (process.env.EXPO_PUBLIC_WEB_APP_URL || "https://app.haccora.co.uk").replace(
-  /\/$/,
-  "",
-);
-
 export default function Billing() {
+  const openPanel = usePanel();
   const { role, organizationName, loading, session, workspaceReady, platformRole } = useSession();
   if (loading) return null;
   if (!session) return <Redirect href="/login" />;
@@ -27,32 +23,21 @@ export default function Billing() {
       <Text style={styles.eyebrow}>OWNER BILLING</Text>
       <Text style={styles.title}>Billing & subscription</Text>
       <Text style={styles.body}>
-        {organizationName ? `${organizationName}'s` : "Your"} billing portal opens securely in the
-        Haccora web app. If a payment has failed, existing access continues during the stated grace
-        period while new users and premises remain blocked.
+        {organizationName ? `${organizationName}'s` : "Your"} billing details open here. Confirm the
+        company before changing a plan. If a payment has failed, existing access continues during
+        the stated grace period while new users and premises remain blocked.
       </Text>
       <Pressable
         accessibilityRole="link"
-        onPress={() =>
-          Linking.openURL(`${webAppUrl}/app/billing`).catch(() =>
-            Alert.alert(
-              "Unable to open billing",
-              "Open haccora.co.uk/app/billing in your browser and confirm your company.",
-            ),
-          )
-        }
+        onPress={() => openPanel("/app/billing", "Billing")}
         style={styles.primary}
       >
-        <ExternalLink color="#fff" size={17} />
+        <ChevronRight color="#fff" size={17} />
         <Text style={styles.primaryText}>Open secure billing</Text>
       </Pressable>
       <Pressable
         accessibilityRole="link"
-        onPress={() =>
-          Linking.openURL("mailto:support@haccora.co.uk?subject=Haccora%20billing%20support").catch(
-            () => Alert.alert("Mail unavailable", "Email support@haccora.co.uk for billing help."),
-          )
-        }
+        onPress={() => openPanel("/app/support", "Billing support")}
         style={styles.secondary}
       >
         <Mail color={colours.ink} size={16} />

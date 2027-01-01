@@ -157,9 +157,7 @@ function Draft({
       }
       if (error || !confirmedOrder(data, args, order.total)) throw Error();
       setSaved(true);
-      setMessage(
-        "Draft saved · PO-" + key + ". Review in the web purchasing register before dispatch.",
-      );
+      setMessage("Draft saved · PO-" + key + ". Review in More → Purchase review before dispatch.");
     } catch {
       setMessage(
         "Save unconfirmed. Check the approved supplier name and register for PO-" +

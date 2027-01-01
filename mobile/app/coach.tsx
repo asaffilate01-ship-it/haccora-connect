@@ -1,10 +1,9 @@
+import { usePanel } from "@/lib/use-panel";
 import { Redirect, router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
-  Alert,
-  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -46,6 +45,7 @@ export default function Coach() {
 }
 
 function SiteCoach({ organizationId, locationId }: { organizationId: string; locationId: string }) {
+  const openPanel = usePanel();
   const { role, organizationName, locationName } = useSession();
   const [priorities, setPriorities] = useState<Priority[]>([]);
   const [handover, showHandover] = useState(false);
@@ -348,27 +348,12 @@ function SiteCoach({ organizationId, locationId }: { organizationId: string; loc
         <Pressable
           accessibilityRole="link"
           style={styles.card}
-          onPress={async () => {
-            try {
-              const url = new URL(
-                "/app/ai-assistant",
-                process.env.EXPO_PUBLIC_WEB_APP_URL || "https://app.haccora.co.uk",
-              );
-              if (url.protocol !== "https:" || url.username || url.password) throw Error();
-              url.searchParams.set("entry", "inspection");
-              await Linking.openURL(url.href);
-            } catch {
-              Alert.alert(
-                "Review unavailable",
-                "Open the AI evidence assistant in your Haccora web workspace.",
-              );
-            }
-          }}
+          onPress={() => openPanel("/app/ai-assistant?entry=inspection", "Inspection review")}
         >
           <View style={styles.copy}>
             <Text style={styles.cardTitle}>Prepare AI inspection review</Text>
             <Text style={styles.cardBody}>
-              Open a suggested question in your signed-in web workspace.
+              Review a suggested question and check the supporting evidence.
             </Text>
           </View>
         </Pressable>

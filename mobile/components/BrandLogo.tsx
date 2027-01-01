@@ -12,23 +12,25 @@ type BrandLogoProps = {
 };
 
 /** Canonical native Haccora wordmark, clamped to the phone or tablet viewport. */
-export function BrandLogo({
-  maxWidth = 220,
-  minWidth = 112,
-  light = false,
-  style,
-}: BrandLogoProps) {
-  const { width } = useWindowDimensions();
-  const logoWidth = Math.min(Math.max(1, width - 48), Math.max(minWidth, maxWidth));
+export function BrandLogo({ maxWidth = 156, minWidth = 80, light = false, style }: BrandLogoProps) {
+  const { width, height } = useWindowDimensions();
+  const logoWidth = Math.max(
+    1,
+    Math.min(maxWidth, width - 48, Math.max(minWidth, Math.min(width, height) * 0.36)),
+  );
 
   return (
     <Image
       accessibilityLabel="Haccora — Safe. Clean. Compliant."
       resizeMode="contain"
       source={light ? lightLogo : darkLogo}
-      style={[styles.image, { width: logoWidth, height: logoWidth / ASPECT_RATIO }, style]}
+      style={[
+        styles.image,
+        { width: logoWidth, height: logoWidth / ASPECT_RATIO, maxWidth: "100%" },
+        style,
+      ]}
     />
   );
 }
 
-const styles = StyleSheet.create({ image: { flexShrink: 1 } });
+const styles = StyleSheet.create({ image: { flexShrink: 1, minWidth: 0 } });

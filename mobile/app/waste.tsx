@@ -386,8 +386,8 @@ function WasteWorkspace({
       </View>
       <Text style={styles.detail}>
         Recorded observations and staff-entered costs only. Recording waste does not deduct
-        inventory. Authorised managers may separately review and post online. Use the web register
-        for longer periods and analysis.
+        inventory. Authorised managers may separately review and post online. Find longer periods
+        under More → Waste analysis.
       </Text>
     </ScrollView>
   );
