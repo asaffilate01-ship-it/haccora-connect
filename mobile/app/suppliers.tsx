@@ -96,7 +96,7 @@ function SupplierView({
       title="Supplier review"
       intro={organizationName ?? "Selected company"}
       loading={evidence.status === "loading"}
-      footer="Recorded dates and statuses are not certification or verification. Document review and supplier updates remain in the web workspace."
+      footer="Recorded dates and statuses are not certification or verification. Document review and supplier updates are under More → Supplier updates."
     >
       {evidence.status === "error" ? (
         <ComplianceCard

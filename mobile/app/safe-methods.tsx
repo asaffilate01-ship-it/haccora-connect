@@ -139,7 +139,7 @@ function SiteMethods({
       ) : !data?.profile ? (
         <ComplianceCard
           title="Site profile required"
-          detail="Complete the premises compliance profile in the web workspace."
+          detail="Complete the premises compliance profile under More → Compliance profile."
         />
       ) : data.methods.length ? (
         data.methods.map((method) => {

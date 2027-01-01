@@ -1,8 +1,6 @@
 import { Redirect, router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import {
-  Alert,
-  Linking,
   AppState,
   Pressable,
   RefreshControl,
@@ -56,6 +54,7 @@ const scheduledLabels: Record<string, string> = {
 function canOpenAlertSource(kind: string, role: string | null, permissions: string[]) {
   if (!role || role === "inspector") return false;
   const manager = role === "owner" || role === "manager";
+  if (kind === "recall") return manager || role === "chef";
   if (kind === "fitness_to_work_review") {
     return manager && permissions.includes("records.signOff");
   }
@@ -72,16 +71,7 @@ async function openAlertSource(kind: string, role: string | null, permissions: s
     router.push(route as never);
     return;
   }
-  try {
-    const url = new URL(
-      "/app/recalls",
-      process.env.EXPO_PUBLIC_WEB_APP_URL || "https://app.haccora.co.uk",
-    );
-    if (url.protocol !== "https:" || url.username || url.password) throw new Error();
-    await Linking.openURL(url.href);
-  } catch {
-    Alert.alert("Recall register unavailable", "Open Recalls in your Haccora web workspace.");
-  }
+  router.push("/operations?view=recalls" as never);
 }
 
 export default function Alerts() {
@@ -425,7 +415,9 @@ function SiteAlerts({ userId, organizationId, locationId, role, permissions }: S
                   <Text style={styles.date}>Review food hygiene qualifications</Text>
                 )}
                 {row.kind === "recall" && (
-                  <Text style={styles.date}>Open recall register in web workspace</Text>
+                  <Text style={styles.date}>
+                    {canOpen ? "Open recall register" : "Ask a manager to review this recall"}
+                  </Text>
                 )}
               </Pressable>
               {!row.read_at && (

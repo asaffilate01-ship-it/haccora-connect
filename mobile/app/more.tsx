@@ -1,3 +1,4 @@
+import { usePanel } from "@/lib/use-panel";
 import { inspectorDestination } from "@/lib/inspector-access";
 import { mayOrder } from "@/lib/order-builder";
 import { Redirect, router } from "expo-router";
@@ -50,6 +51,8 @@ const ALL_WORKSPACE_ROLES = [...ALL_TENANT_ROLES, "inspector"] as const;
 type Tool = [string, string, readonly string[], LucideIcon];
 type Group = [string, readonly Tool[]];
 
+const supervisors = ["owner", "manager"] as const;
+const kitchen = ["owner", "manager", "chef"] as const;
 const groups: readonly Group[] = [
   [
     "Food safety",
@@ -96,6 +99,52 @@ const groups: readonly Group[] = [
     ],
   ],
   [
+    "Planning & oversight",
+    [
+      ["Team rota", "/app/rota", supervisors, Users],
+      ["Task assignments", "/app/workflows", kitchen, ClipboardCheck],
+      ["Routines", "/app/routines", ALL_TENANT_ROLES, ClipboardCheck],
+      ["Cleaning setup", "/app/cleaning", supervisors, ClipboardCheck],
+      ["Diary sign-off", "/app/diary", supervisors, BookOpenCheck],
+      ["Control centre", "/app/control-centre", kitchen, Building2],
+      ["AI evidence assistant", "/app/ai-assistant", kitchen, Lightbulb],
+      ["Organisation & team", "/app/organisation", supervisors, Users],
+      ["Training renewals", "/app/training", supervisors, GraduationCap],
+    ],
+  ],
+  [
+    "Kitchen management",
+    [
+      ["Menu & allergens", "/app/menu", kitchen, Tag],
+      ["Recipes", "/app/recipes", kitchen, BookOpenCheck],
+      ["Label printing", "/app/labels", kitchen, Tag],
+      ["Equipment labels", "/app/assets", kitchen, ScanLine],
+      ["Oil checks", "/app/oil", kitchen, ClipboardCheck],
+      ["Chemicals", "/app/chemicals", kitchen, ShieldCheck],
+      ["Pest control", "/app/pest", kitchen, ShieldCheck],
+      ["Supplier updates", "/app/suppliers", supervisors, Truck],
+      ["Purchase review", "/app/purchasing", kitchen, Truck],
+      ["Stock adjustments", "/app/stock", kitchen, Boxes],
+      ["Waste analysis", "/app/waste", supervisors, Trash2],
+      ["Batch traceability", "/app/traceability", kitchen, Boxes],
+      ["Recall management", "/app/recalls", kitchen, ShieldCheck],
+    ],
+  ],
+  [
+    "Compliance & audit",
+    [
+      ["Compliance profile", "/app/uk-compliance", kitchen, Building2],
+      ["HACCP plan", "/app/haccp", kitchen, ShieldCheck],
+      ["HACCP flows", "/app/haccp-flows", kitchen, ShieldCheck],
+      ["Incident resolution", "/app/incidents", supervisors, FileCheck2],
+      ["Complaints", "/app/complaints", kitchen, BellRing],
+      ["Expiry dates", "/app/expiry", ALL_TENANT_ROLES, BellRing],
+      ["Audit history", "/app/logs", supervisors, FileArchive],
+      ["Audits", "/app/audits", supervisors, ClipboardCheck],
+      ["Inspection", "/app/inspection", supervisors, ShieldCheck],
+    ],
+  ],
+  [
     "Records & support",
     [
       ["Evidence library", "/documents", ALL_WORKSPACE_ROLES, FileArchive],
@@ -103,9 +152,19 @@ const groups: readonly Group[] = [
       ["Incident register", "/incidents?review=1", ["owner", "manager"], FileCheck2],
       ["Compliance coach", "/coach", ["owner", "manager"], Lightbulb],
       ["Switch company or premises", "/workspaces", ALL_TENANT_ROLES, Building2],
-      ["Dishbee and Omniqora", "/operations?view=partners", ["owner", "manager"], Building2],
+      [
+        "Dishbee, Dulcis, SkillFinch & Omniqora",
+        "/operations?view=partners",
+        ["owner", "manager"],
+        Building2,
+      ],
       ["Business network", "/business-network", ["owner"], Building2],
       ["Billing & subscription", "/billing", ["owner"], CreditCard],
+      ["Integration settings", "/app/integrations", supervisors, Building2],
+      ["Business services", "/app/add-ons", ["owner"], Building2],
+      ["Support centre", "/app/support", ALL_TENANT_ROLES, Lightbulb],
+      ["Account preferences", "/app/preferences", ALL_TENANT_ROLES, ShieldCheck],
+      ["Account security", "/app/security", ALL_TENANT_ROLES, ShieldCheck],
       ["Sync recovery", "/sync", ALL_WORKSPACE_ROLES, RefreshCw],
       ["Alerts & security", "/settings", ALL_WORKSPACE_ROLES, ShieldCheck],
     ],
@@ -113,6 +172,7 @@ const groups: readonly Group[] = [
 ];
 
 export default function More() {
+  const open = usePanel();
   const workspace = useSession();
   const { session, workspaceReady, loading, role, serviceStatus } = workspace;
   const { width, fontScale } = useWindowDimensions();
@@ -190,7 +250,7 @@ export default function More() {
             )
               return false;
             if (
-              (route === "/purchasing" || route === "/orders") &&
+              (route === "/purchasing" || route === "/orders" || route === "/app/purchasing") &&
               !mayOrder(role, workspace.actionPermissions)
             )
               return false;
@@ -265,7 +325,9 @@ export default function More() {
                 accessibilityRole="button"
                 key={route}
                 style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-                onPress={() => router.push(route)}
+                onPress={() =>
+                  route.startsWith("/app/") ? open(route, label) : router.push(route)
+                }
               >
                 <View style={styles.icon}>
                   <Icon color={colours.brand} size={17} strokeWidth={2.35} />

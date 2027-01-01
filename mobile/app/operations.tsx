@@ -1,3 +1,4 @@
+import { usePanel } from "@/lib/use-panel";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useCallback, useState, useRef } from "react";
 import {
@@ -9,7 +10,6 @@ import {
   StyleSheet,
   Alert,
   useWindowDimensions,
-  Linking,
 } from "react-native";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
@@ -111,6 +111,20 @@ async function loadRegister(
         title: "Omniqora",
         detail: summary,
         note: "Review requests stay under human control.",
+      },
+      {
+        id: "skillfinch",
+        title: "SkillFinch",
+        detail: process.env.EXPO_PUBLIC_SKILLFINCH_PUBLISHABLE_KEY?.startsWith("sb_publishable_")
+          ? "Issuer check configured"
+          : "Manual issuer verification",
+        note: "Confirm the learner and course before signing off.",
+      },
+      {
+        id: "dulcis",
+        title: "Dulcis",
+        detail: "Signed tests only",
+        note: "Review the matching supplier receipt in Integration settings. Live batch imports are unavailable.",
       },
       {
         id: "dish",
@@ -251,6 +265,7 @@ async function loadRegister(
   };
 }
 function RegisterView(scope: Scope) {
+  const openPanel = usePanel();
   const { tab, org, user, site, role } = scope;
   const w = useSession();
   const { width, fontScale } = useWindowDimensions();
@@ -397,16 +412,13 @@ function RegisterView(scope: Scope) {
           )}
           {tab === "partners" && (
             <View style={s.row}>
-              <Button label="Training evidence" press={() => router.push("/training")} />
-              <Button label="Supplier evidence" press={() => router.push("/suppliers")} />
+              <Button label="SkillFinch certificates" press={() => router.push("/training")} />
               <Button
-                label="AI review on web"
-                press={() =>
-                  void Linking.openURL("https://app.haccora.co.uk/app/ai-assistant").catch(() =>
-                    Alert.alert("Could not open review"),
-                  )
-                }
+                label="Integration settings"
+                press={() => openPanel("/app/integrations", "Connected systems")}
               />
+              <Button label="Supplier evidence" press={() => router.push("/suppliers")} />
+              <Button label="AI review" press={() => openPanel("/app/ai-assistant", "AI review")} />
             </View>
           )}
           {tab === "calibration" && (

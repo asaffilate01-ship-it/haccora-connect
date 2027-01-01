@@ -1,9 +1,8 @@
+import { usePanel } from "@/lib/use-panel";
 import { useEffect, useState, useRef } from "react";
 import {
-  Alert,
   BackHandler,
   Image,
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,7 +17,6 @@ import { router, useIsFocused } from "expo-router";
 import { useVideoPlayer, VideoView } from "expo-video";
 import {
   ArrowRight,
-  ArrowUpRight,
   ChevronRight,
   CircleHelp,
   House,
@@ -48,11 +46,6 @@ const previews = [
   ],
   ["Diary", require("@/assets/mobile-diary.jpg"), "Leave the next team a clear handover."],
 ] as const;
-function open(path: string) {
-  void Linking.openURL(publicOrigin + path).catch(() =>
-    Alert.alert("Page unavailable", "Check your connection and try again."),
-  );
-}
 function Action({
   title,
   go,
@@ -74,18 +67,19 @@ function Action({
   );
 }
 function Row({ label, path, detail }: { label: string; path: string; detail?: string }) {
+  const openPanel = usePanel();
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityHint="Opens the Haccora website"
+      accessibilityHint="Opens inside Haccora"
       style={({ pressed }) => [s.row, pressed && s.pressed]}
-      onPress={() => open(path)}
+      onPress={() => openPanel(publicOrigin + path, label)}
     >
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={s.label}>{label}</Text>
         {detail && <Text style={s.body}>{detail}</Text>}
       </View>
-      <ArrowUpRight size={18} color={colours.brand} />
+      <ChevronRight size={18} color={colours.brand} />
     </Pressable>
   );
 }
@@ -108,13 +102,14 @@ function Film() {
   );
 }
 function Invite() {
+  const openPanel = usePanel();
   const [input, change] = useState("");
   const [invalid, warn] = useState(false);
   return (
     <View style={s.card}>
       <Text style={s.sub}>Accept an invitation</Text>
       <Text style={s.body}>
-        Paste the Haccora link from your email. Finish joining in your browser, then sign in here.
+        Paste the Haccora link from your email. Review and accept it here, then sign in.
       </Text>
       <TextInput
         accessibilityLabel="Invitation link"
@@ -145,15 +140,15 @@ function Invite() {
             return;
           }
           change("");
-          void Linking.openURL(url).catch(() =>
-            Alert.alert("Open your invitation from the original email."),
-          );
+          openPanel(url, "Invitation");
         }}
       />
     </View>
   );
 }
 export function PublicHome() {
+  const openPanel = usePanel();
+  const open = (path: string) => openPanel(publicOrigin + path, "Contact Haccora");
   const [tab, select] = useState(0);
   const [preview, show] = useState(0);
   const [watch, play] = useState(false);
@@ -199,13 +194,14 @@ export function PublicHome() {
   return (
     <View style={{ flex: 1, backgroundColor: "#121315", paddingTop: safe.top }}>
       {focused && <StatusBar style="light" />}
-      <View style={s.header}>
+      <View style={[s.header, { paddingLeft: safe.left + 18, paddingRight: safe.right + 18 }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Haccora home"
+          style={{ flexShrink: 1, minHeight: 44, justifyContent: "center" }}
           onPress={() => go(0)}
         >
-          <BrandLogo light maxWidth={144} />
+          <BrandLogo light maxWidth={122} />
         </Pressable>
         <Pressable accessibilityRole="button" onPress={() => go(4)} style={s.sign}>
           <Text style={{ color: "white", fontWeight: "700", fontSize: 15 }}>Sign in</Text>
@@ -214,7 +210,7 @@ export function PublicHome() {
       </View>
       <ScrollView
         ref={scroll}
-        style={{ backgroundColor: colours.canvas }}
+        style={{ backgroundColor: colours.canvas, marginLeft: safe.left, marginRight: safe.right }}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 32 }}
       >
@@ -427,6 +423,8 @@ export function PublicHome() {
           backgroundColor: "white",
           flexDirection: "row",
           paddingBottom: Math.max(6, safe.bottom),
+          paddingLeft: safe.left,
+          paddingRight: safe.right,
           borderTopWidth: 1,
           borderColor: colours.line,
         }}

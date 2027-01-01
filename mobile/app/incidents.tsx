@@ -220,7 +220,8 @@ function IncidentReview({
         {[organizationName, locationName].filter(Boolean).join(" · ") || "Selected site"}
       </Text>
       <Text style={styles.intro}>
-        Review visible open incidents at this site. Resolve and close records in the web workspace.
+        Review visible open incidents at this site. Resolve and close records in More → Incident
+        resolution.
       </Text>
       {status === "loading" && <Text style={styles.intro}>Loading incident evidence…</Text>}
       {status === "error" && (

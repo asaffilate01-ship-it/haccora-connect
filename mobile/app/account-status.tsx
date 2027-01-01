@@ -1,4 +1,4 @@
-import * as Linking from "expo-linking";
+import { usePanel } from "@/lib/use-panel";
 import { Redirect } from "expo-router";
 import { LockKeyhole } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -7,6 +7,7 @@ import { useSession } from "@/lib/session";
 import { colours } from "@/lib/theme";
 
 export default function AccountStatus() {
+  const openPanel = usePanel();
   const { session, organizationName, serviceStatus, loading } = useSession();
   if (loading) return null;
   if (!session) return <Redirect href="/login" />;
@@ -30,7 +31,7 @@ export default function AccountStatus() {
       </Text>
       <Pressable
         accessibilityRole="button"
-        onPress={() => Linking.openURL("mailto:support@haccora.co.uk?subject=Workspace%20access")}
+        onPress={() => openPanel("/contact", "Workspace support")}
         style={styles.primary}
       >
         <Text style={styles.primaryText}>Contact Haccora support</Text>

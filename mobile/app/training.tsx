@@ -1,9 +1,9 @@
+import { usePanel } from "@/lib/use-panel";
 import { checkCredential, credentialLink, credentialCode } from "@/lib/skillfinch";
 import { Redirect, router } from "expo-router";
 import { useCallback, useRef, useState, type ComponentProps } from "react";
 import {
   Alert,
-  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -52,6 +52,7 @@ export default function Training() {
 }
 
 function TrainingWorkspace() {
+  const openPanel = usePanel();
   const { session, role, organizationId, locationId, actionPermissions } = useSession();
   const manager =
     (role === "owner" || role === "manager") && actionPermissions.includes("records.signOff");
@@ -286,7 +287,7 @@ function TrainingWorkspace() {
           </Text>
           <Text style={styles.detail}>
             This is the business standard, not a universal legal certificate requirement. Verify
-            qualifications and record renewals in the web training register.
+            qualifications and record renewals in More → Training renewals.
           </Text>
           {register.members.map((member) => (
             <View key={member.id} style={styles.card}>
@@ -374,10 +375,10 @@ function TrainingWorkspace() {
                 onPress={() => {
                   const url = credentialLink(reference);
                   if (!url) return Alert.alert("Enter a valid SkillFinch code");
-                  void Linking.openURL(url).catch(() => Alert.alert("Could not open SkillFinch"));
+                  openPanel(url, "SkillFinch certificate", "issuer");
                 }}
               >
-                <Text style={styles.link}>Check with SkillFinch ↗</Text>
+                <Text style={styles.link}>Check with SkillFinch</Text>
               </Pressable>
             </>
           )}
@@ -486,12 +487,14 @@ function TrainingWorkspace() {
                   accessibilityRole="link"
                   style={{ minHeight: 48, justifyContent: "center" }}
                   onPress={() =>
-                    void Linking.openURL(credentialLink(record.certificate_reference ?? "")!).catch(
-                      () => Alert.alert("Could not open SkillFinch"),
+                    openPanel(
+                      credentialLink(record.certificate_reference ?? "")!,
+                      "SkillFinch certificate",
+                      "issuer",
                     )
                   }
                 >
-                  <Text style={styles.link}>Check current issuer status ↗</Text>
+                  <Text style={styles.link}>Check current issuer status</Text>
                 </Pressable>
               )}
             <Text style={styles.meta}>

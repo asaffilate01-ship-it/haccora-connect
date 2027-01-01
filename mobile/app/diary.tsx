@@ -282,7 +282,9 @@ function SiteDiary({
               <Text style={styles.buttonText}>{saving ? "Saving…" : "Save draft"}</Text>
             </Pressable>
           )}
-          <Text style={styles.help}>Manager sign-off is available in the full web workspace.</Text>
+          <Text style={styles.help}>
+            Manager sign-off is available under More → Diary sign-off.
+          </Text>
         </View>
       )}
       <Pressable

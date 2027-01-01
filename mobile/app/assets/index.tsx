@@ -327,7 +327,7 @@ function SiteAssets({
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>No equipment found</Text>
           <Text style={styles.emptyText}>
-            Add equipment here if authorised. Print QR labels from the web workspace.
+            Add equipment here if authorised. Find labels under More → Equipment labels.
           </Text>
         </View>
       )}

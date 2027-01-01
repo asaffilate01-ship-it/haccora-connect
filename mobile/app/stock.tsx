@@ -315,7 +315,7 @@ function StockView({
         </>
       )}
       <Text style={styles.detail}>
-        This screen requires an online read. Use the web stock workspace for reviewed adjustments
+        This screen requires an online read. Use More → Stock adjustments for reviewed adjustments
         and receipt posting.
       </Text>
     </ScrollView>
