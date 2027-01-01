@@ -32,6 +32,16 @@ export const PARTNER_PILOTS = [
     ],
   },
   {
+    id: "skillfinch",
+    name: "SkillFinch",
+    purpose: "Training evidence review",
+    checks: [
+      "Match the business and staff account to an authorised learner reference",
+      "Verify course version, completion date, certificate issuer and expiry",
+      "Check withdrawal and duplicate handling before a manager accepts evidence",
+    ],
+  },
+  {
     id: "dishbee",
     name: "Dishbee",
     purpose: "Operational event exchange",
@@ -66,7 +76,9 @@ export function pilotReviewText(partnerId: PartnerId, premises: string, mappingE
   return [
     `Haccora integration review: ${partner.name}`,
     `Selected premises: ${premises}`,
-    `Dishbee mapping evidence: ${mappingEvidence}`,
+    partnerId === "dishbee"
+      ? `Dishbee mapping evidence: ${mappingEvidence}`
+      : "Review only. No direct partner sync verified.",
     "Review worksheet only. No activation, customer data or credentials.",
     "",
     ...partner.checks.map((check) => `[ ] ${check}`),

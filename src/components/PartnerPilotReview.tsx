@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import type { DishbeeRuntime } from "@/lib/dishbee-connection";
@@ -17,7 +18,7 @@ export function PartnerPilotReview({
   available: boolean;
   runtime: DishbeeRuntime | null;
 }) {
-  const [partner, setPartner] = useState<PartnerId>("cafe1");
+  const [partner, setPartner] = useState<PartnerId>("dishbee");
   const [site, setSite] = useState("");
   const selected = locations.find((location) => location.id === site);
   const evidence = pilotMappingEvidence(available, runtime, selected?.id ?? "");
@@ -27,9 +28,9 @@ export function PartnerPilotReview({
       <div>
         <h2 className="text-xl font-semibold">Hospitality partner pilot review</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Prepare a premises-scoped acceptance worksheet for Café 1, Dulcis, MealDeck or Dishbee.
-          Mapping evidence is not proof of a brand connection; nothing is connected or activated by
-          this review.
+          Prepare a premises-scoped acceptance worksheet for Café 1, Dulcis, MealDeck, SkillFinch or
+          Dishbee. Mapping evidence is not proof of a brand connection; nothing is connected or
+          activated by this review.
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -64,7 +65,36 @@ export function PartnerPilotReview({
         </label>
       </div>
       <div role="status" className="rounded-xl border border-border p-3 text-sm">
-        {selected ? evidence : "Select a premises to inspect mapping evidence."}
+        {!selected
+          ? "Choose a premises to start the review."
+          : partner === "dishbee"
+            ? evidence
+            : "Review only · No direct sync verified for " + requirements?.name}
+        {selected && (partner === "skillfinch" || partner === "dulcis") && (
+          <div className="mt-3 grid gap-2">
+            <p>
+              Open the register in your current workspace. Check the premises before recording
+              evidence.
+            </p>
+            <Link
+              className="btn-secondary min-h-12"
+              to={partner === "skillfinch" ? "/app/training" : "/app/suppliers"}
+            >
+              {partner === "skillfinch" ? "Review training records" : "Review suppliers"}
+            </Link>
+            <Link
+              className="btn-secondary min-h-12"
+              to="/app/ai-assistant"
+              search={{ entry: partner === "skillfinch" ? "training" : "suppliers" }}
+            >
+              Prepare an AI review question
+            </Link>
+            <p>
+              Opens an editable draft using organisation totals. No partner records are fetched or
+              approved.
+            </p>
+          </div>
+        )}
       </div>
       <ul className="list-disc space-y-2 pl-5 text-sm">
         {requirements?.checks.map((check) => (
@@ -77,6 +107,10 @@ export function PartnerPilotReview({
         disabled={!selected}
         onClick={() => {
           if (!selected) return;
+          if (!navigator.clipboard?.writeText) {
+            toast.error("Clipboard unavailable. Copy the visible requirements.");
+            return;
+          }
           void navigator.clipboard
             .writeText(pilotReviewText(partner, selected.name, evidence))
             .then(() =>

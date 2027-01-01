@@ -1,3 +1,4 @@
+import { replayDecision } from "@/lib/dishbee-receipt";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
@@ -298,6 +299,7 @@ async function projectEvent(db: Db, connection: any, event: Event, locationId: s
       .from("recipes")
       .select("id")
       .eq("organization_id", org)
+      .eq("location_id", locationId)
       .eq("idempotency_key", key)
       .maybeSingle();
     if (readError) throw new Error(readError.message);
@@ -317,7 +319,14 @@ async function projectEvent(db: Db, connection: any, event: Event, locationId: s
       updated_at: new Date().toISOString(),
     };
     if (existing) {
-      const { error } = await db.from("recipes").update(values).eq("id", existing.id);
+      const { error } = await db
+        .from("recipes")
+        .update(values)
+        .eq("id", existing.id)
+        .eq("organization_id", org)
+        .eq("location_id", locationId)
+        .select("id")
+        .single();
       if (error) throw new Error(error.message);
       return { table: "recipes", id: String(existing.id) };
     }
@@ -562,12 +571,19 @@ export const Route = createFileRoute("/api/integrations/dishbee")({
           }
           const { data: existing, error: existingError } = await db
             .from("dishbee_runtime_events")
-            .select("id,status,target_table,target_id")
+            .select(
+              "id,status,target_table,target_id,haccora_location_id,event_type,subject_type,subject_id,payload",
+            )
             .eq("connection_id", connection.id)
             .eq("event_key", event.eventKey)
             .maybeSingle();
           if (existingError) throw new Error(existingError.message);
-          if (existing?.status === "processed") {
+          const replay = existing ? replayDecision(existing, event, locationId) : null;
+          if (replay === "conflict")
+            return Response.json({ error: "event_identity_conflict" }, { status: 409 });
+          if (replay === "unconfirmed")
+            return Response.json({ error: "receipt_unconfirmed" }, { status: 503 });
+          if (replay === "duplicate") {
             return Response.json({
               ok: true,
               duplicate: true,
@@ -595,11 +611,23 @@ export const Route = createFileRoute("/api/integrations/dishbee")({
               .single();
             if (receiptError) throw new Error(receiptError.message);
             receiptId = receipt.id;
+          } else {
+            const { data: claim, error: claimError } = await db
+              .from("dishbee_runtime_events")
+              .update({ status: "received", error: null, processed_at: null })
+              .eq("id", receiptId)
+              .eq("status", "failed")
+              .select("id")
+              .maybeSingle();
+            if (claimError || !claim)
+              return Response.json({ error: "retry_unavailable" }, { status: 503 });
           }
 
+          let projected = false;
           try {
             const target = await projectEvent(db, connection, event, locationId);
-            await db
+            projected = true;
+            const { data: confirmed, error: confirmationError } = await db
               .from("dishbee_runtime_events")
               .update({
                 status: "processed",
@@ -608,7 +636,12 @@ export const Route = createFileRoute("/api/integrations/dishbee")({
                 processed_at: new Date().toISOString(),
                 error: null,
               })
-              .eq("id", receiptId);
+              .eq("id", receiptId)
+              .eq("status", "received")
+              .select("id")
+              .single();
+            if (confirmationError || confirmed?.id !== receiptId)
+              throw new Error("receipt_unconfirmed");
             await db
               .from("dishbee_runtime_connections")
               .update({
@@ -620,14 +653,17 @@ export const Route = createFileRoute("/api/integrations/dishbee")({
             return Response.json({ ok: true, targetTable: target.table, targetId: target.id });
           } catch (error) {
             const message = error instanceof Error ? error.message : "dishbee_projection_failed";
-            await db
-              .from("dishbee_runtime_events")
-              .update({
-                status: "failed",
-                error: message.slice(0, 1000),
-                processed_at: new Date().toISOString(),
-              })
-              .eq("id", receiptId);
+            // After projection an ambiguous acknowledgement requires reconciliation.
+            if (!projected)
+              await db
+                .from("dishbee_runtime_events")
+                .update({
+                  status: "failed",
+                  error: message.slice(0, 1000),
+                  processed_at: new Date().toISOString(),
+                })
+                .eq("id", receiptId)
+                .eq("status", "received");
             await db
               .from("dishbee_runtime_connections")
               .update({

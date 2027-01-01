@@ -3,6 +3,9 @@ export function isWorkspaceRoute(pathname: string, destination: string, exact = 
 }
 
 const workspaceAliases: Readonly<Record<string, string>> = {
+  "/assets/scan": "equipment qr code barcode scan",
+  "/sync": "offline queue pending recovery failed uploads",
+  "/workspaces": "switch site branch company kitchen premises",
   "/checks": "opening closing daily routine checklist task",
   "/cleaning": "sanitation hygiene disinfect cleaning schedule",
   "/diary": "sfbb daily diary problem corrective action",

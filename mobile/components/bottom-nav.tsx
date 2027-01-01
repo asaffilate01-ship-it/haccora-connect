@@ -77,6 +77,13 @@ export function BottomNav() {
       {items.map((item) => {
         const active =
           pathname === item.path ||
+          (item.path === "/quick-log" &&
+            ["/temperature", "/goods-in", "/cleaning", "/diary", "/scan-asset"].includes(
+              pathname,
+            )) ||
+          (item.path === "/more" &&
+            role !== "inspector" &&
+            (pathname === "/assets" || pathname.startsWith("/assets/"))) ||
           (item.path === "/more" &&
             !items.some((entry) => entry.path === pathname) &&
             [

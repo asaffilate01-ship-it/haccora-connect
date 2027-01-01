@@ -233,6 +233,7 @@ function formHarness(file, enqueue) {
     copy = load("mobile/lib/native-copy.ts").nativeCopy.en;
   } catch {}
   const mod = load("mobile/app/" + file + ".tsx", (name) => {
+    if (name === "@/lib/theme") return { colours: {}, screen: {} };
     if (name === "react")
       return {
         useState: (v) => {
@@ -259,6 +260,7 @@ function formHarness(file, enqueue) {
         Text: "text",
         View: "view",
         ScrollView: "scroll",
+        useWindowDimensions: () => ({ width: 390, fontScale: 1 }),
         StyleSheet: { create: (v) => v },
       };
     if (name === "expo-router") return { Redirect: "redirect" };
@@ -284,7 +286,8 @@ function formHarness(file, enqueue) {
   const render = () => {
     cursor = 0;
     refCursor = 0;
-    return file === "checks" ? mod.SiteChecks() : mod.default();
+    const root = file === "checks" ? mod.SiteChecks() : mod.default();
+    return typeof root.type === "function" ? root.type(root.props) : root;
   };
   return {
     render,

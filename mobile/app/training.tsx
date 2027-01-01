@@ -63,6 +63,7 @@ function TrainingWorkspace() {
   const [reference, setReference] = useState("");
   const [completedOn, setCompletedOn] = useState("");
   const [validTo, setValidTo] = useState("");
+  const [search, setSearch] = useState("");
   const [recordFilter, setRecordFilter] = useState<"all" | "review">("all");
   const userId = session?.user.id;
   const load = useCallback(
@@ -143,7 +144,19 @@ function TrainingWorkspace() {
     const certificateState = trainingCertificateState(record, today, horizon);
     return certificateState !== "Recorded expiry beyond 30 days";
   });
-  const filteredRecords = recordFilter === "review" ? reviewRecords : visibleRecords;
+  const selectedRecords = recordFilter === "review" ? reviewRecords : visibleRecords;
+  const term = search.trim().toLowerCase();
+  const filteredRecords = term
+    ? selectedRecords.filter((record) =>
+        [
+          record.provider,
+          record.certificate_reference,
+          record.course_name,
+          courses.find((item) => item.id === record.course_id)?.title_en,
+          manager ? people.find((item) => item.id === record.user_id)?.full_name : null,
+        ].some((value) => value?.toLowerCase().includes(term)),
+      )
+    : selectedRecords;
   const emptyReview = recordFilter === "review" && reviewRecords.length === 0;
 
   const save = async () => {
@@ -349,6 +362,25 @@ function TrainingWorkspace() {
               onPress={() => setRecordFilter("review")}
             />
           </View>
+          <TextInput
+            style={styles.input}
+            accessibilityLabel="Search visible certificates"
+            autoCorrect={false}
+            placeholder="Course, provider or reference"
+            value={search}
+            onChangeText={setSearch}
+          />
+          {search.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              style={{ minHeight: 48, justifyContent: "center" }}
+              onPress={() => setSearch("")}
+            >
+              <Text accessibilityLiveRegion="polite" style={styles.link}>
+                {filteredRecords.length} of {selectedRecords.length} records · Clear search
+              </Text>
+            </Pressable>
+          )}
           {emptyReview && visibleRecords.length > 0 && (
             <Text style={styles.detail}>
               No visible records match this review filter. Check the full register for completeness.
@@ -384,7 +416,7 @@ function TrainingWorkspace() {
               {record.certificate_reference ? ` · ${record.certificate_reference}` : ""}
             </Text>
             <Text style={styles.meta}>
-              Completed{" "}
+              Expiry {record.certificate_valid_to || "not recorded"} · Completed{" "}
               {record.completed_at
                 ? new Date(record.completed_at).toLocaleDateString("en-GB", {
                     timeZone: "Europe/London",
@@ -518,13 +550,13 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: 10,
   },
-  flex: { flex: 1 },
+  flex: { flex: 1, minWidth: 140 },
   cardTitle: { fontSize: 14, fontWeight: "800" },
-  meta: { color: "#777", fontSize: 10, marginTop: 2 },
-  detail: { color: "#444", fontSize: 11 },
+  meta: { color: "#555", fontSize: 13, marginTop: 2 },
+  detail: { color: "#444", fontSize: 14 },
   badge: {
     borderRadius: 999,
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: "800",
     overflow: "hidden",
     maxWidth: "100%",

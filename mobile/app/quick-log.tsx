@@ -12,7 +12,15 @@ import {
   type LucideIcon,
 } from "lucide-react-native";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { cardShadow, colours, screen, typeScale } from "@/lib/theme";
 import { useSession } from "@/lib/session";
 import { matchesWorkspaceSearch } from "@/lib/workspace-search";
@@ -45,15 +53,18 @@ export default function QuickLog() {
     serviceStatus,
     organizationId,
     locationId,
+    locationName,
+    organizationName,
   } = useSession();
+  const { width, fontScale } = useWindowDimensions();
+  const wide = Math.min(width, 1024) / Math.max(1, fontScale) >= 680;
   const [query, setQuery] = useState("");
   if (loading) return null;
   if (!session) return <Redirect href="/login" />;
   if (!workspaceReady) return <Redirect href="/onboarding" />;
   if (role === "inspector") return <Redirect href="/inspection-readiness" />;
   if (serviceStatus !== "active") return <Redirect href="/account-status" />;
-  if (!organizationId || !locationId)
-    return <Text style={styles.page}>Select a premises before recording evidence.</Text>;
+  if (!organizationId || !locationId || !role) return <Redirect href="/workspaces" />;
   const visibleActions = actions.filter(
     ([, , , , permission]) => !permission || actionPermissions.includes(permission),
   );
@@ -69,10 +80,16 @@ export default function QuickLog() {
     >
       <Text style={styles.eyebrow}>QUICK LOG</Text>
       <Text style={styles.title}>What are you recording?</Text>
-      <Text style={styles.intro}>
-        Choose one task. Haccora opens the shortest safe workflow and keeps its evidence
-        attributable.
-      </Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push("/workspaces")}
+        style={{ backgroundColor: colours.ink, padding: 14, borderRadius: 14, gap: 5 }}
+      >
+        <Text style={{ color: "white", fontWeight: "800" }}>
+          {[organizationName, locationName].filter(Boolean).join(" · ") || "Current premises"}
+        </Text>
+        <Text style={{ color: "white" }}>Change premises ›</Text>
+      </Pressable>
       <Text style={styles.cardTitle}>Find an authorised task</Text>
       <View style={styles.searchRow}>
         <TextInput
@@ -111,7 +128,11 @@ export default function QuickLog() {
             accessibilityLabel={`${title}. ${body}`}
             accessibilityRole="button"
             key={route}
-            style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.card,
+              { width: wide ? "49%" : "100%" },
+              pressed && styles.pressed,
+            ]}
             onPress={() => router.push(route)}
           >
             <View style={styles.icon}>
@@ -131,7 +152,7 @@ export default function QuickLog() {
 
 const styles = StyleSheet.create({
   canvas: { backgroundColor: colours.canvas },
-  page: { ...screen, gap: 9 },
+  page: { ...screen, maxWidth: 1024, gap: 9 },
   eyebrow: {
     color: colours.brand,
     fontSize: typeScale.micro,
@@ -159,7 +180,7 @@ const styles = StyleSheet.create({
     fontSize: typeScale.body,
   },
   clear: { minHeight: 48, paddingHorizontal: 12, justifyContent: "center" },
-  grid: { gap: 8 },
+  grid: { gap: 10, flexDirection: "row", flexWrap: "wrap" },
   card: {
     ...cardShadow,
     alignItems: "center",
@@ -183,5 +204,5 @@ const styles = StyleSheet.create({
   },
   flex: { flex: 1 },
   cardTitle: { color: colours.ink, fontSize: typeScale.label, fontWeight: "900" },
-  body: { color: colours.muted, fontSize: typeScale.caption, lineHeight: 14, marginTop: 2 },
+  body: { color: colours.muted, fontSize: 14, lineHeight: 19, marginTop: 2 },
 });
