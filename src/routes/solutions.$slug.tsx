@@ -39,7 +39,12 @@ export const Route = createFileRoute("/solutions/$slug")({
             breadcrumb: {
               "@type": "BreadcrumbList",
               itemListElement: [
-                { "@type": "ListItem", position: 1, name: "Haccora", item: "https://haccora.co.uk/" },
+                {
+                  "@type": "ListItem",
+                  position: 1,
+                  name: "Haccora",
+                  item: "https://haccora.co.uk/",
+                },
                 { "@type": "ListItem", position: 2, name: loaderData.title, item: url },
               ],
             },
