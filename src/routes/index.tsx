@@ -1,3 +1,4 @@
+import { socialProfiles } from "@/lib/social-profiles";
 import { useAuth, homeFor } from "@/lib/auth";
 import { useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -106,6 +107,8 @@ export const Route = createFileRoute("/")({
               url: "https://haccora.co.uk/",
               logo: "https://haccora.co.uk/brand/haccora-logo.png",
               email: PUBLIC_CONFIG.legal.email,
+              areaServed: { "@type": "Country", name: "United Kingdom" },
+              ...(socialProfiles.length ? { sameAs: socialProfiles.map(({ href }) => href) } : {}),
             },
             {
               "@type": "WebSite",

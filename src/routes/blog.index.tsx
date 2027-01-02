@@ -1,7 +1,6 @@
 import { PublicHeader, PublicFooter } from "@/components/MarketingShell";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
-import { FollowBar } from "@/components/SocialIcons";
 import { posts, formatDate } from "@/lib/blog";
 import { ArrowRight, Clock } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
@@ -9,20 +8,20 @@ import { BrandLogo } from "@/components/BrandLogo";
 export const Route = createFileRoute("/blog/")({
   head: () => ({
     meta: [
-      { title: "Blog — Haccora" },
+      { title: "UK Food Safety Guides | HACCP & Kitchen Checks | Haccora" },
       {
         name: "description",
         content:
-          "HACCP, Food-handler health, food hygiene and daily operations — practical guides for UK food businesses.",
+          "Find practical guides to HACCP plans, cleaning schedules, inspection preparation and allergen records for UK food businesses.",
       },
       {
         property: "og:title",
-        content: "Haccora Blog — Food safety insights for UK food businesses",
+        content: "UK Food Safety Guides | HACCP & Kitchen Checks | Haccora",
       },
       {
         property: "og:description",
         content:
-          "HACCP, Food-handler health, food hygiene and daily operations — practical guides for UK food businesses.",
+          "Find practical guides to HACCP plans, cleaning schedules, inspection preparation and allergen records for UK food businesses.",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: "https://haccora.co.uk/blog" },
@@ -34,11 +33,14 @@ export const Route = createFileRoute("/blog/")({
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { property: "og:image:type", content: "image/png" },
-      { name: "twitter:title", content: "Blog — Haccora" },
+      {
+        name: "twitter:title",
+        content: "UK Food Safety Guides | HACCP & Kitchen Checks | Haccora",
+      },
       {
         name: "twitter:description",
         content:
-          "HACCP, Food-handler health, food hygiene and daily operations — practical guides for UK food businesses.",
+          "Find practical guides to HACCP plans, cleaning schedules, inspection preparation and allergen records for UK food businesses.",
       },
       {
         name: "twitter:image",
@@ -46,6 +48,27 @@ export const Route = createFileRoute("/blog/")({
       },
     ],
     links: [{ rel: "canonical", href: "https://haccora.co.uk/blog" }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "CollectionPage",
+          url: "https://haccora.co.uk/blog",
+          name: "UK food safety guides",
+          inLanguage: "en-GB",
+          mainEntity: {
+            "@type": "ItemList",
+            itemListElement: posts.map((post, index) => ({
+              "@type": "ListItem",
+              position: index + 1,
+              name: post.title,
+              url: `https://haccora.co.uk/blog/${encodeURIComponent(post.slug)}`,
+            })),
+          },
+        }).replace(/</g, "\\u003c"),
+      },
+    ],
   }),
   component: BlogIndex,
 });
