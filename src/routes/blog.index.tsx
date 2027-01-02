@@ -33,7 +33,10 @@ export const Route = createFileRoute("/blog/")({
       { property: "og:image:width", content: "1200" },
       { property: "og:image:height", content: "630" },
       { property: "og:image:type", content: "image/png" },
-      { name: "twitter:title", content: "UK Food Safety Guides | HACCP & Kitchen Checks | Haccora" },
+      {
+        name: "twitter:title",
+        content: "UK Food Safety Guides | HACCP & Kitchen Checks | Haccora",
+      },
       {
         name: "twitter:description",
         content:
