@@ -12,7 +12,7 @@ export const Route = createFileRoute("/solutions/$slug")({
   },
   head: ({ loaderData }) => {
     if (!loaderData) return {};
-    const title = `${loaderData.title} UK | Haccora`;
+    const title = `${loaderData.title} | Haccora`;
     const url = `https://haccora.co.uk/solutions/${loaderData.slug}`;
     return {
       meta: [
@@ -21,8 +21,31 @@ export const Route = createFileRoute("/solutions/$slug")({
         { property: "og:title", content: title },
         { property: "og:description", content: loaderData.description },
         { property: "og:url", content: url },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: loaderData.description },
       ],
       links: [{ rel: "canonical", href: url }],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "WebPage",
+            name: loaderData.title,
+            description: loaderData.description,
+            url,
+            inLanguage: "en-GB",
+            isPartOf: { "@id": "https://haccora.co.uk/#website" },
+            breadcrumb: {
+              "@type": "BreadcrumbList",
+              itemListElement: [
+                { "@type": "ListItem", position: 1, name: "Haccora", item: "https://haccora.co.uk/" },
+                { "@type": "ListItem", position: 2, name: loaderData.title, item: url },
+              ],
+            },
+          }).replace(/</g, "\\u003c"),
+        },
+      ],
     };
   },
   component: SolutionPage,
@@ -44,7 +67,7 @@ function SolutionPage() {
     <MarketingShell>
       <style>{`@media print{@page{size:A4 landscape;margin:12mm}body *{visibility:hidden}#paper,#paper *{visibility:visible}#paper{display:block!important;position:absolute;inset:0;color:black;background:white}#paper td,#paper th{border:1px solid #666;padding:6px;height:9mm}body:has(#paper) *:not(:has(#paper)):not(#paper):not(#paper *){display:none!important}}`}</style>
       <div id="paper" className="hidden">
-        <h1 className="text-2xl font-bold">Haccora · {solution.title}</h1>
+        <p className="text-2xl font-bold">Haccora · {solution.title}</p>
         <p className="my-4">
           Premises __________________________ Shift ______________ Date ______________ Responsible
           person ____________________
