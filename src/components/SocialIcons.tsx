@@ -1,3 +1,4 @@
+import { socialProfiles } from "@/lib/social-profiles";
 import { useState } from "react";
 import { Mail, Link as LinkIcon, Check } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
@@ -162,13 +163,9 @@ export function FollowBar({ dark = false }: { dark?: boolean }) {
   const cls = dark
     ? "inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white hover:bg-[color:var(--color-alert-red)] transition"
     : "inline-flex h-10 w-10 items-center justify-center rounded-full bg-black text-white hover:bg-[color:var(--color-alert-red)] transition";
-  const items: { label: string; href: string; Icon: React.ComponentType<{ size?: number }> }[] = [
-    { label: "LinkedIn", href: "https://www.linkedin.com/company/haccora", Icon: Linkedin },
-    { label: "X", href: "https://twitter.com/haccora", Icon: XIcon },
-    { label: "Instagram", href: "https://instagram.com/haccora", Icon: Instagram },
-    { label: "Facebook", href: "https://facebook.com/haccora", Icon: Facebook },
-    { label: "YouTube", href: "https://youtube.com/@haccora", Icon: Youtube },
-  ];
+  const icons = { LinkedIn: Linkedin, X: XIcon, Instagram, Facebook, YouTube: Youtube };
+  if (!socialProfiles.length) return null;
+  const items = socialProfiles.map(({ label, href }) => ({ label, href, Icon: icons[label] }));
   return (
     <div className="flex flex-wrap items-center gap-2">
       {items.map(({ label, href, Icon }) => (
